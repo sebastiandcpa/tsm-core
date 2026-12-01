@@ -156,6 +156,14 @@ describe('inline photo viewer', () => {
     expect(onClose).toHaveBeenCalled()
   })
 
+  it('closes on a click outside the photograph, like Google Drive, but not on the photo itself', () => {
+    const { onClose, container } = renderLightbox()
+    fireEvent.mouseDown(container.ownerDocument.querySelector('.photo-lightbox__full')!)
+    expect(onClose).not.toHaveBeenCalled()
+    fireEvent.mouseDown(container.ownerDocument.querySelector('.photo-lightbox__stage')!)
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
   it('gives focus back to the card that opened it', () => {
     const trigger = document.createElement('button')
     document.body.appendChild(trigger)

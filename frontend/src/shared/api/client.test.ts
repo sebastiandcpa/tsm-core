@@ -52,7 +52,7 @@ describe('contrato CSRF del cliente', () => {
     const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => ok())
     vi.stubGlobal('fetch', fetchMock)
 
-    await postFormData('/api/seguimiento/1/documentos/planos/subir', new FormData())
+    await postFormData('/api/seguimiento/1/documentos/reportes/subir', new FormData())
 
     const headers = (fetchMock.mock.calls[0]![1] as RequestInit).headers as Record<string, string>
     expect(headers['X-CSRFToken']).toBe('token-de-prueba')

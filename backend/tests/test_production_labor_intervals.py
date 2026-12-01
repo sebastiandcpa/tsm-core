@@ -20,7 +20,7 @@ def plant(app, ids, login, migrated_schema):
         from models.usuario import RolSistema, Usuario
         from utils.production_schema import ensure_production_storage_schema
         ensure_production_storage_schema()
-        db.session.get(Usuario, ids['users']['editor']).roles = [RolSistema.query.filter_by(clave='produccion_planta').one()]
+        db.session.get(Usuario, ids['users']['editor']).roles = [RolSistema.query.filter_by(clave='administrador_sistema').one()]
         db.session.commit()
     login('editor')
     return context

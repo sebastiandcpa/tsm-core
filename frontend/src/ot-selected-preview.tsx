@@ -77,7 +77,7 @@ const workspace: OrderWorkspace = {
       { id: 502, mensaje: 'Se actualizó el avance del lote PL Nave Principal.', fecha: '26/09/2026 16:30' },
     ],
   },
-  documents: { planos: [], otros: [] },
+  documents: { reportes: [], otros: [] },
   capabilities: { edit_ot: false, open_production: false, manage_tracking: false, generate_photo_report: false, view_messages: true, view_photos: true, view_documents: true },
 }
 
@@ -154,7 +154,7 @@ workspace.tracking.photos = [
   { id: 92, name: 'Revisión de fabricación · imagen ilustrativa', image_url: '/assets/hero-acero-chispas-ai-600.webp', thumbnail_url: '/assets/hero-acero-chispas-ai-600.webp', uploaded_by: 'Cuenta de ejemplo', process: 'Soldadura', effective_date: '2026-10-01T10:00:00-05:00', date_source: 'capture', capture_date: '2026-10-01T10:00:00-05:00' },
 ]
 workspace.documents = {
-  planos: [{ id: 71, name: 'Plano general.pdf', mime_type: 'application/pdf', preview_url: '/ot-selected-documento-preview.html', download_url: '/ot-selected-ejemplo.pdf', uploaded_by: 'Cuenta de ejemplo', updated_at: '2026-10-02T10:00:00-05:00' }, { id: 72, name: 'Detalle de placa base.dwg', mime_type: 'application/acad', uploaded_by: 'Cuenta de ejemplo', updated_at: '2026-10-01T08:00:00-05:00' }],
+  reportes: [{ id: 71, name: 'Reporte 01-12-2026.pdf', mime_type: 'application/pdf', preview_url: '/ot-selected-documento-preview.html', download_url: '/ot-selected-ejemplo.pdf', uploaded_by: 'Cuenta de ejemplo', updated_at: '2026-10-02T10:00:00-05:00' }, { id: 72, name: 'Detalle de placa base.dwg', mime_type: 'application/acad', uploaded_by: 'Cuenta de ejemplo', updated_at: '2026-10-01T08:00:00-05:00' }],
   otros: [{ id: 73, name: 'Especificación de galvanizado.pdf', mime_type: 'application/pdf', preview_url: '/ot-selected-documento-preview.html', download_url: '/ot-selected-ejemplo.pdf', uploaded_by: 'Cuenta de ejemplo', updated_at: '2026-10-02T11:00:00-05:00' }, { id: 74, name: 'Lista de pernería.xlsx', mime_type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', uploaded_by: 'Cuenta de ejemplo', updated_at: '2026-10-01T09:00:00-05:00' }],
 }
 incidents.push({ ...incidents[0], id: 2, type: 'MATERIAL', severity: 'BAJA', state: 'RESUELTA', description: 'Revisión de suministro para la estructura NP-02.', component_code: 'NP-02', resolution: 'Suministro revisado en este ejemplo.' })
@@ -169,7 +169,7 @@ if (previewEmpty) {
   workspace.tracking.lots = []; workspace.tracking.personnel = []; workspace.tracking.processes = []; workspace.tracking.audit_events = []
   workspace.tracking.component_count = 0; workspace.tracking.completed_count = 0; workspace.tracking.lot_count = 0; workspace.tracking.overall_progress = 0
   if (workspace.tracking.photos !== null) workspace.tracking.photos = []
-  if (workspace.documents) workspace.documents = { planos: [], otros: [] }
+  if (workspace.documents) workspace.documents = { reportes: [], otros: [] }
   scope.estructuras = []; scope.alcances = []; scope.sub_ots = []; scope.tipos = []; incidents.splice(0)
 }
 

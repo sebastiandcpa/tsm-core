@@ -128,7 +128,7 @@ def _document_drive(monkeypatch, files, *, subfolders=None):
         drive_controller, 'get_drive_subfolders',
         lambda _service, folder_id: list(
             subfolders if subfolders is not None
-            else [{'id': 'plans-folder', 'name': 'PLANOS'},
+            else [{'id': 'plans-folder', 'name': 'REPORTES'},
                   {'id': 'documents-folder', 'name': 'DOCUMENTOS'}]
         ),
     )
@@ -228,7 +228,7 @@ def test_the_drawing_picker_offers_technical_files_without_capture_dates(
     login('editor')
 
     response = client.get(
-        f'/api/seguimiento/{ids["ot"]}/documentos/planos/candidatos'
+        f'/api/seguimiento/{ids["ot"]}/documentos/reportes/candidatos'
     )
 
     assert response.status_code == 200, response.get_json()
@@ -265,14 +265,14 @@ def test_an_existing_drive_drawing_is_published_by_reference(
     login('editor')
 
     response = client.put(
-        f'/api/seguimiento/{ids["ot"]}/documentos/planos',
+        f'/api/seguimiento/{ids["ot"]}/documentos/reportes',
         json={'file_id': 'drive-plan-1'},
     )
 
     assert response.status_code == 200, response.get_json()
     with app.app_context():
         document = DocumentoSeguimiento.query.filter_by(
-            ot_id=ids['ot'], categoria='planos',
+            ot_id=ids['ot'], categoria='reportes',
         ).one()
         assert document.drive_file_id == 'drive-plan-1'
         assert document.drive_folder_id == 'plans-folder'
@@ -318,7 +318,7 @@ def test_a_picker_only_ever_reads_the_folder_of_its_own_ot(
 
     document_calls = _document_drive(monkeypatch, [DRAWING_PDF])
     assert client.get(
-        f'/api/seguimiento/{ids["ot"]}/documentos/planos/candidatos'
+        f'/api/seguimiento/{ids["ot"]}/documentos/reportes/candidatos'
     ).status_code == 200
 
     assert photo_calls['ot_code'] == '2026-TEST'
@@ -345,7 +345,7 @@ def test_withdrawing_a_document_removes_the_reference_and_not_the_drive_file(
     _document_drive(monkeypatch, [DRAWING_PDF])
     login('editor')
     assert client.put(
-        f'/api/seguimiento/{ids["ot"]}/documentos/planos',
+        f'/api/seguimiento/{ids["ot"]}/documentos/reportes',
         json={'file_id': 'drive-plan-1'},
     ).status_code == 200
 
@@ -353,14 +353,14 @@ def test_withdrawing_a_document_removes_the_reference_and_not_the_drive_file(
         document_controller, 'get_drive_service', lambda: RefusingService(),
     )
     withdrawn = client.put(
-        f'/api/seguimiento/{ids["ot"]}/documentos/planos',
+        f'/api/seguimiento/{ids["ot"]}/documentos/reportes',
         json={'file_id': ''},
     )
 
     assert withdrawn.status_code == 200, withdrawn.get_json()
     with app.app_context():
         assert DocumentoSeguimiento.query.filter_by(
-            ot_id=ids['ot'], categoria='planos',
+            ot_id=ids['ot'], categoria='reportes',
         ).count() == 0
 
 
@@ -374,7 +374,7 @@ def test_browsing_drive_needs_the_production_capability(
 
     for path in (
         f'/api/seguimiento/{ids["ot"]}/fotos/candidatos',
-        f'/api/seguimiento/{ids["ot"]}/documentos/planos/candidatos',
+        f'/api/seguimiento/{ids["ot"]}/documentos/reportes/candidatos',
         f'/api/seguimiento/{ids["ot"]}/documentos/otros/candidatos',
     ):
         assert client.get(path).status_code == 403, path
@@ -400,14 +400,14 @@ def test_reading_the_workspace_never_opens_a_drive_picker(
 
 def test_one_picker_layer_serves_the_three_tabs(app):
     """The modes differ in scope and presentation, never in infrastructure."""
-    assert set(drive_picker.MODES) == {'photos', 'drawings', 'documents'}
+    assert set(drive_picker.MODES) == {'photos', 'reports', 'documents'}
     assert drive_picker.get_mode('photos').accepts_images is True
-    assert drive_picker.get_mode('drawings').accepts_images is False
+    assert drive_picker.get_mode('reports').accepts_images is False
     assert drive_picker.get_mode('documents').accepts_images is False
     assert drive_picker.get_mode('photos').presentation == 'gallery'
-    assert drive_picker.get_mode('drawings').presentation == 'documents'
+    assert drive_picker.get_mode('reports').presentation == 'documents'
     assert drive_picker.DOCUMENT_CATEGORY_MODES == {
-        'planos': 'drawings', 'otros': 'documents',
+        'reportes': 'reports', 'otros': 'documents',
     }
 
 

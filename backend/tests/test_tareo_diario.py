@@ -251,44 +251,23 @@ def test_el_resumen_del_dia_totaliza_por_persona(app, ids):
         ]
 
 
-def test_el_coordinador_de_planta_registra_horas_y_no_ve_dinero(app, client, ids, login):
+def test_produccion_planta_no_entra_al_tareo(app, client, ids, login):
+    """Desde la revisión 20261201_0105 la planta sólo trabaja en Producción: sin tareo."""
     context = _plant_setup(app)
     with app.app_context():
         from models.usuario import RolSistema, Usuario
         from utils.production_schema import ensure_production_storage_schema
-        # Los roles del catálogo se siembran junto con el esquema productivo.
         ensure_production_storage_schema()
-        role = RolSistema.query.filter_by(clave='produccion_planta').one()
-        coordinator = db.session.get(Usuario, ids['users']['editor'])
-        coordinator.roles = [role]
+        plant = db.session.get(Usuario, ids['users']['editor'])
+        plant.roles = [RolSistema.query.filter_by(clave='produccion_planta').one()]
         db.session.commit()
-        assert coordinator.has_permission('production.labor.manage')
-        assert not coordinator.has_permission('production.labor_cost.view')
+        assert not plant.has_permission('production.labor.view')
+        assert not plant.has_permission('production.labor.manage')
+        assert not plant.has_permission('ot.view')
 
     login('editor')
-
-    roster = client.get('/api/v1/production/labor/roster')
-    assert roster.status_code == 200
-    catalog = roster.get_json()['data']
-    assert [person['codigo_trabajador'] for person in catalog['personal']] == ['131']
-    assert 'jornal_actual' not in catalog['personal'][0]
-    assert catalog['ots'][0]['ot'] == '2026-TEST'
-
-    created = client.post('/api/v1/production/labor', json=_values(context, ids['ot']))
-    assert created.status_code == 201
-    payload = created.get_json()['data']
-    assert payload['ot_id'] == ids['ot']
-    assert payload['tipo_hora'] == 'JORNAL'
-    # Registra horas sin ver un solo sol.
-    assert 'costo_mano_obra_snapshot' not in payload
-    assert 'jornal_snapshot' not in payload
-
-    day = client.get('/api/v1/production/labor/daily?fecha=2026-09-21')
-    assert day.status_code == 200
-    body = day.get_json()['data']
-    assert body['totales_por_persona'][0]['horas'] == '6.000'
-    assert 'costo_mano_obra_snapshot' not in body['registros'][0]
-
+    assert client.get('/api/v1/production/labor/roster').status_code == 403
+    assert client.post('/api/v1/production/labor', json=_values(context, ids['ot'])).status_code == 403
 
 def test_las_horas_sin_ot_van_a_un_centro_de_costo(app, ids):
     context = _plant_setup(app)

@@ -8,6 +8,7 @@ import {
   changeProductionDay, getPackingProgress, getProductionDay, movesToReach, plantDate, previewProductionMoves,
   productionTransitions, savePackingProgress, stateLabels, summarizeDraft, type PackingProgress, type PieceState,
   type ProductionDay, type ProductionMove, type ProgressRow,
+  changeLotCodeQuantity,
 } from '../packingProgress'
 import type { ProductionOrderComponent, ProductionOrderWorkspace } from '../types'
 import { archivePackingList, deletePackingList } from '../api'
@@ -69,6 +70,8 @@ export function ProductionDaySheet({
   const order = workspace.order
   const lotId = workspace.selected_packing_list?.id
   const canAssign = useCan('production.personnel.assign')
+  // Corregir un lote ya creado (eliminar códigos, cambiar piezas, eliminar el lote) es sólo del administrador.
+  const canCorrect = useCan('production.lot.correct')
   const [date, setDate] = useState(plantDate)
   const [day, setDay] = useState<ProductionDay | null>(null)
   const [response, setResponse] = useState<{ key: string; data: PackingProgress } | null>(null)
@@ -86,6 +89,7 @@ export function ProductionDaySheet({
   const [processId, setProcessId] = useState('')
   const [execution, setExecution] = useState<{ target: ProductionExecutionTarget; trigger: HTMLButtonElement } | null>(null)
   const [removal, setRemoval] = useState<{ row: ProgressRow; trigger: HTMLButtonElement } | null>(null)
+  const [quantityEdit, setQuantityEdit] = useState<{ row: ProgressRow; trigger: HTMLButtonElement; value: string; note: string } | null>(null)
   const compact = useCompact()
   const [cellNotice, setCellNotice] = useState('')
   const handleExecutionClose = useCallback(() => setExecution(null), [])
@@ -217,7 +221,7 @@ export function ProductionDaySheet({
 
   // Quitar un código del control (p. ej. elementos de logística que no se fabrican):
   // deja de contar en piezas, kilos y porcentajes, y queda en el historial del lote.
-  const canRemove = Boolean(canEdit && data?.initialized && !historical && !busy && !refreshing
+  const canRemove = Boolean(canCorrect && data?.initialized && !historical && !busy && !refreshing
     && !pending.length && !saved && !stale && !data?.reconciliation.length && rows.length > 1)
   const removeHint = pending.length || saved ? 'Guarda el avance del día o retira el borrador antes de eliminar códigos.'
     : rows.length <= 1 ? 'El lote necesita al menos un código.' : undefined
@@ -236,6 +240,26 @@ export function ProductionDaySheet({
     } catch (reason) {
       setRemoval(null)
       setError(reason instanceof Error ? reason : new Error('No se pudo eliminar el código.'))
+    } finally { setBusy(false) }
+  }
+
+  // Cambiar las piezas de un código: no puede bajar de lo que ya tiene avance.
+  const canChangeQuantity = Boolean(canCorrect && data?.initialized && !historical && !busy && !refreshing
+    && !pending.length && !saved && !stale && !data?.reconciliation.length)
+  const quantityHint = pending.length || saved ? 'Guarda el avance del día o retira el borrador antes de cambiar las piezas.' : undefined
+
+  async function changeQuantity() {
+    if (!quantityEdit || !data || !lotId) return
+    const value = Number(quantityEdit.value)
+    setBusy(true); setError(null)
+    try {
+      await changeLotCodeQuantity(order.id, lotId, quantityEdit.row.id, {
+        quantity: value, expected_quantity: quantityEdit.row.quantity, observation: quantityEdit.note.trim() || undefined,
+      })
+      setQuantityEdit(null); setEdit(null); setReload(current => current + 1); onChanged?.()
+    } catch (reason) {
+      setError(reason instanceof Error ? reason : new Error('No se pudo cambiar la cantidad.'))
+      setQuantityEdit(null)
     } finally { setBusy(false) }
   }
 
@@ -328,7 +352,10 @@ export function ProductionDaySheet({
         aria-label={`Asignar personal a ${row.code}`} title="Asignar personal" disabled={busy || refreshing} onClick={event => openPersonnel(row, event.currentTarget)}>
         <Icon name="people" />Personal
       </button>}
-      {canEdit && !historical && <button type="button" className="button button--secondary production-day__remove production-day__icon-action"
+      {canCorrect && !historical && <button type="button" className="button button--secondary production-day__icon-action"
+        aria-label={`Cambiar piezas de ${row.code}`} title={quantityHint || 'Cambiar piezas del código'} disabled={!canChangeQuantity}
+        onClick={event => setQuantityEdit({ row, trigger: event.currentTarget, value: String(row.quantity), note: '' })}><Icon name="subtract" />Piezas</button>}
+      {canCorrect && !historical && <button type="button" className="button button--secondary production-day__remove production-day__icon-action"
         aria-label={`Eliminar ${row.code}`} title={removeHint || 'Eliminar código'} disabled={!canRemove}
         onClick={event => setRemoval({ row, trigger: event.currentTarget })}><Icon name="trash" />Eliminar</button>}
     </div>
@@ -386,7 +413,7 @@ export function ProductionDaySheet({
               onClick={event => chooseLot(lot.id, event.currentTarget)}>
               <span>{lotLabel(lot.name)}</span><small>{lot.component_count} {lot.component_count === 1 ? 'código' : 'códigos'}</small>
             </button>
-            {canEdit && <button type="button" className="production-day__lot-delete" aria-label={`Eliminar lote ${lotLabel(lot.name)}`}
+            {canCorrect && <button type="button" className="production-day__lot-delete" aria-label={`Eliminar lote ${lotLabel(lot.name)}`}
               disabled={refreshing || busy || !!pending.length}
               onClick={event => { event.currentTarget.closest('details')?.removeAttribute('open'); setLotRemoval({ lot, trigger: event.currentTarget.closest('details')?.querySelector('summary') ?? event.currentTarget }) }}>
               <Icon name="trash" /></button>}
@@ -528,9 +555,13 @@ export function ProductionDaySheet({
           {canAssign && <button type="button" className="button button--secondary" aria-label={`Asignar personal a ${active.code}`}
             disabled={busy || refreshing} onClick={event => { const row = active; setEdit(null); openPersonnel(row, event.currentTarget) }}>
             <Icon name="people" />Personal</button>}
-          <button type="button" className="button button--secondary production-day__remove" aria-label={`Eliminar ${active.code}`}
+          {canCorrect && <button type="button" className="button button--secondary" aria-label={`Cambiar piezas de ${active.code}`}
+            title={quantityHint} disabled={!canChangeQuantity}
+            onClick={event => { const row = active; setEdit(null); setQuantityEdit({ row, trigger: event.currentTarget, value: String(row.quantity), note: '' }) }}>
+            <Icon name="subtract" />Piezas</button>}
+          {canCorrect && <button type="button" className="button button--secondary production-day__remove" aria-label={`Eliminar ${active.code}`}
             title={removeHint} disabled={!canRemove} onClick={event => { const row = active; setEdit(null); setRemoval({ row, trigger: event.currentTarget }) }}>
-            <Icon name="trash" />Eliminar</button>
+            <Icon name="trash" />Eliminar</button>}
         </div>}
       </div>
     </Modal>}
@@ -545,6 +576,31 @@ export function ProductionDaySheet({
             {busy ? 'Eliminando…' : 'Eliminar lote'}</button></div>
       </div>
     </Modal>}
+    {quantityEdit && (() => {
+      const row = quantityEdit.row
+      const advanced = row.quantity - row.counts.pending
+      const value = Number(quantityEdit.value)
+      const valid = Number.isInteger(value) && value >= Math.max(1, advanced) && value !== row.quantity
+      const unit = row.weight ? Number(row.weight) / row.quantity : null
+      return <Modal label={`Piezas de ${row.code}`} onClose={() => setQuantityEdit(null)} returnFocus={quantityEdit.trigger} busy={busy}>
+        <form className="production-day__dialog production-day__quantity" onSubmit={event => { event.preventDefault(); if (valid) void changeQuantity() }}>
+          <h3>Piezas de {row.code}</h3>
+          <p>{row.description ? `${row.description} · ` : ''}Hoy tiene {row.quantity} {row.quantity === 1 ? 'pieza' : 'piezas'}
+            {advanced > 0 ? `, ${advanced} con avance` : ''}.</p>
+          <label className="field"><span>Nueva cantidad</span>
+            <input type="number" inputMode="numeric" pattern="[0-9]*" min={Math.max(1, advanced)} step={1} autoFocus
+              value={quantityEdit.value} onChange={event => setQuantityEdit({ ...quantityEdit, value: event.target.value })} /></label>
+          <p className="field__hint">{advanced > 0
+            ? `Puedes bajar hasta ${advanced}: las piezas con avance se conservan y sólo cambian las pendientes.`
+            : 'Cambian las piezas pendientes del código.'}
+            {valid && unit ? ` Peso nuevo: ${(unit * value).toLocaleString('es-PE', { maximumFractionDigits: 2 })} kg.` : ''}</p>
+          <label className="field"><span>Motivo (opcional)</span>
+            <input value={quantityEdit.note} maxLength={500} onChange={event => setQuantityEdit({ ...quantityEdit, note: event.target.value })} /></label>
+          <div><button type="button" className="button button--secondary" disabled={busy} onClick={() => setQuantityEdit(null)}>Cancelar</button>
+            <button type="submit" className="button button--primary" disabled={busy || !valid}>{busy ? 'Guardando…' : 'Guardar piezas'}</button></div>
+        </form>
+      </Modal>
+    })()}
     {removal && <Modal label={`Eliminar ${removal.row.code}`} onClose={() => setRemoval(null)} returnFocus={removal.trigger} busy={busy}>
       <div className="production-day__dialog">
         <h3>Eliminar {removal.row.code}</h3>

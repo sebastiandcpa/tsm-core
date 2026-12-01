@@ -39,10 +39,12 @@ from utils.rbac_catalog import ROLE_KEYS
 PDF_REAL = Path(__file__).resolve().parent / 'fixtures' / 'ot_2026-0133.pdf'
 
 ALL_ROLES = sorted(ROLE_KEYS)
-NO_OT = {'recursos_humanos'}
+# Desde 20261201_0105 la planta sólo trabaja en Producción: sin Órdenes, así que no
+# recibe los avisos de la OT (fechas ni mensajes importantes). Sigue leyendo y
+# escribiendo los mensajes desde la producción de la OT.
+NO_OT = {'recursos_humanos', 'produccion_planta'}
 NO_CONTENT = {'recursos_humanos', 'produccion_planta'}
-# Desde 2026-11-30 planta lee y escribe la mensajería de la OT (no fotos ni documentos).
-NO_MESSAGES = {'recursos_humanos'}
+NO_MESSAGES = {'recursos_humanos', 'produccion_planta'}
 
 O, D, S = 'O', 'D', 'S'
 EXPECTED_MATRIX = {
@@ -53,7 +55,7 @@ EXPECTED_MATRIX = {
     },
     'order.important_message': {role: O for role in ALL_ROLES if role not in NO_MESSAGES},
     'order.photos': {role: S for role in ALL_ROLES if role not in NO_CONTENT},
-    'order.documents.planos': {role: S for role in ALL_ROLES if role not in NO_CONTENT},
+    'order.documents.reportes': {role: S for role in ALL_ROLES if role not in NO_CONTENT},
     'order.documents.otros': {role: S for role in ALL_ROLES if role not in NO_CONTENT},
     'production.incident': {'administrador_sistema': O, 'produccion_oficina': O},
     'production.labor_difference': {
@@ -257,8 +259,7 @@ def test_a_multirole_user_receives_the_union_and_nothing_more(app, client, world
             '/api/v1/notifications/subscriptions').get_json()['data']
     }
     assert listed == {
-        'order.fin_doc', 'order.due_reminder', 'order.important_message', 'attendance.incident',
-        'attendance.inactive_mark', 'attendance.period_review',
+        'attendance.incident', 'attendance.inactive_mark', 'attendance.period_review',
         # Toda sesión puede reportar, así que toda sesión recibe su respuesta.
         'support.reply',
     }
@@ -665,7 +666,7 @@ def test_due_reminders_reach_editors_by_default_and_viewers_only_by_subscription
 
 
 def test_the_due_reminder_setting_needs_ot_edit_and_is_audited(app, client, world):
-    planta = as_user(client, world['users']['produccion_planta'])
+    planta = as_user(client, world['users']['comercial'])
     view = planta.get(f'/api/v1/orders/{world["ot"]}/due-reminder')
     assert view.status_code == 200
     assert view.get_json()['capabilities'] == {'edit': False}
@@ -900,9 +901,9 @@ def test_only_the_author_sees_who_read_an_important_message(app, client, world):
     path = f'/api/v1/orders/{world["ot"]}/messages/{message_id}/reads'
     denied = as_user(client, world['users']['gerencia']).get(path)
     assert (denied.status_code, denied.get_json()['error']['code']) == (403, 'READS_FORBIDDEN')
-    # Planta lee la mensajería (desde 2026-11-30), pero tampoco es autor: no ve quién leyó.
+    # Planta no entra a Órdenes (20261201_0105): ni siquiera llega a la lista de lecturas.
     planta = as_user(client, world['users']['produccion_planta']).get(path)
-    assert (planta.status_code, planta.get_json()['error']['code']) == (403, 'READS_FORBIDDEN')
+    assert planta.status_code == 403
 
     reads = as_user(client, world['users']['produccion_oficina']).get(path).get_json()['data']
     assert [reader['name'] for reader in reads['read']] == ['Persona gerencia']

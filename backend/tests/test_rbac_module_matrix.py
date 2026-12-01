@@ -47,7 +47,8 @@ MATRIZ = {
     # El coordinador de planta registra el tareo diario: es quien sabe qué hizo
     # cada trabajador. El costo de esas horas sigue fuera de su alcance.
     # Desde 2026-11-30 también abre la producción de la OT para llenar el avance diario.
-    'produccion_planta': {'orders', 'labor', 'production_order'},
+    # Desde 20261201_0105 la planta sólo trabaja en Producción (lista y producción por OT).
+    'produccion_planta': {'production', 'production_order'},
     # RR. HH. existe para una sola pantalla. Que la lista sea de un elemento no
     # es un olvido: la operación del taller no es asunto suyo.
     'recursos_humanos': {'attendance'},
@@ -91,11 +92,12 @@ def test_cada_rol_ve_exactamente_los_modulos_de_la_matriz(rol):
 
 
 def test_dashboard_y_ordenes_dejaron_de_compartir_permiso():
-    """Producción Planta ve las órdenes pero no el Dashboard."""
+    """Producción Planta no ve el Dashboard ni Órdenes: sólo Producción."""
     assert VISIBILIDAD['dashboard'] != VISIBILIDAD['orders']
     planta = GRANTS['produccion_planta']
-    assert VISIBILIDAD['orders'] in planta
+    assert VISIBILIDAD['orders'] not in planta
     assert VISIBILIDAD['dashboard'] not in planta
+    assert VISIBILIDAD['production'] in planta
 
 
 def test_seguimiento_y_produccion_por_ot_dejaron_de_compartir_permiso():
@@ -103,11 +105,11 @@ def test_seguimiento_y_produccion_por_ot_dejaron_de_compartir_permiso():
     assert VISIBILIDAD['production'] != VISIBILIDAD['production_order']
     assert VISIBILIDAD['production'] == 'production.tracking.view'
     assert VISIBILIDAD['production_order'] == 'production.order.view'
-    # Solo administrador_sistema y produccion_oficina pueden ver Seguimiento
+    # Administrador, oficina y planta ven Seguimiento / Producción
     solo_seguimiento_permitidos = {
         rol for rol, modulos in MATRIZ.items() if 'production' in modulos
     }
-    assert solo_seguimiento_permitidos == {'administrador_sistema', 'produccion_oficina'}
+    assert solo_seguimiento_permitidos == {'administrador_sistema', 'produccion_oficina', 'produccion_planta'}
 
 
 def test_no_se_concede_ningun_permiso_fuera_del_catalogo():

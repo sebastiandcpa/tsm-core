@@ -14,6 +14,8 @@ import { OrderReader } from '../orders/components/OrderReader'
 import { OrderSummaryPanel } from '../orders/components/OrderSummaryPanel'
 import { OrderOriginSection } from '../orders/components/OrderOriginSection'
 import { PhotoLightbox } from '../orders/components/PhotoLightbox'
+import { NO_THUMBNAIL, ReportCards } from '../orders/components/ReportCards'
+import { DocumentLightbox, type LightboxDocument } from '../orders/components/DocumentLightbox'
 import type { OrderSummary, WorkspacePhoto } from '../orders/types'
 import { OrderDetailHeader, OrderDetailIndicators, OrderDetailPhoto, OrderDetailPhotoViewer, OrderDetailReview, OrderDetailTabs, orderDetailTabs, type OrderDetailSection } from '../orders/components/OrderDetailChrome'
 import { OrderMotionIcon } from '../orders/components/OrderMotionIcon'
@@ -21,13 +23,14 @@ import { OrderPackingSheet } from '../orders/components/OrderPackingProgress'
 import { reportClock } from './components/SharedProgressReport'
 import {
   orderSharedPagePath, plantDate, readSharedOrderCover, readSharedOrderDetail, readSharedOrderProgress,
-  startOrderProgressSession, readSharedOrderPhoto, type SharedOrderDetail, type SharedOrderEvent, type SharedOrderProgress,
+  startOrderProgressSession, readSharedOrderPhoto, readSharedOrderDocument, type SharedOrderDetail, type SharedOrderEvent, type SharedOrderProgress,
 } from './packingProgress'
 import './packing-progress.css'
 import './shared-packing-progress.css'
 import '../../styles/order-document-workspace.css'
 import '../../styles/shell.css'
 import '../orders/orderWorkspaceRefresh.css'
+import '../orders/orders.css'
 import '../orders/orderDetail.css'
 import './shared-order-progress.css'
 
@@ -224,7 +227,6 @@ function SharedDetail({ invitation, name, detail, data, date, onDate, onPacking,
         summary={data.progress.summary} structures={data.progress.structures} review={review} />
       : <p>No había avance confirmado en esta fecha.</p>}
   </section>
-  const reports = date ? data.reports.filter(report => report.date === date) : data.reports
 
   return <>
     <header className="ot-workspace__guest-bar">
@@ -248,7 +250,7 @@ function SharedDetail({ invitation, name, detail, data, date, onDate, onPacking,
       <OrderDetailTabs tabs={orderDetailTabs} active={section} onSelect={setSection}
         actions={section !== 'progress' ? review : undefined} />
       <div id="order-workspace-panel" className={`ot-detail__panel ot-detail__panel--${section}`} role="tabpanel" aria-labelledby={`order-tab-${section}`}>
-        {section === 'progress' ? progress : <SharedSection section={section} detail={detail} reports={reports} invitation={invitation} />}
+        {section === 'progress' ? progress : <SharedSection section={section} detail={detail} invitation={invitation} />}
       </div>
     </div>
     {error && <p role="alert" className="progress-sheet__error">{error}</p>}
@@ -277,26 +279,47 @@ function SharedEmpty({ icon, text }: { icon: IconName; text: string }) {
   return <div className="ot-guest-empty"><Icon name={icon} /><p>{text}</p></div>
 }
 
-function SharedFiles({ files, empty, icon = 'document' }: {
-  files: Array<{ id: number; name: string; url: string | null; date?: string | null }>
-  empty: string; icon?: 'document' | 'image'
-}) {
-  return files.length ? <ul className="ot-guest-files">{files.map(file => <li key={file.id}>
-    <span className="ot-guest-files__icon"><Icon name={icon} /></span>
-    <span><strong>{file.name}</strong>{file.date && <time dateTime={file.date}>{file.date}</time>}</span>
-    {file.url && <a className="button button--secondary" href={file.url} target="_blank" rel="noreferrer">
-      <OrderMotionIcon name="external" />Abrir en Drive
-    </a>}
-  </li>)}</ul> : <SharedEmpty icon={icon} text={empty} />
+/** Ver y descargar documentos del enlace dentro de TSM Core (con la invitación, nunca por Drive). */
+function useGuestDocuments(invitation: string) {
+  const [downloading, setDownloading] = useState<number | null>(null)
+  const urls = useRef<string[]>([])
+  useEffect(() => () => urls.current.forEach(url => URL.revokeObjectURL(url)), [])
+  const load = useCallback(async (item: LightboxDocument) => {
+    const blob = await readSharedOrderDocument(invitation, item.id, 'content')
+    if (!blob) return null
+    const url = URL.createObjectURL(blob)
+    urls.current.push(url)
+    return url
+  }, [invitation])
+  const download = useCallback(async (item: { id: number; name: string }) => {
+    setDownloading(item.id)
+    try {
+      const blob = await readSharedOrderDocument(invitation, item.id, 'download')
+      if (!blob) return
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url; anchor.download = item.name
+      document.body.append(anchor); anchor.click(); anchor.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } finally { setDownloading(null) }
+  }, [invitation])
+  return { load, download, downloading }
 }
 
-function SharedSection({ section, detail, reports, invitation }: {
-  section: OrderDetailSection; detail: SharedOrderDetail; reports: SharedOrderProgress['reports']; invitation: string
+function viewerDocuments(files: SharedDocument[]): LightboxDocument[] {
+  return files.map(file => ({ id: file.id, name: file.name, date: file.updated_at ?? null, mime_type: file.mime_type, previewable: file.previewable }))
+}
+
+function SharedSection({ section, detail, invitation }: {
+  section: OrderDetailSection; detail: SharedOrderDetail; invitation: string
 }) {
   const entry = orderDetailTabs.find(tab => tab.id === section)
   if (!entry) return null
-  return <section className="ot-guest-content" aria-labelledby="ot-guest-section-title">
-    <SectionHeading id="ot-guest-section-title" title={entry.label} icon={entry.icon} variant="inset" />
+  // En Resumen la pestaña ya lo dice y sus subpestañas nombran cada parte: sin título repetido.
+  const titled = section !== 'summary'
+  return <section className="ot-guest-content" aria-labelledby={titled ? 'ot-guest-section-title' : undefined}
+    aria-label={titled ? undefined : entry.label}>
+    {titled && <SectionHeading id="ot-guest-section-title" title={entry.label} icon={entry.icon} variant="inset" />}
     {section === 'summary' && (detail.order
       ? <SharedSummary detail={detail} />
       : <><dl className="ot-guest-facts">
@@ -306,7 +329,7 @@ function SharedSection({ section, detail, reports, invitation }: {
         <div><dt>Término documental</dt><dd>{detail.end ?? '—'}</dd></div>
       </dl>
       <section className="ot-guest-subsection"><h3>Documento de origen</h3>
-        <SharedFiles files={detail.documents.filter(file => file.category === 'origen')} empty="Sin documento de origen publicado." />
+        <SharedDocumentCards invitation={invitation} files={detail.documents.filter(file => file.category === 'origen')} empty="Sin documento de origen publicado." label="Documento de origen" />
       </section></>)}
     {section === 'photos' && (detail.photos.length
       ? <SharedPhotos invitation={invitation} photos={detail.photos} />
@@ -319,16 +342,8 @@ function SharedSection({ section, detail, reports, invitation }: {
       <div><dt>Horas registradas</dt><dd>{detail.labor.hours.toLocaleString('es-PE')} h</dd></div>
       <div><dt>Días con tareo</dt><dd>{detail.labor.days}</dd></div>
     </dl> : <SharedEmpty icon="clock" text="Sin horas publicadas." />)}
-    {section === 'plans' && <SharedFiles files={detail.documents.filter(file => file.category === 'planos')} empty="Sin planos publicados." />}
-    {section === 'other' && <>
-      <section className="ot-guest-subsection"><h3>Reportes fotográficos</h3>
-        <SharedFiles files={reports.map((report, index) => ({ id: index, name: 'Reporte fotográfico', date: report.date, url: report.url }))}
-          empty="No hay reporte fotográfico para esta fecha." />
-      </section>
-      <section className="ot-guest-subsection"><h3>Archivos de la OT</h3>
-        <SharedFiles files={detail.documents.filter(file => file.category === 'otros')} empty="Sin otros documentos publicados." />
-      </section>
-    </>}
+    {section === 'reports' && <SharedDocumentCards invitation={invitation} files={detail.documents.filter(file => file.category === 'reportes')} empty="Sin reportes publicados." label="Reportes por día" />}
+    {section === 'other' && <SharedDocumentCards invitation={invitation} files={detail.documents.filter(file => file.category === 'otros')} empty="Sin documentos publicados." label="Documentos de la OT" />}
     {section === 'incidents' && (detail.incidents.length ? <ul className="ot-guest-incidents">{detail.incidents.map(incident => <li key={incident.id}>
       <div><strong>{incident.description}</strong><small>{[incident.component_code, incident.reported_at && reportClock(incident.reported_at)].filter(Boolean).join(' · ')}</small></div>
       <StatusBadge status={incident.state} />
@@ -422,4 +437,47 @@ function SharedPhotos({ invitation, photos }: { invitation: string; photos: Shar
     {open && <PhotoLightbox photos={viewerPhotos} startId={open.id} returnFocus={open.trigger}
       previewOf={previewOf} onShow={onShow} onClose={() => setOpen(null)} />}
   </div>
+}
+
+type SharedDocument = SharedOrderDetail['documents'][number]
+
+/** Reportes y Documentos del enlace: tarjetas con vista previa; ver y descargar sin salir de TSM Core. */
+function SharedDocumentCards({ invitation, files: reports, empty, label }: {
+  invitation: string; files: SharedDocument[]; empty: string; label: string
+}) {
+  const [thumbs, setThumbs] = useState<Record<number, string | null>>({})
+  const [open, setOpen] = useState<{ id: number; trigger: HTMLElement } | null>(null)
+  const { load, download, downloading } = useGuestDocuments(invitation)
+  useEffect(() => {
+    const controller = new AbortController()
+    const created: string[] = []
+    reports.forEach(report => {
+      // ZIP, RAR y otros formatos sin miniatura: la tarjeta muestra el formato.
+      if (NO_THUMBNAIL.test(report.name)) { setThumbs(map => ({ ...map, [report.id]: null })); return }
+      readSharedOrderDocument(invitation, report.id, 'thumbnail', controller.signal).then(blob => {
+        const url = blob ? URL.createObjectURL(blob) : null
+        if (url) created.push(url)
+        setThumbs(map => ({ ...map, [report.id]: url }))
+      }).catch(() => setThumbs(map => ({ ...map, [report.id]: null })))
+    })
+    return () => { controller.abort(); created.forEach(url => URL.revokeObjectURL(url)) }
+  }, [invitation, reports])
+
+  if (!reports.length) return <SharedEmpty icon="document" text={empty} />
+  return <>
+    <ReportCards label={label}
+      reports={reports.map(report => ({ id: report.id, name: report.name, date: report.updated_at ?? null, by: report.uploaded_by,
+        thumbnail: thumbs[report.id] === undefined ? null : thumbs[report.id] || false }))}
+      onOpen={(item, trigger) => setOpen({ id: item.id, trigger })}
+      actions={(item) => <>
+        <button type="button" className="button button--secondary" onClick={event => setOpen({ id: item.id, trigger: event.currentTarget })}>
+          <Icon name="view" />Ver
+        </button>
+        <button type="button" className="button button--secondary" disabled={downloading === item.id} onClick={() => void download(item)}>
+          <Icon name="download" />{downloading === item.id ? 'Descargando…' : 'Descargar'}
+        </button>
+      </>} />
+    {open && <DocumentLightbox documents={viewerDocuments(reports)} startId={open.id} returnFocus={open.trigger}
+      load={load} onDownload={item => void download(item)} onClose={() => setOpen(null)} />}
+  </>
 }

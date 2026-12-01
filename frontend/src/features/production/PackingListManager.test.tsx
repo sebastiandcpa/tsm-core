@@ -8,6 +8,7 @@ import type { CurrentUser } from '../../shared/types'
 import {
   archivePackingList, createPackingList, importPackingList, updatePackingListIdentity,
 } from './api'
+import { SessionProvider } from '../../shared/session'
 import { PackingListManager } from './components/PackingListManager'
 import { PackingListRail } from './components/PackingListRail'
 import type { ProductionOrderWorkspace } from './types'
@@ -83,8 +84,12 @@ describe('Packing List API integration', () => {
     const { container } = render(<PackingListManager orderId={7} orderNumber="2026-0007" packingLists={packingLists} activeId={41}
       startNew onClose={() => undefined} onChanged={() => undefined} />)
     await actor.upload(container.querySelector<HTMLInputElement>('input[type="file"]')!, new File(['xlsx'], '2026-0007.xlsx'))
-    await actor.selectOptions(await screen.findByLabelText('Cantidades del Excel'), 'estructura')
+    await actor.click(await screen.findByRole('radio', { name: 'Por estructura' }))
+    // Multiplicador libre: los atajos ×2, ×4… o cualquier número en «Otro».
+    await actor.click(screen.getByRole('radio', { name: '×4' }))
+    expect(screen.getByText(/Cada cantidad del Excel se multiplica por 4/)).toBeTruthy()
     const save = screen.getByRole('button', { name: 'Importar' })
+    await actor.clear(screen.getByLabelText('Estructuras del lote'))
     expect(save.hasAttribute('disabled')).toBe(true)
     await actor.type(screen.getByLabelText('Estructuras del lote'), '10')
     await actor.click(save)
@@ -234,7 +239,10 @@ describe('Packing List API integration', () => {
 })
 
 function renderManager(onChanged = vi.fn(), count = 0) {
-  return render(<PackingListManager orderId={7} orderNumber="2026-0136" packingLists={[{ ...packingLists[0], name: 'TV-H42', component_count: count }]} activeId={41} onClose={() => undefined} onChanged={onChanged} />)
+  // Borrar y archivar lotes es del administrador (production.lot.correct).
+  return render(<SessionProvider user={{ ...admin, permissions: [...admin.permissions, 'production.lot.correct'] }}>
+    <PackingListManager orderId={7} orderNumber="2026-0136" packingLists={[{ ...packingLists[0], name: 'TV-H42', component_count: count }]} activeId={41} onClose={() => undefined} onChanged={onChanged} />
+  </SessionProvider>)
 }
 
 describe('Borrado de packing list', () => {
@@ -256,7 +264,7 @@ describe('Borrado de packing list', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ data: { version: 0 } })))
     renderManager(vi.fn(), 2)
     expect((screen.getByRole('button', { name: 'Borrar' }) as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.getByText(/Este packing list tiene piezas. Archivar conserva su historial/)).toBeTruthy()
+    expect(screen.getByText(/Este packing list tiene piezas. Archivar lo quita de la producción y conserva su historial/)).toBeTruthy()
   })
 
 })

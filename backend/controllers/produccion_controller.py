@@ -1429,6 +1429,8 @@ def reordenar_pls():
 @produccion_bp.delete('/api/produccion/packing_lists/<int:pl_id>')
 @login_required
 @permission_required('production.edit')
+# Archivar o borrar un lote es del administrador.
+@permission_required('production.lot.correct')
 @production_write_guard('packing', 'pl_id')
 def eliminar_pl(pl_id):
     try:
@@ -1463,13 +1465,28 @@ def eliminar_pl(pl_id):
             select(func.max(PackingList.orden)).where(PackingList.ot_id == ot_id)
         ).scalar_one_or_none()
         packing_list.orden = int(max_order if max_order is not None else -1) + 1
-        packing_list.archivado = True
+        archived_at = utc_now()
         if get_schema_capabilities().supports_v5_packing_list_revisions:
+            # PackingListV5 es la misma fila y es el único que ve «estado».
+            # Todo el archivo (marca, fecha, autor, estado y versión) va por él en
+            # una sola actualización: ck_packing_lists_archivo_estado_v5 exige que
+            # «ARCHIVADO» y su fecha lleguen juntos. Antes salían en dos UPDATE y
+            # la base rechazaba el primero (código de referencia d915a36e).
+            db.session.flush()
             packing_list_v5 = db.session.get(PackingListV5, packing_list.id)
+            packing_list_v5.archivado = True
+            packing_list_v5.fecha_archivado = archived_at
+            packing_list_v5.archivado_por_id = current_user.id
             packing_list_v5.estado = 'ARCHIVADO'
-        packing_list.fecha_archivado = utc_now()
-        packing_list.archivado_por_id = current_user.id
-        packing_list.incrementar_version()
+            packing_list_v5.version = max(int(packing_list_v5.version or 0), 0) + 1
+            packing_list_v5.fecha_actualizacion = archived_at
+            db.session.flush()
+            db.session.expire(packing_list)
+        else:
+            packing_list.archivado = True
+            packing_list.fecha_archivado = archived_at
+            packing_list.archivado_por_id = current_user.id
+            packing_list.incrementar_version()
         db.session.flush()
 
         remaining = _locked_packing_lists_for_ot(ot_id)

@@ -97,7 +97,7 @@ export function DocumentPreviewModal({
     >
       <header className="workspace-modal__header document-preview__header">
         <div className="document-preview__identity">
-          <span className="media-viewer__kind">{file.category === 'planos' ? 'Plano' : 'Documento'}</span>
+          <span className="media-viewer__kind">{file.category === 'reportes' ? 'Reporte' : 'Documento'}</span>
           <h2 id={titleId}>{name}</h2>
           <small>{file.mime_type || 'Tipo no informado'} · {formatSize(file.size)}</small>
         </div>

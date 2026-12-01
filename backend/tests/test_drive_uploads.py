@@ -48,7 +48,7 @@ def test_photos_are_read_only_from_fotografias_when_new_structure_exists(
         lambda _service, _folder: [
             {'id': 'documents', 'name': 'DOCUMENTOS'},
             {'id': 'photos', 'name': 'FOTOGRAFIAS'},
-            {'id': 'plans', 'name': 'PLANOS'},
+            {'id': 'plans', 'name': 'REPORTES'},
         ],
     )
     visited = []
@@ -120,7 +120,7 @@ def test_production_editor_uploads_plan_to_canonical_drive_folder(
     login('editor')
 
     response = client.post(
-        f'/api/seguimiento/{ids["ot"]}/documentos/planos/subir',
+        f'/api/seguimiento/{ids["ot"]}/documentos/reportes/subir',
         data={'file': (io.BytesIO(b'%PDF-1.4 test'), 'plano-principal.pdf')},
         content_type='multipart/form-data',
     )
@@ -289,3 +289,59 @@ def test_production_office_can_upload_drive_evidence(
 
     assert photo_response.status_code == 201
     assert document_response.status_code == 201
+
+
+def _fake_drive_upload(monkeypatch, uploaded):
+    monkeypatch.setattr(document_controller, 'get_drive_service', lambda: object())
+    monkeypatch.setattr(
+        document_controller,
+        'ensure_ot_category_folder',
+        lambda _service, ot_code, category: {
+            'ot_folder_id': 'ot-folder', 'ot_folder_name': f'OT_{ot_code}',
+            'category_folder_id': f'{category}-folder', 'category_folder_name': category,
+        },
+    )
+
+    def fake_upload(_service, folder_id, filename, mime_type, content):
+        uploaded.update({'folder_id': folder_id, 'filename': filename})
+        return {'id': 'uploaded', 'name': filename, 'mimeType': mime_type,
+                'size': str(len(content)), 'modifiedTime': '2026-12-01T18:00:00Z'}
+
+    monkeypatch.setattr(document_controller, 'upload_drive_file', fake_upload)
+
+
+def test_documentos_accepts_any_ot_file_including_images(client, login, ids, monkeypatch):
+    uploaded = {}
+    _fake_drive_upload(monkeypatch, uploaded)
+    login('editor')
+
+    response = client.post(
+        f'/api/seguimiento/{ids["ot"]}/documentos/otros/subir',
+        data={'file': (io.BytesIO(b'\xff\xd8\xff fake jpeg'), 'croquis-montaje.jpg')},
+        content_type='multipart/form-data',
+    )
+
+    assert response.status_code == 201
+    assert uploaded == {'folder_id': 'DOCUMENTOS-folder', 'filename': 'croquis-montaje.jpg'}
+
+
+def test_reportes_go_to_the_reporte_folder_and_reject_photographs(client, login, ids, monkeypatch):
+    uploaded = {}
+    _fake_drive_upload(monkeypatch, uploaded)
+    login('editor')
+
+    photo = client.post(
+        f'/api/seguimiento/{ids["ot"]}/documentos/reportes/subir',
+        data={'file': (io.BytesIO(b'\xff\xd8\xff fake jpeg'), 'foto.jpg')},
+        content_type='multipart/form-data',
+    )
+    assert photo.status_code == 400
+    assert uploaded == {}
+
+    report = client.post(
+        f'/api/seguimiento/{ids["ot"]}/documentos/reportes/subir',
+        data={'file': (io.BytesIO(b'%PDF-1.4 report'), 'Reporte 01-12-2026.pdf')},
+        content_type='multipart/form-data',
+    )
+    assert report.status_code == 201
+    assert uploaded['folder_id'] == 'REPORTE-folder'

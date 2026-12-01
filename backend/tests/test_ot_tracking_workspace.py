@@ -70,7 +70,7 @@ def test_every_consulting_role_reads_the_workspace(app, client, ids, login, role
     assert 'lots' in data['tracking']
     assert 'personnel' in data['tracking']
     assert 'photos' in data['tracking']
-    assert set(data['documents']) == {'planos', 'otros'}
+    assert set(data['documents']) == {'reportes', 'otros'}
 
 
 @pytest.mark.parametrize('role', READ_ROLES)
@@ -204,7 +204,7 @@ def test_roles_without_production_edit_cannot_mutate_tracking(
         f'/api/seguimiento/{ot}/fotos', json={'photos': []},
     ).status_code == 403
     assert session.post(
-        f'/api/seguimiento/{ot}/documentos/planos/subir',
+        f'/api/seguimiento/{ot}/documentos/reportes/subir',
         data={'file': (io.BytesIO(b'%PDF-1.4'), 'plano.pdf')},
         content_type='multipart/form-data',
     ).status_code == 403
@@ -225,7 +225,7 @@ def test_production_office_is_authorized_to_mutate_tracking(app, client, ids, lo
         ),
         session.put(f'/api/seguimiento/{ot}/fotos', json={'photos': []}),
         session.post(
-            f'/api/seguimiento/{ot}/documentos/planos/subir',
+            f'/api/seguimiento/{ot}/documentos/reportes/subir',
             data={'file': (io.BytesIO(b'%PDF-1.4'), 'plano.pdf')},
             content_type='multipart/form-data',
         ),
@@ -329,7 +329,7 @@ def test_workspace_reports_every_tracking_section_from_real_rows(
             nombre='avance-01.jpg', orden=0,
             actualizado_por_id=ids['users']['admin'],
         ))
-        for category, name in (('planos', 'plano-general.pdf'),
+        for category, name in (('reportes', 'plano-general.pdf'),
                                ('otros', 'memoria-calculo.pdf')):
             db.session.add(DocumentoSeguimiento(
                 ot_id=order_id, categoria=category,
@@ -370,10 +370,10 @@ def test_workspace_reports_every_tracking_section_from_real_rows(
     assert photo['updated_at'] is not None
 
     # Plans and other documents are distinguished by the existing category.
-    assert [d['nombre'] for d in data['documents']['planos']] == ['plano-general.pdf']
+    assert [d['nombre'] for d in data['documents']['reportes']] == ['plano-general.pdf']
     assert [d['nombre'] for d in data['documents']['otros']] == ['memoria-calculo.pdf']
-    plan = data['documents']['planos'][0]
-    assert plan['category'] == 'planos'
+    plan = data['documents']['reportes'][0]
+    assert plan['category'] == 'reportes'
     assert plan['mime_type'] == 'application/pdf'
     assert plan['previewable'] is True
     assert plan['download_url'].endswith('/descargar')
@@ -417,7 +417,7 @@ def test_workspace_survives_a_missing_position_catalog(app, client, ids, login):
     assert data['section_errors']['personnel_positions']['code'] == 'SCHEMA_REQUIRED'
     # The rest of consultation is untouched.
     assert 'lots' in data['tracking'] and 'photos' in data['tracking']
-    assert set(data['documents']) == {'planos', 'otros'}
+    assert set(data['documents']) == {'reportes', 'otros'}
 
 
 def test_open_production_is_offered_only_to_who_can_open_it(app, client, login, ids):

@@ -267,7 +267,7 @@ _LABEL_TEXT = {
     'SEGURIDAD': 'Seguridad',
     'GENERAL': 'Aviso general',
 }
-_DOCUMENT_TEXT = {'planos': 'plano(s)', 'otros': 'documento(s)'}
+_DOCUMENT_TEXT = {'reportes': 'reporte(s)', 'otros': 'documento(s)'}
 #: Avisos sin OT que igual llevan a una pantalla propia.
 _GLOBAL_LINKS = {
     'SUPPORT_REPORT_CREATED': {'path': '/settings', 'section': 'support'},

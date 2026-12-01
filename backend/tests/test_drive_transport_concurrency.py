@@ -230,9 +230,9 @@ def test_the_pdf_preview_uses_the_same_repaired_transport(app, client, login, id
 
     with app.app_context():
         db.session.add(DocumentoSeguimiento(
-            ot_id=ids['ot'], categoria='planos', drive_file_id='drive-plan-1',
+            ot_id=ids['ot'], categoria='reportes', drive_file_id='drive-plan-1',
             drive_folder_id='plans-folder', nombre='plano-general.pdf',
-            mime_type='application/pdf', tamano=len(pdf_bytes), carpeta_nombre='PLANOS',
+            mime_type='application/pdf', tamano=len(pdf_bytes), carpeta_nombre='REPORTES',
         ))
         db.session.commit()
         document_id = DocumentoSeguimiento.query.filter_by(ot_id=ids['ot']).one().id

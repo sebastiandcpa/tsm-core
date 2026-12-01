@@ -43,7 +43,7 @@ const INSTALLATION_MODULES = [
   ['Producción y progreso', 'Avance por proceso y personal', 'ACTIVO', true],
   ['Almacén', 'Requerimientos y entregas internas', 'ACTIVO', true],
   ['Reportes y exportación', 'Reportes fotográficos y exportaciones', 'ACTIVO', true],
-  ['Documentos y fotografías', 'Planos, documentos y fotos por OT', 'ACTIVO', true],
+  ['Documentos y fotografías', 'Reportes, documentos y fotos por OT', 'ACTIVO', true],
   ['Planeamiento', 'Priorización y programación', 'ACTIVO', true],
   ['Calidad', 'Inspección y liberación', 'PRÓXIMO', false],
   ['Logística', 'Despacho externo', 'PRÓXIMO', false],

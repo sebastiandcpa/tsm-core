@@ -164,8 +164,8 @@ export function unpublishTrackingPhoto(
   )
 }
 
-const DOCUMENT_CATEGORY_BY_MODE: Record<Exclude<DrivePickerMode, 'photos'>, 'planos' | 'otros'> = {
-  drawings: 'planos',
+const DOCUMENT_CATEGORY_BY_MODE: Record<Exclude<DrivePickerMode, 'photos'>, 'reportes' | 'otros'> = {
+  reports: 'reportes',
   documents: 'otros',
 }
 
@@ -190,7 +190,7 @@ export function publishTrackingPhotos(orderId: number, driveFileIds: string[], c
 
 export function publishTrackingDocuments(
   orderId: number,
-  category: 'planos' | 'otros',
+  category: 'reportes' | 'otros',
   driveFileIds: string[],
   supportsV2 = true,
 ) {
@@ -235,7 +235,7 @@ export async function deleteOrderMessage(messageId: number) {
 
 export async function uploadAndPublishTrackingDocument(
   orderId: number,
-  category: 'planos' | 'otros',
+  category: 'reportes' | 'otros',
   file: File,
   supportsV2 = true,
 ) {
@@ -254,7 +254,7 @@ export async function uploadAndPublishTrackingDocument(
 
 export function unpublishTrackingDocument(
   orderId: number,
-  category: 'planos' | 'otros',
+  category: 'reportes' | 'otros',
   documentId: WorkspaceDocument['id'],
 ) {
   return deleteJson<{ success: boolean; document_id: WorkspaceDocument['id'] }>(

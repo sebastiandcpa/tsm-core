@@ -80,7 +80,7 @@ CATEGORIES = (
         ('ot.view', 'photos.view'),
     ),
     Category(
-        'order.documents.planos', 'Planos publicados', KIND_EVENT, SCOPE_ORDER,
+        'order.documents.reportes', 'Reportes publicados', KIND_EVENT, SCOPE_ORDER,
         ('ot.view', 'documents.view'),
     ),
     Category(
@@ -132,7 +132,7 @@ BY_KEY = {category.key: category for category in CATEGORIES}
 
 #: Categoría de documentos de Seguimiento -> categoría de la campana.
 DOCUMENT_CATEGORY_KEYS = {
-    'planos': 'order.documents.planos',
+    'reportes': 'order.documents.reportes',
     'otros': 'order.documents.otros',
 }
 

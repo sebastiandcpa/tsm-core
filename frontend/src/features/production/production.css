@@ -177,3 +177,20 @@
   .production-queue-table .queue-col-weight::after { content: none; }
   .queue-state-bar { min-width: 0; }
 }
+
+/* Celular: «2 PL · 72 elem. · site» va en su propia línea y cada barra (cantidad y peso)
+   ocupa el ancho completo en la suya, con su etiqueta: nada se monta encima. */
+@media (max-width: 560px) {
+  .production-queue-table .queue-col-prep { grid-column: 1 / -1 !important; grid-row: 3 !important; }
+  .production-queue-table .queue-col-progress { grid-column: 1 / -1 !important; grid-row: 4 !important; }
+  .production-queue-table .queue-col-weight { grid-column: 1 / -1 !important; grid-row: 5 !important; justify-self: stretch !important; text-align: left !important; }
+  .production-queue-table .queue-col-weight::after { content: none !important; }
+  .production-queue-table .queue-col-date { grid-row: 6 !important; }
+  .production-queue-table :is(.queue-col-progress, .queue-col-weight) .queue-state-bar { width: 100%; min-width: 0; }
+  .production-queue-table :is(.queue-col-progress, .queue-col-weight) .queue-state-bar__head strong::before {
+    margin-right: 6px; color: var(--tsm-fg-subtle); font-size: 11.5px; font-weight: 600;
+  }
+  .production-queue-table .queue-col-progress .queue-state-bar__head strong::before { content: 'Cantidad'; }
+  .production-queue-table .queue-col-weight .queue-state-bar__head strong::before { content: 'Peso'; }
+  .production-queue-table .queue-col-weight .queue-state-bar__empty { display: block; color: var(--tsm-fg-subtle); }
+}

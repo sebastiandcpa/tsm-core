@@ -18,8 +18,9 @@ class DocumentoSeguimiento(db.Model):
         ),
         db.CheckConstraint(
             # «origen»: el PDF que originó la OT (revisión 0045). No aparece
-            # en las pestañas Planos/Otros, que filtran por su categoría.
-            "categoria IN ('planos', 'otros', 'origen')",
+            # en las pestañas Reportes/Documentos, que filtran por su categoría.
+            # «planos» pasó a Documentos en la revisión 20261201_0104.
+            "categoria IN ('reportes', 'otros', 'origen')",
             name='ck_documentos_seguimiento_categoria',
         ),
         db.Index(

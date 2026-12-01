@@ -136,8 +136,8 @@ def test_el_coordinador_de_planta_no_ve_las_diferencias(app, client, ids, login)
         db.session.commit()
 
     login('editor')
-    # Registra horas, pero la revisión de diferencias no le pertenece.
-    assert client.get('/api/v1/production/labor/roster').status_code == 200
+    # La planta sólo trabaja en Producción: ni el tareo ni sus diferencias.
+    assert client.get('/api/v1/production/labor/roster').status_code == 403
     assert client.get(
         '/api/v1/production/labor/differences?fecha=2026-09-21'
     ).status_code == 403

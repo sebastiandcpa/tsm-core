@@ -6,6 +6,10 @@ import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { OperationalMatrix, type ProductionExecutionTarget } from './components/OperationalMatrix'
 import { ProductionPanel } from './components/ProductionPanel'
+import { SessionProvider } from '../../shared/session'
+
+// Corregir un lote (eliminar códigos o lotes) es del administrador: production.lot.correct.
+const lotCorrector = { id: 1, display_name: 'Admin', roles: ['administrador_sistema'], permissions: ['production.lot.correct'] }
 import { plantDate, summarizeDraft, type PackingProgress, type ProductionDay, type ProgressRow } from './packingProgress'
 import type { ProductionOrderComponent, ProductionOrderWorkspace } from './types'
 
@@ -408,7 +412,7 @@ describe('ProductionPanel · packing list', () => {
   it('removes a code from the control so it stops counting in totals', async () => {
     const fetchMock = stubWorkspace(true, { twoRows: true })
     const actor = userEvent.setup()
-    render(<MemoryRouter><ProductionPanel orderId={77} /></MemoryRouter>)
+    render(<SessionProvider user={lotCorrector}><MemoryRouter><ProductionPanel orderId={77} /></MemoryRouter></SessionProvider>)
     await actor.click(await screen.findByRole('button', { name: 'Eliminar LOG-1' }))
     const dialog = screen.getByRole('dialog', { name: 'Eliminar LOG-1' })
     expect(within(dialog).getByText(/Dejará de contar en las piezas, los kilos y los porcentajes/)).toBeTruthy()
@@ -423,7 +427,7 @@ describe('ProductionPanel · packing list', () => {
   it('deletes a lot from the lot list; a lot with codes is archived', async () => {
     const fetchMock = stubWorkspace(true)
     const actor = userEvent.setup()
-    render(<MemoryRouter><ProductionPanel orderId={77} /></MemoryRouter>)
+    render(<SessionProvider user={lotCorrector}><MemoryRouter><ProductionPanel orderId={77} /></MemoryRouter></SessionProvider>)
     expect(await screen.findByRole('rowheader', { name: 'M-6' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Configurar ruta de fabricación' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Enlaces y fotos' })).toBeNull()
@@ -444,7 +448,7 @@ describe('ProductionPanel · packing list', () => {
     }))
     const fetchMock = stubWorkspace(true)
     const actor = userEvent.setup()
-    render(<MemoryRouter><ProductionPanel orderId={77} /></MemoryRouter>)
+    render(<SessionProvider user={lotCorrector}><MemoryRouter><ProductionPanel orderId={77} /></MemoryRouter></SessionProvider>)
     const sheet = await screen.findByRole('region', { name: 'Avance por código' })
     expect(within(sheet).getAllByRole('columnheader').map(cell => cell.textContent))
       .toEqual(['Código', 'Cant.', 'HAB.', 'PROC.', 'PEND.', 'LISTO', 'GALV.', 'COMP.'])

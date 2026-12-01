@@ -317,6 +317,7 @@ def test_asof_accumulated_and_dates(app,ids,login):
 
 def test_reconciliation_never_resets_advanced_pieces(app,ids,login):
     session=setup(app,ids,login)
+    grant(app,ids,keys=('administrador_sistema',))  # revisar el alcance es del administrador
     assert session.post(path(ids),json=command(rows=[dict(id=str(ids['component']),counts=dict(ready=8))])).status_code == 200
     with app.app_context():
         c=db.session.get(ComponenteOT,ids['component']); c.cantidad=15; c.peso_total_kg=Decimal('200.5')
@@ -335,6 +336,7 @@ def test_reconciliation_never_resets_advanced_pieces(app,ids,login):
 
 def test_excel_revision_preserves_component_and_operations(app,ids,login):
     session=setup(app,ids,login)
+    grant(app,ids,keys=('administrador_sistema',))  # revisar un lote con avance es del administrador
     with app.app_context():
         db.session.get(ComponenteOT,ids['component']).sol_real=6;db.session.commit()
     assert session.post(path(ids),json=command(rows=[dict(id=str(ids['component']),counts=dict(ready=6))])).status_code == 200
@@ -390,3 +392,43 @@ def test_concurrent_saves_only_one_version_wins(app,ids,login):
     with ThreadPoolExecutor(max_workers=2) as pool: results=list(pool.map(write,[4,8]))
     assert sorted(results)==[200,409]
     assert session.get(path(ids)).json['data']['version']==2
+
+
+def quantity_path(ids):
+    return f"/api/v1/production/orders/{ids['ot']}/packing-lists/{ids['packing_list']}/codes/{ids['component']}/quantity"
+
+
+def test_admin_reduces_a_code_keeping_its_progress_and_recalculating_weight(app, ids, login):
+    session = setup(app, ids, login)
+    grant(app, ids, keys=('administrador_sistema',))
+    with app.app_context():
+        c = db.session.get(ComponenteOT, ids['component'])
+        c.cantidad, c.peso_unitario_kg, c.peso_total_kg = 10, Decimal('16.2'), Decimal('162')
+        db.session.commit()
+    assert session.post(path(ids), json=command(rows=[dict(id=str(ids['component']), counts=dict(ready=4))])).status_code == 200
+
+    # No se puede bajar por debajo de lo que ya tiene avance.
+    too_low = session.post(quantity_path(ids), json={'quantity': 3, 'expected_quantity': 10})
+    assert too_low.status_code == 409 and 'Puedes bajar hasta 4' in too_low.json['error']['message']
+
+    result = session.post(quantity_path(ids), json={'quantity': 6, 'expected_quantity': 10, 'observation': 'Lote de prueba'})
+    assert result.status_code == 200, result.json
+    row = result.json['data']['progress']['rows'][0]
+    assert row['quantity'] == 6 and row['counts']['ready'] == 4 and row['counts']['pending'] == 2
+    assert Decimal(row['weight']) == Decimal('97.2')
+    with app.app_context():
+        assert db.session.get(ComponenteOT, ids['component']).cantidad == 6
+
+    # Un dato viejo no pisa la corrección.
+    stale = session.post(quantity_path(ids), json={'quantity': 5, 'expected_quantity': 10})
+    assert stale.status_code == 409
+
+
+def test_only_the_administrator_corrects_lots(app, ids, login):
+    session = setup(app, ids, login)  # Producción Oficina
+    assert session.post(path(ids), json=command(rows=[dict(id=str(ids['component']), counts=dict(ready=1))])).status_code == 200
+    assert session.post(quantity_path(ids), json={'quantity': 5, 'expected_quantity': 10}).status_code == 403
+    removal = session.post(path(ids), json=command(1, 'reconcile', observation='Quitar',
+        rows=[dict(id=str(ids['component']), included=False)]))
+    assert removal.status_code == 403
+    assert session.delete(f"/api/produccion/packing_lists/{ids['packing_list']}").status_code == 403

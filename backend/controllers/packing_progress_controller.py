@@ -65,10 +65,29 @@ def register_packing_progress_routes(bp, api_error, permission_required):
     @permission_required('production.edit')
     @production_write_guard('order', 'order_id')
     def save_packing_progress(order_id, pl_id):
+        payload = request.get_json(silent=True)
+        # Revisar el alcance de un lote (eliminar códigos, aceptar una revisión) es del administrador.
+        if isinstance(payload, dict) and payload.get('action') == 'reconcile' and not current_user.has_permission('production.lot.correct'):
+            return api_error('PERMISSION_DENIED', 'Sólo el administrador corrige los códigos de un lote.', 403)
         try:
-            progress.execute(order_id, pl_id, request.get_json(silent=True), current_user)
+            progress.execute(order_id, pl_id, payload, current_user)
             db.session.commit()
             return jsonify(data=progress.read(order_id, pl_id))
+        except progress.ProgressError as error:
+            return failure(error)
+        except (IntegrityError, OperationalError):
+            db.session.rollback()
+            return api_error('PACKING_PROGRESS_CONFLICT', 'Guardado simultáneo detectado. Recarga y revisa antes de reintentar.', 409)
+
+    @bp.post('/production/orders/<int:order_id>/packing-lists/<int:pl_id>/codes/<int:component_id>/quantity')
+    @permission_required('production.lot.correct')
+    @production_write_guard('order', 'order_id')
+    def change_lot_code_quantity(order_id, pl_id, component_id):
+        from services.lot_correction_service import change_code_quantity
+        try:
+            result = change_code_quantity(order_id, pl_id, component_id, request.get_json(silent=True), current_user)
+            db.session.commit()
+            return jsonify(data={**result, 'progress': progress.read(order_id, pl_id)})
         except progress.ProgressError as error:
             return failure(error)
         except (IntegrityError, OperationalError):
@@ -184,6 +203,52 @@ def register_packing_progress_routes(bp, api_error, permission_required):
     @limiter.limit('120 per minute')
     def shared_order_photo_image(photo_id):
         return shared_photo(photo_id, 'seguimiento_photo_image')
+
+    def shared_document(document_id):
+        from models.documento_seguimiento import DocumentoSeguimiento
+
+        _, order = order_guest()
+        document = db.session.get(DocumentoSeguimiento, document_id)
+        # Sólo lo publicado en Reportes, Documentos y el documento de origen de esta OT.
+        if document is None or document.ot_id != order.item or document.categoria not in ('reportes', 'otros', 'origen'):
+            return None
+        return document
+
+    @bp.get('/shared/order-progress/documents/<int:document_id>/thumbnail')
+    @limiter.limit('600 per minute')
+    def shared_order_document_thumbnail(document_id):
+        from controllers.documentos_seguimiento_controller import document_thumbnail_response
+        try:
+            document = shared_document(document_id)
+        except progress.ProgressError as error:
+            return failure(error)
+        if document is None:
+            return api_error('DOCUMENT_NOT_FOUND', 'Documento no encontrado.', 404)
+        return document_thumbnail_response(document)
+
+    @bp.get('/shared/order-progress/documents/<int:document_id>/content')
+    @limiter.limit('120 per minute')
+    def shared_order_document_content(document_id):
+        from controllers.documentos_seguimiento_controller import document_content_response
+        try:
+            document = shared_document(document_id)
+        except progress.ProgressError as error:
+            return failure(error)
+        if document is None:
+            return api_error('DOCUMENT_NOT_FOUND', 'Documento no encontrado.', 404)
+        return document_content_response(document)
+
+    @bp.get('/shared/order-progress/documents/<int:document_id>/download')
+    @limiter.limit('60 per minute')
+    def shared_order_document_download(document_id):
+        from controllers.documentos_seguimiento_controller import document_download_response
+        try:
+            document = shared_document(document_id)
+        except progress.ProgressError as error:
+            return failure(error)
+        if document is None:
+            return api_error('DOCUMENT_NOT_FOUND', 'Documento no encontrado.', 404)
+        return document_download_response(document)
 
     @bp.get('/shared/order-progress/cover')
     @limiter.limit('60 per minute')

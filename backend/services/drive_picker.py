@@ -1,6 +1,6 @@
 """Single Google Drive browsing layer for the three OT workspace file tabs.
 
-Fotografías, Planos and Otros documentos all answer the same question — which
+Fotografías, Reportes and Documentos all answer the same question — which
 files already live inside *this* OT's Drive structure — so they share one
 folder resolution, one listing call and one metadata normalisation.  A mode
 only decides which subfolder of the OT is read, which files are acceptable and
@@ -20,7 +20,7 @@ import unicodedata
 
 
 MODE_PHOTOS = 'photos'
-MODE_DRAWINGS = 'drawings'
+MODE_REPORTS = 'reports'
 MODE_DOCUMENTS = 'documents'
 
 #: Browser-renderable images. The photo picker never offers anything else, so
@@ -52,8 +52,10 @@ class DrivePickerMode:
     #: How the tab renders the result: a photo gallery or a document list.
     presentation: str
     #: Images belong to Fotografías only; the document tabs exclude them so a
-    #: photograph is never published as a technical drawing.
+    #: photograph is never published as a report.
     accepts_images: bool
+    #: Documentos takes anything related to the OT (images included).
+    accepts_any: bool = False
 
 
 MODES = {
@@ -65,28 +67,30 @@ MODES = {
         presentation='gallery',
         accepts_images=True,
     ),
-    MODE_DRAWINGS: DrivePickerMode(
-        key=MODE_DRAWINGS,
-        label='Planos',
-        folder_names=('PLANOS', 'PLANOS_PRODUCCION', 'PLANOS DE PRODUCCION'),
-        env_name='DRIVE_PLANOS_FOLDER_NAME',
+    MODE_REPORTS: DrivePickerMode(
+        key=MODE_REPORTS,
+        label='Reportes',
+        # La carpeta que se agrega dentro de la carpeta de la OT en Drive.
+        folder_names=('REPORTE', 'REPORTES'),
+        env_name='DRIVE_REPORTES_FOLDER_NAME',
         presentation='documents',
         accepts_images=False,
     ),
     MODE_DOCUMENTS: DrivePickerMode(
         key=MODE_DOCUMENTS,
-        label='Otros documentos',
+        label='Documentos',
         folder_names=('DOCUMENTOS', 'OTROS_DOCUMENTOS', 'OTROS DOCUMENTOS'),
         env_name='DRIVE_OTROS_DOCUMENTOS_FOLDER_NAME',
         presentation='documents',
         accepts_images=False,
+        accepts_any=True,
     ),
 }
 
 #: Tracking category stored in ``documentos_seguimiento`` for each document
 #: mode. Fotografías has its own table and is deliberately absent.
 DOCUMENT_CATEGORY_MODES = {
-    'planos': MODE_DRAWINGS,
+    'reportes': MODE_REPORTS,
     'otros': MODE_DOCUMENTS,
 }
 
@@ -159,8 +163,18 @@ def is_allowed_photo(file_data):
     return is_image(file_data)
 
 
+def is_any_file(file_data):
+    """Any real file (Documentos): named, with an id, not a folder or shortcut."""
+    mime_type = str(file_data.get('mimeType') or '').strip().lower()
+    if not str(file_data.get('name') or '').strip() or not file_data.get('id'):
+        return False
+    return mime_type not in {DRIVE_FOLDER_MIME_TYPE, DRIVE_SHORTCUT_MIME_TYPE}
+
+
 def accepts(mode_key, file_data):
     mode = get_mode(mode_key)
+    if mode.accepts_any:
+        return is_any_file(file_data)
     if mode.accepts_images:
         return is_allowed_photo(file_data)
     return is_allowed_document(file_data)

@@ -3,6 +3,7 @@ import { ApiErrorNotice } from '../../../shared/ui/PageState'
 import { Icon } from '../../../shared/ui/Icon'
 import { Modal } from '../../../shared/ui/Modal'
 import { getJson } from '../../../shared/api/client'
+import { useCan } from '../../../shared/session'
 import { createPackingDraft, editPackingQuantity, packingDraftError, packingDraftChanges, type PackingDraftRow } from '../packingListDraft'
 import { archivePackingList, createPackingList, deletePackingList, importNewPackingList, importPackingList, updatePackingListIdentity } from '../api'
 import { parsePackingListExcel, type PackingListPreview } from '../packingListExcel'
@@ -40,6 +41,8 @@ export function PackingListManager({
   const [progressVersion, setProgressVersion] = useState(0)
   const [confirmRevision, setConfirmRevision] = useState(false)
   const [revisionObservation, setRevisionObservation] = useState('')
+  // Archivar un lote y revisar uno que ya tiene avance es sólo del administrador.
+  const canCorrect = useCan('production.lot.correct')
   const [archiveArmed, setArchiveArmed] = useState(false)
   const [deleteArmed, setDeleteArmed] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -178,7 +181,7 @@ export function PackingListManager({
     && (!needsStructures || validStructures)
     && (changes.length === 0 || confirmChanges)
     && (!preview.mismatchedOrderCodes.length || confirmStaleHeader)
-    && (progressVersion === 0 || (confirmRevision && revisionObservation.trim())))
+    && (progressVersion === 0 || (canCorrect && confirmRevision && revisionObservation.trim())))
 
   async function applyImport() {
     if (!preview || !canImport || busy) return
@@ -253,10 +256,10 @@ export function PackingListManager({
             </div>
             {selected && <div className="packing-manager__identity-actions">
               <button type="button" className="button button--secondary" disabled={busy || !name.trim() || (name.trim() === selected.name && site.trim() === (selected.site ?? ''))} onClick={saveIdentity}>Guardar datos</button>
-              <button type="button" className="button button--secondary packing-manager__delete" disabled={busy || selected.component_count > 0}
+              {canCorrect && <button type="button" className="button button--secondary packing-manager__delete" disabled={busy || selected.component_count > 0}
                 title={selected.component_count > 0 ? 'Tiene piezas registradas. Usa Archivar.' : undefined}
-                onClick={() => { setDeleteArmed(true); setArchiveArmed(false) }}>Borrar</button>
-              <button type="button" className="packing-manager__archive" disabled={busy} onClick={archive}>{archiveArmed ? 'Confirmar archivo' : 'Archivar'}</button>
+                onClick={() => { setDeleteArmed(true); setArchiveArmed(false) }}>Borrar</button>}
+              {canCorrect && <button type="button" className="packing-manager__archive" disabled={busy} onClick={archive}>{archiveArmed ? 'Confirmar archivo' : 'Archivar'}</button>}
             </div>}
             {!selected && !preview && <button type="button" className="button button--secondary"
               disabled={busy || parsing || !name.trim()} onClick={createEmpty}>Crear lote vacío</button>}
@@ -266,7 +269,7 @@ export function PackingListManager({
             <button type="button" className="button button--secondary" disabled={busy} onClick={() => setDeleteArmed(false)}>Cancelar borrado</button>
             <button type="button" className="button button--secondary packing-manager__delete" disabled={busy} onClick={remove}>Borrar Packing List</button>
           </div>}
-          {selected && selected.component_count > 0 && <p className="field__hint">Este packing list tiene piezas. Archivar conserva su historial.</p>}
+          {selected && selected.component_count > 0 && canCorrect && <p className="field__hint">Este packing list tiene piezas. Archivar lo quita de la producción y conserva su historial.</p>}
         </section>
 
         <section className="packing-manager__import" aria-labelledby="import-pl-heading">
@@ -282,22 +285,35 @@ export function PackingListManager({
           {preview && <div className="packing-manager__preview">
             <h4>Revisar elementos</h4>
             <div className="packing-manager__identity-fields">
-              <label className="field"><span>Cantidades del Excel</span>
-                <select value={quantityBase} disabled={busy} onChange={event => setQuantityBase(event.target.value === 'estructura' ? 'estructura' : 'total')}>
-                  <option value="total">Totales del lote</option>
-                  <option value="estructura">Por estructura (×1)</option>
-                </select>
-              </label>
-              <label className="field"><span>Estructuras del lote</span>
-                <input type="number" min={1} max={100000} step={1} value={structureCount} disabled={busy}
-                  required={quantityBase === 'estructura'} onChange={event => setStructureCount(event.target.value)} />
-              </label>
+              <div className="packing-manager__multiplier" role="group" aria-label="Cantidades del Excel">
+                <span className="packing-manager__multiplier-label">Las cantidades del Excel son</span>
+                <div className="packing-manager__segments" role="radiogroup" aria-label="Base de las cantidades">
+                  <button type="button" role="radio" aria-checked={quantityBase === 'total'} disabled={busy}
+                    onClick={() => setQuantityBase('total')}>Totales del lote</button>
+                  <button type="button" role="radio" aria-checked={quantityBase === 'estructura'} disabled={busy}
+                    onClick={() => { setQuantityBase('estructura'); if (!validStructures) setStructureCount('1') }}>Por estructura</button>
+                </div>
+                {quantityBase === 'estructura' ? <div className="packing-manager__factor">
+                  <span>Multiplicar por</span>
+                  <div className="packing-manager__chips" role="radiogroup" aria-label="Multiplicador">
+                    {[1, 2, 3, 4, 5, 10].map(value => <button key={value} type="button" role="radio" disabled={busy}
+                      aria-checked={structures === value} onClick={() => setStructureCount(String(value))}>×{value}</button>)}
+                  </div>
+                  <label className="packing-manager__factor-other"><span>Otro</span>
+                    <input type="number" inputMode="numeric" min={1} max={100000} step={1} aria-label="Estructuras del lote"
+                      value={structureCount} disabled={busy} onChange={event => setStructureCount(event.target.value)} /></label>
+                </div> : <label className="field packing-manager__structures-optional"><span>Estructuras del lote (opcional)</span>
+                  <input type="number" inputMode="numeric" min={1} max={100000} step={1} aria-label="Estructuras del lote"
+                    value={structureCount} disabled={busy} onChange={event => setStructureCount(event.target.value)} /></label>}
+              </div>
             </div>
-            <p className="field__hint">{quantityBase === 'estructura'
-              ? 'Las cantidades, los pesos y las áreas totales de las filas incluidas se multiplican por las estructuras del lote.'
-              : 'Indica cuántas estructuras contiene el lote para ver el desglose por estructura. El dato es opcional.'}</p>
-            {needsStructures && !validStructures && <p className="field__hint" role="status">Ingresa una cantidad entera de estructuras entre 1 y 100 000.</p>}
-            {progressVersion > 0 && <div className="production-integrity">
+            <p className="field__hint packing-manager__factor-result" role="status">{quantityBase === 'estructura'
+              ? (validStructures
+                ? `Cada cantidad del Excel se multiplica por ${structures}: ${selectedRows.length} códigos · ${lotQuantity.toLocaleString('es-PE')} piezas${selectedRows.some(row => row.value.peso_total_kg != null) ? ` · ${weight.toLocaleString('es-PE', { maximumFractionDigits: 2 })} kg` : ''}.`
+                : 'Ingresa cuántas estructuras lleva el lote (entero entre 1 y 100 000).')
+              : 'Las cantidades del Excel se usan tal cual. Indicar las estructuras es opcional y sólo sirve para ver el desglose.'}</p>
+            {progressVersion > 0 && !canCorrect && <p className="field__hint" role="status">Este lote ya tiene avance: sólo el administrador puede revisarlo o cambiar su multiplicador.</p>}
+            {progressVersion > 0 && canCorrect && <div className="production-integrity">
               <p>Este packing list tiene avance registrado. La revisión conserva las cantidades por estado y el historial.</p>
               <label className="field"><span>Motivo de la revisión</span><input value={revisionObservation} onChange={event => setRevisionObservation(event.target.value)} maxLength={2000} /></label>
               <label><input type="checkbox" checked={confirmRevision} onChange={event => setConfirmRevision(event.target.checked)} />Confirmo la revisión conservando el avance.</label>
@@ -309,7 +325,7 @@ export function PackingListManager({
             </dl>
             <div className="packing-manager__table-wrap"><table className="packing-manager__elements">
               <thead><tr><th>Incluir</th><th>Marca</th><th>Descripción</th><th>Sección</th>
-                <th>Cantidad{quantityBase === 'estructura' ? ' ×1' : ''}</th><th>Peso total kg</th><th>Área total m²</th></tr></thead>
+                <th>{quantityBase === 'estructura' ? 'Cantidad por estructura' : 'Cantidad'}</th><th>Peso total kg</th><th>Área total m²</th></tr></thead>
               <tbody>{draft.map((row, index) => <tr key={index}>
                 <td><input type="checkbox" aria-label={'Incluir fila ' + (index + 1)} checked={row.included} disabled={busy}
                   onChange={({ target: { checked } }) => changeRow(index, entry => ({ ...entry, included: checked }))} /></td>

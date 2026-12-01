@@ -46,6 +46,7 @@ import { OrderLaborTab } from '../labor/OrderLaborTab'
 import { OrderSummaryPanel } from './components/OrderSummaryPanel'
 import { OrderDispatchForm } from './OrderDispatchForm'
 import { OrderChapter, OrderReader } from './components/OrderReader'
+import { NO_THUMBNAIL, ReportCards } from './components/ReportCards'
 import { OrderLotReader } from './components/OrderLotReader'
 import './orderDetail.css'
 import '../../styles/order-document-workspace.css'
@@ -64,14 +65,14 @@ import type {
 } from './types'
 
 type Tab = OrderDetailSection | 'messages'
-type DocumentCategory = 'planos' | 'otros'
+type DocumentCategory = 'reportes' | 'otros'
 
 const TAB_DESCRIPTIONS: Partial<Record<Tab, string>> = {
   photos: 'Evidencia publicada de la OT, agrupada por el día en que se tomó.',
   personnel: 'Asignaciones de producción: rol, estado y sesión vigente de cada persona.',
   labor: 'Horas del tareo diario de la OT, por proceso y por persona.',
-  plans: 'Planos publicados desde la carpeta de la OT en Drive.',
-  other: 'Archivos y reportes fotográficos publicados para esta OT.',
+  reports: 'Reportes publicados desde la carpeta REPORTE de la OT en Drive, uno por día.',
+  other: 'Cualquier archivo relacionado con la OT, y sus reportes fotográficos.',
   incidents: 'Incidencias de producción de la OT, más reciente primero. Solo consulta.',
 }
 
@@ -92,6 +93,8 @@ const CHAT_EXIT_MS = 150
 
 const PHOTO_ACCEPT = 'image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp'
 const DOCUMENT_ACCEPT = '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.dwg,.dxf,.txt,.csv,.zip,.rar'
+/** Documentos admite cualquier archivo relacionado con la OT (imágenes incluidas). */
+const ANY_DOCUMENT_ACCEPT = `${DOCUMENT_ACCEPT},.jpg,.jpeg,.png,.webp,.gif,.heic,.heif,.bmp,.tif,.tiff,.7z,.kmz,.kml,.skp,.step,.stp,.ifc,.odt,.ods,.rtf,.xml,.json`
 
 const SECTION_ALIASES: Record<Tab | 'history', string[]> = {
   summary: ['summary', 'resumen'],
@@ -99,7 +102,7 @@ const SECTION_ALIASES: Record<Tab | 'history', string[]> = {
   personnel: ['personnel', 'personal'],
   labor: ['labor', 'tareo', 'horas'],
   photos: ['photos', 'fotografias'],
-  plans: ['planos', 'plans'],
+  reports: ['reportes', 'reports', 'planos', 'plans'],
   other: ['otros', 'other_documents'],
   messages: ['messages', 'mensajes', 'activity', 'actividad'],
   history: ['history', 'historial', 'activity', 'actividad'],
@@ -152,7 +155,7 @@ function contentAccess(workspace: OrderWorkspace, canViewMessages: boolean): Con
 
 function tabAllowed(tab: Tab, access: ContentAccess) {
   if (tab === 'photos') return access.photos
-  if (tab === 'plans' || tab === 'other') return access.documents
+  if (tab === 'reports' || tab === 'other') return access.documents
   return true
 }
 
@@ -160,7 +163,7 @@ function sectionTab(section: string | null, category: string | null): Tab | null
   if (section === 'scope' || section === 'alcance' || section === 'progress' || section === 'avance') return 'progress'
   if (section === 'dates' || section === 'summary' || section === 'resumen') return 'summary'
   if (section === 'photos') return 'photos'
-  if (section === 'documents') return category === 'otros' ? 'other' : 'plans'
+  if (section === 'documents') return category === 'reportes' ? 'reports' : 'other'
   if (section === 'incidents') return 'incidents'
   return null
 }
@@ -189,13 +192,13 @@ function DriveSelectControl({
   busy,
   onOpen,
 }: {
-  kind: 'photo' | 'plan' | 'document'
+  kind: 'photo' | 'report' | 'document'
   busy: boolean
   onOpen: (trigger: HTMLButtonElement) => void
 }) {
   const label = kind === 'photo'
     ? 'Seleccionar fotografías de Drive'
-    : kind === 'plan' ? 'Seleccionar plano de Drive' : 'Seleccionar documento de Drive'
+    : kind === 'report' ? 'Seleccionar reporte de Drive' : 'Seleccionar documento de Drive'
   return <button type="button" className="button button--secondary" disabled={busy} onClick={(event) => onOpen(event.currentTarget)} aria-label={label}>
     Seleccionar de Drive
   </button>
@@ -208,7 +211,7 @@ function UploadControl({
   onSelect,
   onUpload,
 }: {
-  kind: 'photo' | 'plan' | 'document'
+  kind: 'photo' | 'report' | 'document'
   selected: File | null
   busy: boolean
   onSelect: (file: File | null) => void
@@ -216,9 +219,9 @@ function UploadControl({
 }) {
   const labels = kind === 'photo'
     ? { choose: 'Seleccionar fotografía', upload: 'Subir fotografía', accept: PHOTO_ACCEPT }
-    : kind === 'plan'
-      ? { choose: 'Seleccionar plano', upload: 'Subir plano', accept: DOCUMENT_ACCEPT }
-      : { choose: 'Seleccionar documento', upload: 'Subir documento', accept: DOCUMENT_ACCEPT }
+    : kind === 'report'
+      ? { choose: 'Seleccionar reporte', upload: 'Subir reporte', accept: DOCUMENT_ACCEPT }
+      : { choose: 'Seleccionar documento', upload: 'Subir documento', accept: ANY_DOCUMENT_ACCEPT }
 
   function select(event: ChangeEvent<HTMLInputElement>) {
     onSelect(event.target.files?.[0] || null)
@@ -433,17 +436,19 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
     }
   }
 
-  function validateFile(file: File, kind: 'photo' | 'document') {
+  function validateFile(file: File, kind: 'photo' | 'document' | 'any') {
     const extension = `.${file.name.split('.').pop()?.toLowerCase() || ''}`
     const allowed = kind === 'photo'
       ? ['.jpg', '.jpeg', '.png', '.webp']
-      : DOCUMENT_ACCEPT.split(',')
+      : (kind === 'any' ? ANY_DOCUMENT_ACCEPT : DOCUMENT_ACCEPT).split(',')
     if (!allowed.includes(extension)) {
       return new ApiClientError(
         'UNSUPPORTED_FILE_TYPE',
         kind === 'photo'
           ? 'Sube una fotografía JPG, PNG o WEBP.'
-          : 'Sube un PDF, documento de Office, DWG, DXF, TXT, CSV, ZIP o RAR.',
+          : kind === 'any'
+            ? 'Sube un PDF, documento de Office, imagen, DWG, DXF, TXT, CSV, ZIP o RAR.'
+            : 'Sube un PDF, documento de Office, DWG, DXF, TXT, CSV, ZIP o RAR.',
         415,
       )
     }
@@ -463,18 +468,18 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
   }
 
   function uploadDocument(category: DocumentCategory) {
-    const file = category === 'planos' ? planFile : otherFile
+    const file = category === 'reportes' ? planFile : otherFile
     if (!file) return
-    const validationError = validateFile(file, 'document')
+    const validationError = validateFile(file, category === 'otros' ? 'any' : 'document')
     if (validationError) { setMutationError(validationError); return }
-    void mutate(`${category}-upload`, `${category === 'planos' ? 'Plano' : 'Documento'} publicado y seguimiento actualizado.`, async () => {
+    void mutate(`${category}-upload`, `${category === 'reportes' ? 'Reporte' : 'Documento'} publicado y seguimiento actualizado.`, async () => {
       await uploadAndPublishTrackingDocument(
         numericOrderId,
         category,
         file,
         Boolean(data?.capabilities.tracking_documents_v2),
       )
-      if (category === 'planos') setPlanFile(null)
+      if (category === 'reportes') setPlanFile(null)
       else setOtherFile(null)
     })
   }
@@ -490,8 +495,8 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
       })
       return
     }
-    const category: DocumentCategory = mode === 'drawings' ? 'planos' : 'otros'
-    const noun = category === 'planos' ? 'Planos' : 'Documentos'
+    const category: DocumentCategory = mode === 'reports' ? 'reportes' : 'otros'
+    const noun = category === 'reportes' ? 'Reportes' : 'Documentos'
     void mutate(`${category}-drive`, `${noun} publicados desde Google Drive.`, async () => {
       await publishTrackingDocuments(
         numericOrderId,
@@ -578,14 +583,14 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
   const { order, tracking, capabilities } = workspace
   const access = contentAccess(workspace, canViewMessages)
   const photos = tracking.photos ?? []
-  const plans = access.documents ? documentRows(workspace.documents?.planos ?? null) : []
+  const plans = access.documents ? documentRows(workspace.documents?.reportes ?? null) : []
   const otherDocuments = access.documents ? documentRows(workspace.documents?.otros ?? null) : []
   const hasPackingProgress = canReadPackingProgress && order.production_mode !== 'SIMPLE'
   const shownTabs = orderDetailTabs.filter(entry => tabAllowed(entry.id, access) && (entry.id !== 'labor' || canViewLabor))
   const activeTab = shownTabs.find(entry => entry.id === tab)?.id ?? (hasPackingProgress ? 'progress' : 'summary')
   const publishedDriveIds: Record<DrivePickerMode, string[]> = {
     photos: photos.map((photo) => photo.drive_file_id).filter((id): id is string => Boolean(id)),
-    drawings: plans.map((document) => document.drive_file_id).filter((id): id is string => Boolean(id)),
+    reports: plans.map((document) => document.drive_file_id).filter((id): id is string => Boolean(id)),
     documents: otherDocuments.map((document) => document.drive_file_id).filter((id): id is string => Boolean(id)),
   }
   const personnelError = sectionError(workspace, 'personnel')
@@ -644,7 +649,7 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
     </article>
   }
 
-  function trackingSection(section: 'photos' | 'plans' | 'other' | 'incidents', body: ReactNode, actions?: ReactNode) {
+  function trackingSection(section: 'photos' | 'reports' | 'other' | 'incidents', body: ReactNode, actions?: ReactNode) {
     return <section className="surface workspace-tracking-surface ot-tracking-section" aria-labelledby={`order-section-${section}`}>
       {tabHeading(section, actions)}
       <div className="object-workspace">{body}</div>
@@ -679,60 +684,59 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
   }
 
   function renderDocuments(category: DocumentCategory) {
-    const isPlans = category === 'planos'
+    const isPlans = category === 'reportes'
     const canCreateReport = !isPlans && capabilities.generate_photo_report
     const rows = isPlans ? plans : otherDocuments
     const currentFile = isPlans ? planFile : otherFile
-    const errorForSection = sectionError(workspace, isPlans ? 'plans' : 'other')
+    const errorForSection = sectionError(workspace, isPlans ? 'reports' : 'other')
     const actions = (canManageTracking || canCreateReport) && <>
       {canCreateReport && <Link className="button button--secondary" to={orderReportsPath(order.number)}>
         <Icon name="reports" /> Crear informe
       </Link>}
       {canManageTracking && <>
-        <DriveSelectControl kind={isPlans ? 'plan' : 'document'} busy={Boolean(busyAction)} onOpen={(trigger) => {
-          setDrivePicker({ mode: isPlans ? 'drawings' : 'documents', trigger }); setMutationError(null); setNotice('')
+        <DriveSelectControl kind={isPlans ? 'report' : 'document'} busy={Boolean(busyAction)} onOpen={(trigger) => {
+          setDrivePicker({ mode: isPlans ? 'reports' : 'documents', trigger }); setMutationError(null); setNotice('')
         }} />
-        <UploadControl kind={isPlans ? 'plan' : 'document'} selected={currentFile} busy={busyAction === `${category}-upload`} onSelect={(file) => {
+        <UploadControl kind={isPlans ? 'report' : 'document'} selected={currentFile} busy={busyAction === `${category}-upload`} onSelect={(file) => {
           if (isPlans) setPlanFile(file)
           else setOtherFile(file)
           setMutationError(null); setNotice('')
         }} onUpload={() => uploadDocument(category)} />
       </>}
     </>
-    return trackingSection(isPlans ? 'plans' : 'other', <SectionBoundary error={errorForSection} refreshing={refreshing} retry={retrySection}>
+    return trackingSection(isPlans ? 'reports' : 'other', <SectionBoundary error={errorForSection} refreshing={refreshing} retry={retrySection}>
       <div className="workspace-section-stack">
         {mutationError && <ApiErrorNotice error={mutationError} />}
         {notice && <p className="workspace-success" role="status"><Icon name="success" /> {notice}</p>}
         {rows.length === 0 ? (
-          <EmptyState icon={null} title={isPlans ? 'Sin planos publicados' : 'Sin otros documentos'} message={isPlans ? 'Esta OT todavía no tiene planos publicados.' : 'Esta OT todavía no tiene documentos generales publicados.'} />
-        ) : <div className="workspace-list">
-          {rows.map((document, index) => {
-            const name = documentName(document)
-            const updatedAt = formatDate(document.updated_at || document.fecha_actualizacion)
-            const downloadUrl = document.download_url || `/api/seguimiento/documentos/${document.id}/descargar`
-            const entry = <article className="workspace-row workspace-document" key={document.id}>
-              <span className="ot-file-index">{String(index + 1).padStart(2, '0')}</span>
-              <span className="ot-file-format"><Icon name="document" /><small>{name.includes('.') ? name.split('.').at(-1)?.toUpperCase() : 'Archivo'}</small></span>
-              <div>
-                <strong>{name}</strong>
-                <small>{isPlans ? 'Planos' : 'Otros documentos'} · {document.mime_type}</small>
-                {(updatedAt || document.uploaded_by || document.folder_name) && <small>{document.uploaded_by || document.folder_name || 'Usuario no informado'}{updatedAt ? ` · ${updatedAt}` : ''}</small>}
-              </div>
-              <div className="workspace-document__actions">
+          <EmptyState icon={null} title={isPlans ? 'Sin reportes publicados' : 'Sin documentos'} message={isPlans ? 'Sube el reporte del día a la carpeta REPORTE de la OT en Drive y publícalo aquí.' : 'Esta OT todavía no tiene documentos publicados.'} />
+        ) : <ReportCards
+            label={isPlans ? 'Reportes por día' : 'Documentos de la OT'}
+            reports={rows.map(document => {
+              const name = documentName(document)
+              return { id: document.id, name,
+                date: document.updated_at || document.fecha_actualizacion || null, by: document.uploaded_by || document.folder_name,
+                // ZIP, RAR y otros sin miniatura: la tarjeta muestra el formato.
+                thumbnail: NO_THUMBNAIL.test(name) ? false : document.thumbnail_url ?? `/api/seguimiento/documentos/${document.id}/miniatura` }
+            })}
+            onOpen={(report, trigger) => {
+              const document = rows.find(row => row.id === report.id)
+              if (document) setDocumentPreview({ document, trigger })
+            }}
+            actions={(report) => {
+              const key = `document-${category}-${report.id}`
+              const document = rows.find(row => row.id === report.id)
+              return <>
                 <button type="button" className="button button--secondary" onClick={(event) => {
-                  setDocumentPreview({ document, trigger: event.currentTarget })
+                  if (document) setDocumentPreview({ document, trigger: event.currentTarget })
                 }}><Icon name="view" /> Ver</button>
-                <a className="button button--secondary" href={downloadUrl}><Icon name="download" /> Descargar</a>
+                <a className="button button--secondary" href={document?.download_url || `/api/seguimiento/documentos/${report.id}/descargar`}><Icon name="download" /> Descargar</a>
                 {canManageTracking && <button type="button" className="workspace-remove" disabled={Boolean(busyAction)} onClick={() => {
-                  const key = `document-${category}-${document.id}`
                   if (removeArmed !== key) { setRemoveArmed(key); return }
-                  void mutate(key, `${isPlans ? 'Plano' : 'Documento'} retirado del seguimiento.`, () => unpublishTrackingDocument(numericOrderId, category, document.id))
-                }}>{removeArmed === `document-${category}-${document.id}` ? 'Confirmar retiro' : 'Retirar'}</button>}
-              </div>
-            </article>
-            return isPlans ? entry : <OrderChapter key={document.id} defaultOpen={index === 0} title={name} meta={updatedAt || 'Fecha no informada'}>{entry}</OrderChapter>
-          })}
-        </div>}
+                  void mutate(key, `${isPlans ? 'Reporte' : 'Documento'} retirado del seguimiento.`, () => unpublishTrackingDocument(numericOrderId, category, report.id))
+                }}>{removeArmed === key ? 'Confirmar retiro' : 'Retirar'}</button>}
+              </>
+            }} />}
       </div>
     </SectionBoundary>, actions)
   }
@@ -846,7 +850,7 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
       ? renderIncidents()
       : trackingSection('incidents', renderIncidents())
     if (tab === 'photos') return renderPhotos()
-    return renderDocuments(tab === 'plans' ? 'planos' : 'otros')
+    return renderDocuments(tab === 'reports' ? 'reportes' : 'otros')
   }
 
   function selectTab(nextTab: Tab) {

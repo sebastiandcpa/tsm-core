@@ -216,12 +216,12 @@ def test_order_workspace_document_queries_do_not_grow_with_document_count(
             for index in range(start, stop):
                 db.session.add(DocumentoSeguimiento(
                     ot_id=ids['ot'],
-                    categoria='planos',
+                    categoria='reportes',
                     drive_file_id=f'perf-plan-{index}',
                     drive_folder_id='plans-folder',
                     nombre=f'plan-{index}.pdf',
                     mime_type='application/pdf',
-                    carpeta_nombre='PLANOS',
+                    carpeta_nombre='REPORTES',
                     actualizado_por_id=ids['users']['editor'],
                 ))
             db.session.commit()
@@ -394,7 +394,7 @@ def test_order_workspace_never_contacts_google_drive(app, client, ids, login, fo
 
     assert response.status_code == 200
     data = response.get_json()['data']
-    assert 'planos' in data['documents']
+    assert 'reportes' in data['documents']
     assert 'photos' in data['tracking']
 
 

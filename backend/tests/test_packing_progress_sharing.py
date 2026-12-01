@@ -102,6 +102,13 @@ def test_named_order_access_audits_login_and_separates_plant_writes(app, ids, lo
     # Una foto que no es de esta OT no se sirve por el enlace.
     assert visitor.get(VIEW + '/photos/999999/thumbnail', headers=customer).status_code == 404
     assert visitor.get(VIEW + '/photos/1/image', headers=bearer(invite)).status_code == 401
+    # Reportes y Documentos del enlace: sólo los de esta OT, y sólo con sesión del invitado.
+    assert visitor.get(VIEW + '/documents/999999/thumbnail', headers=customer).status_code == 404
+    assert visitor.get(VIEW + '/documents/999999/download', headers=customer).status_code == 404
+    assert visitor.get(VIEW + '/documents/999999/content', headers=customer).status_code == 404
+    # Nada del enlace lleva a Drive.
+    assert 'drive.google.com' not in detail.get_data(as_text=True)
+    assert visitor.get(VIEW + '/documents/1/download', headers=bearer(invite)).status_code == 401
     assert visitor.get(VIEW + '/cover', headers=customer).status_code == 404
     audit = office.get(link_path(ids) + '/ingresos').json['data']
     assert len(audit) == 1 and audit[0]['name'] == 'María'

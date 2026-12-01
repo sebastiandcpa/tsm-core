@@ -246,7 +246,7 @@ export interface WorkspacePhoto {
   uploaded_by?: string | null
 }
 
-export type DrivePickerMode = 'photos' | 'drawings' | 'documents'
+export type DrivePickerMode = 'photos' | 'reports' | 'documents'
 
 export interface DriveCandidate {
   id: string
@@ -282,7 +282,8 @@ export interface DriveCandidateList {
 export interface WorkspaceDocument {
   id: number
   drive_file_id?: string
-  category?: 'planos' | 'otros'
+  category?: 'reportes' | 'otros'
+  thumbnail_url?: string | null
   nombre?: string
   name?: string
   mime_type: string
@@ -366,7 +367,7 @@ export interface OrderWorkspace {
     section_errors?: Record<string, WorkspaceSectionError | string | null>
   }
   documents: {
-    planos: WorkspaceDocument[] | WorkspaceDocument | null
+    reportes: WorkspaceDocument[] | WorkspaceDocument | null
     otros: WorkspaceDocument[] | WorkspaceDocument | null
   } | null
   section_errors?: Record<string, WorkspaceSectionError | string | null>

@@ -82,7 +82,7 @@ def test_upload_without_the_token_is_still_rejected(csrf_app, client, login, ids
     client.get('/api/v1/auth/me')
 
     refused = client.post(
-        f'/api/seguimiento/{ids["ot"]}/documentos/planos/subir',
+        f'/api/seguimiento/{ids["ot"]}/documentos/reportes/subir',
         data={'file': (io.BytesIO(b'%PDF-1.4 test'), 'plano.pdf')},
         content_type='multipart/form-data',
     )
@@ -101,7 +101,7 @@ def test_plan_upload_succeeds_with_the_token_and_reaches_drive(
     token = _token(client)
 
     response = client.post(
-        f'/api/seguimiento/{ids["ot"]}/documentos/planos/subir',
+        f'/api/seguimiento/{ids["ot"]}/documentos/reportes/subir',
         data={'file': (io.BytesIO(b'%PDF-1.4 test'), 'plano.pdf')},
         content_type='multipart/form-data',
         headers={'X-CSRFToken': token},
@@ -203,7 +203,7 @@ def test_publishing_and_withdrawing_a_document_persists_only_drive_metadata(
             'files': [{
                 'id': 'drive-plan-1', 'name': 'plano.pdf',
                 'mime_type': 'application/pdf', 'size': 13,
-                'folder_id': 'plans-folder', 'folder_name': 'PLANOS',
+                'folder_id': 'plans-folder', 'folder_name': 'REPORTES',
             }],
         },
     )
@@ -211,27 +211,27 @@ def test_publishing_and_withdrawing_a_document_persists_only_drive_metadata(
     token = _token(client)
 
     published = client.put(
-        f'/api/seguimiento/{ids["ot"]}/documentos/planos',
+        f'/api/seguimiento/{ids["ot"]}/documentos/reportes',
         json={'file_id': 'drive-plan-1'},
         headers={'X-CSRFToken': token},
     )
     assert published.status_code == 200, published.get_json()
     with csrf_app.app_context():
         document = DocumentoSeguimiento.query.filter_by(
-            ot_id=ids['ot'], categoria='planos',
+            ot_id=ids['ot'], categoria='reportes',
         ).one()
         assert document.drive_file_id == 'drive-plan-1'
         assert document.mime_type == 'application/pdf'
 
     withdrawn = client.put(
-        f'/api/seguimiento/{ids["ot"]}/documentos/planos',
+        f'/api/seguimiento/{ids["ot"]}/documentos/reportes',
         json={'file_id': None},
         headers={'X-CSRFToken': token},
     )
     assert withdrawn.status_code == 200
     with csrf_app.app_context():
         assert DocumentoSeguimiento.query.filter_by(
-            ot_id=ids['ot'], categoria='planos',
+            ot_id=ids['ot'], categoria='reportes',
         ).count() == 0
 
 
@@ -245,7 +245,7 @@ def test_a_valid_token_never_substitutes_for_the_capability(
     token = _token(client)
 
     refused = client.post(
-        f'/api/seguimiento/{ids["ot"]}/documentos/planos/subir',
+        f'/api/seguimiento/{ids["ot"]}/documentos/reportes/subir',
         data={'file': (io.BytesIO(b'%PDF-1.4 test'), 'plano.pdf')},
         content_type='multipart/form-data',
         headers={'X-CSRFToken': token},
@@ -273,7 +273,7 @@ def test_the_flow_also_holds_under_the_production_ssl_strict_setting(
         token = client.get_cookie('XSRF-TOKEN').value
 
         without_referrer = client.post(
-            f'/api/seguimiento/{ids["ot"]}/documentos/planos/subir',
+            f'/api/seguimiento/{ids["ot"]}/documentos/reportes/subir',
             data={'file': (io.BytesIO(b'%PDF-1.4 test'), 'plano.pdf')},
             content_type='multipart/form-data',
             headers={'X-CSRFToken': token},
@@ -282,7 +282,7 @@ def test_the_flow_also_holds_under_the_production_ssl_strict_setting(
         assert without_referrer.status_code == 400
 
         accepted = client.post(
-            f'/api/seguimiento/{ids["ot"]}/documentos/planos/subir',
+            f'/api/seguimiento/{ids["ot"]}/documentos/reportes/subir',
             data={'file': (io.BytesIO(b'%PDF-1.4 test'), 'plano.pdf')},
             content_type='multipart/form-data',
             headers={

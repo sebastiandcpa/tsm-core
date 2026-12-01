@@ -13,8 +13,8 @@ export const orderDetailTabs = [
   { id: 'photos', label: 'Fotografías', shortLabel: 'Fotos', icon: 'image' },
   { id: 'personnel', label: 'Personal asignado', shortLabel: 'Personal', icon: 'people' },
   { id: 'labor', label: 'Horas hombre', shortLabel: 'Horas', icon: 'timer' },
-  { id: 'plans', label: 'Planos', shortLabel: 'Planos', icon: 'ruler' },
-  { id: 'other', label: 'Otros documentos', shortLabel: 'Documentos', icon: 'folder' },
+  { id: 'reports', label: 'Reportes', shortLabel: 'Reportes', icon: 'reports' },
+  { id: 'other', label: 'Documentos', shortLabel: 'Documentos', icon: 'folder' },
   { id: 'incidents', label: 'Incidencias', shortLabel: 'Incidencias', icon: 'warning' },
 ] as const satisfies ReadonlyArray<{ id: string; label: string; shortLabel: string; icon: IconName }>
 

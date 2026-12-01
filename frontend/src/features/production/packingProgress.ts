@@ -75,11 +75,12 @@ export interface SharedOrderDetail {
   cover: { version: number; x: number; y: number; zoom: number } | null
   personnel: Array<{ name: string; processes: string }>
   labor: { days: number; hours: number } | null
-  photos: Array<{ id: number; name: string; date: string | null; url: string | null
+  photos: Array<{ id: number; name: string; date: string | null
     uploaded_by?: string | null; updated_at?: string | null; capture_date?: string | null; date_source?: 'capture' | 'upload' }>
   /** El expediente de la OT (Suministro y entrega, Fechas, Documento de origen), como con sesión. */
   order?: Pick<OrderSummary, 'description' | 'client' | 'site' | 'origin' | 'fechas' | 'nota' | 'dates'>
-  documents: Array<{ id: number; name: string; category: 'planos' | 'otros' | 'origen'; url: string | null }>
+  documents: Array<{ id: number; name: string; category: 'reportes' | 'otros' | 'origen'; previewable?: boolean
+    mime_type?: string | null; updated_at?: string | null; uploaded_by?: string | null }>
   incidents: Array<{ id: number; description: string; state: string; reported_at: string | null; component_code: string | null }>
   history: SharedOrderEvent[]
   messages: SharedOrderEvent[]
@@ -103,6 +104,12 @@ export function readSharedOrderProgress(invitation: string, packingId: number | 
 }
 export function readSharedOrderDetail(invitation: string, signal: AbortSignal) {
   return guestOrderJson<{ data: SharedOrderDetail }>(`${sharedOrderApiPath}/detail`, invitation, undefined, signal)
+}
+export async function readSharedOrderDocument(invitation: string, id: number, kind: 'thumbnail' | 'content' | 'download', signal?: AbortSignal) {
+  const response = await fetch(`${sharedOrderApiPath}/documents/${id}/${kind}`, {
+    headers: { 'X-OT-Invitation': invitation }, credentials: 'same-origin', signal,
+  })
+  return response.ok ? response.blob() : null
 }
 export async function readSharedOrderPhoto(invitation: string, id: number, kind: 'thumbnail' | 'image', signal: AbortSignal) {
   const response = await fetch(`${sharedOrderApiPath}/photos/${id}/${kind}`, {
@@ -199,6 +206,12 @@ export function previewProductionMoves(rows: ProgressRow[], moves: ProductionMov
 }
 export function savePackingProgress(orderId: number, plId: number, payload: Record<string, unknown>) {
   return postJson<{ data: PackingProgress }>(`${progressPath(orderId, plId)}/avance`, payload)
+}
+/** Administrador: cambia las piezas de un código del lote; el avance se conserva y sólo cambian las pendientes. */
+export function changeLotCodeQuantity(orderId: number, plId: number, componentId: string,
+  payload: { quantity: number; expected_quantity: number; observation?: string }) {
+  return postJson<{ data: { code: string; before: number; quantity: number } }>(
+    `${progressPath(orderId, plId)}/codes/${componentId}/quantity`, payload)
 }
 export function progressDocument(orderId: number, plId: number, manual: boolean, asOf: string) {
   return postJson<{ data: { html_report: string } }>(`${progressPath(orderId, plId)}/avance/document`, { manual, as_of: asOf || null })

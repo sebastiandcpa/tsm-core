@@ -41,9 +41,9 @@ def content(app, ids):
             ot_id=ids['ot'], drive_file_id='drive-photo-1', nombre='avance.jpg', orden=0,
         )
         document = DocumentoSeguimiento(
-            ot_id=ids['ot'], categoria='planos', drive_file_id='drive-doc-1',
+            ot_id=ids['ot'], categoria='reportes', drive_file_id='drive-doc-1',
             drive_folder_id='folder', nombre='plano.pdf', mime_type='application/pdf',
-            carpeta_nombre='PLANOS',
+            carpeta_nombre='REPORTES',
         )
         db.session.add_all([photo, document])
         db.session.commit()
@@ -72,11 +72,9 @@ def test_plant_production_opens_the_order_without_its_published_content(
     # El resumen operativo de la OT sigue disponible.
     assert 'lots' in data['tracking']
 
-    tracking = session.get(f"/api/seguimiento/{ids['ot']}").get_json()
-    assert tracking['manual_messages'] is not None and tracking['photos'] is None
-    assert tracking['content_access'] == {
-        'messages': True, 'photos': False, 'documents': False,
-    }
+    # Desde 20261201_0105 la planta no entra a Órdenes: el seguimiento de la OT
+    # le queda cerrado; lee los mensajes desde la producción de la OT (arriba).
+    assert session.get(f"/api/seguimiento/{ids['ot']}").status_code == 403
 
     assert session.get(f"/api/seguimiento/{ids['ot']}/documentos").status_code == 403
     assert session.get(
@@ -97,7 +95,7 @@ def test_roles_with_content_permissions_keep_reading_it(app, client, ids, login,
         'Coordinación interna de la OT',
     ]
     assert [photo['name'] for photo in data['tracking']['photos']] == ['avance.jpg']
-    assert [document['name'] for document in data['documents']['planos']] == ['plano.pdf']
+    assert [document['name'] for document in data['documents']['reportes']] == ['plano.pdf']
     assert data['capabilities']['view_documents'] is True
     assert session.get(f"/api/seguimiento/{ids['ot']}/documentos").status_code == 200
 

@@ -418,7 +418,8 @@ def _origin_document_failure(exc):
 
 
 @api_v1_bp.get('/orders/<order_ref>/identity')
-@api_permission_required('ot.view')
+# La producción de la OT (planta) lee el encabezado, los mensajes y las incidencias sin abrir Órdenes.
+@api_permission_required('ot.view', 'production.order.view')
 def order_identity_resource(order_ref):
     """Identidad de una OT a partir de lo que venga en la URL del navegador.
 
@@ -439,7 +440,8 @@ def order_identity_resource(order_ref):
 
 
 @api_v1_bp.get('/orders/<int:order_id>')
-@api_permission_required('ot.view')
+# La producción de la OT (planta) lee el encabezado, los mensajes y las incidencias sin abrir Órdenes.
+@api_permission_required('ot.view', 'production.order.view')
 def order_resource(order_id):
     try:
         order = get_order_summary(order_id)
@@ -599,7 +601,8 @@ def update_order_resource(order_id):
 
 
 @api_v1_bp.get('/orders/<int:order_id>/workspace')
-@api_permission_required('ot.view')
+# La producción de la OT (planta) lee el encabezado, los mensajes y las incidencias sin abrir Órdenes.
+@api_permission_required('ot.view', 'production.order.view')
 def order_workspace_resource(order_id):
     """Read-only OT detail. Operational matrix stays under Production."""
     try:
@@ -649,13 +652,14 @@ def order_workspace_resource(order_id):
                         if document.es_previsualizable else None
                     ),
                     'download_url': f'/api/seguimiento/documentos/{document.id}/descargar',
+                    'thumbnail_url': f'/api/seguimiento/documentos/{document.id}/miniatura',
                     'uploaded_by': uploaders.get(document.actualizado_por_id),
                     'fecha_actualizacion': document.fecha_actualizacion.isoformat(),
                     'updated_at': document.fecha_actualizacion.isoformat(),
                 }
                 for document in documents if document.categoria == category
             ]
-            for category in ('planos', 'otros')
+            for category in ('reportes', 'otros')
         } if access['documents'] else None
         # A subsection that cannot be served by the live schema is reported as
         # such instead of being silently emptied or failing the whole response.
@@ -710,7 +714,8 @@ def order_workspace_resource(order_id):
 
 
 @api_v1_bp.get('/orders/<int:order_id>/incidents')
-@api_permission_required('ot.view')
+# La producción de la OT (planta) lee el encabezado, los mensajes y las incidencias sin abrir Órdenes.
+@api_permission_required('ot.view', 'production.order.view')
 def order_incidents_resource(order_id):
     """Read-only production incidents for the OT consultation workspace."""
     try:

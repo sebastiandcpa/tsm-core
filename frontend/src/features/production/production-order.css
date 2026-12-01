@@ -533,3 +533,20 @@
   .production-edit-header__activity { width: 100%; }
   .production-lifecycle-panel__actions .button { width: 100%; }
 }
+
+/* Cantidades del Excel: totales o por estructura, con multiplicador libre (×1, ×2, ×4… u otro). */
+.packing-manager__multiplier { grid-column: 1 / -1; display: grid; gap: 8px; }
+.packing-manager__multiplier-label { font-size: 13px; font-weight: 600; color: var(--tsm-fg-default); }
+.packing-manager__segments { display: inline-flex; width: fit-content; padding: 3px; gap: 3px; border: 1px solid var(--tsm-border); border-radius: 9px; background: var(--tsm-bg-subtle, color-mix(in srgb, var(--tsm-fg-default) 4%, transparent)); }
+.packing-manager__segments button { min-height: 32px; padding: 4px 14px; border: 0; border-radius: 7px; background: transparent; color: var(--tsm-fg-subtle); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.packing-manager__segments button[aria-checked='true'] { background: var(--tsm-bg-surface, #fff); color: var(--tsm-fg-default); box-shadow: 0 1px 3px rgb(15 23 42 / 0.14); }
+.packing-manager__factor { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.packing-manager__factor > span { font-size: 13px; color: var(--tsm-fg-subtle); }
+.packing-manager__chips { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.packing-manager__chips button { min-width: 44px; min-height: 32px; padding: 4px 10px; border: 1px solid var(--tsm-border); border-radius: 999px; background: var(--tsm-bg-surface, #fff); color: var(--tsm-fg-default); font: inherit; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; }
+.packing-manager__chips button:hover:not(:disabled) { border-color: var(--tsm-border-selected, #1229e8); }
+.packing-manager__chips button[aria-checked='true'] { border-color: var(--tsm-border-selected, #1229e8); background: color-mix(in srgb, var(--tsm-border-selected, #1229e8) 10%, transparent); color: var(--tsm-border-selected, #1229e8); }
+.packing-manager__factor-other { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--tsm-fg-subtle); }
+.packing-manager__factor-other input { width: 90px; min-height: 32px; }
+.packing-manager__structures-optional { max-width: 240px; }
+.packing-manager__factor-result { margin-top: 2px; font-weight: 600; color: var(--tsm-fg-default); }

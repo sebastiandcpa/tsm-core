@@ -258,16 +258,97 @@ html .ot-detail .ot-detail__workspace > .ot-detail__tabs[role=tablist] > [aria-s
 @keyframes ot-reader-meter { from { clip-path: inset(0 92% 0 0); } to { clip-path: inset(0); } }
 @keyframes ot-history-trace { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 
-/* Visor de fotos estilo Drive: fondo oscuro sin desenfoque, foto al centro sin marco, flechas a los lados. */
-html body .photo-lightbox { background: rgb(18 20 24 / 0.86) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; padding: 0 !important; }
-html body .photo-lightbox__dialog { width: 100vw !important; max-width: none !important; height: 100dvh !important; max-height: none !important; background: transparent !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; display: flex !important; flex-direction: column !important; }
-html body .photo-lightbox__header { background: transparent !important; border: 0 !important; color: #fff !important; padding: 12px 20px !important; }
-html body .photo-lightbox__header * { color: #fff !important; }
-html body .photo-lightbox__header .icon-button, html body .photo-lightbox .media-viewer__download { background: rgb(255 255 255 / 0.1) !important; border-color: rgb(255 255 255 / 0.25) !important; }
-html body .photo-lightbox__stage { flex: 1 !important; min-height: 0 !important; position: relative !important; background: transparent !important; padding: 0 80px 24px !important; display: flex !important; align-items: center !important; justify-content: center !important; }
-html body .photo-lightbox__frame { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; height: 100% !important; width: 100% !important; display: flex !important; align-items: center !important; justify-content: center !important; }
-html body .photo-lightbox__frame img { max-height: 100% !important; max-width: 100% !important; object-fit: contain !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; }
-html body .photo-lightbox__step { position: fixed !important; top: 50% !important; transform: translateY(-50%) !important; width: 44px !important; height: 44px !important; border-radius: 50% !important; background: rgb(32 33 36 / 0.75) !important; border: 1px solid rgb(255 255 255 / 0.35) !important; color: #fff !important; z-index: 2 !important; }
-html body .photo-lightbox__step--prev { left: 24px !important; }
-html body .photo-lightbox__step--next { right: 24px !important; }
-@media (max-width: 640px) { html body .photo-lightbox__stage { padding: 0 8px 16px !important; } html body .photo-lightbox__step--prev { left: 8px !important; } html body .photo-lightbox__step--next { right: 8px !important; } }
+/* Visor de fotos estilo Google Drive: fondo oscuro sin desenfoque, X y nombre a la izquierda,
+   Descargar a la derecha, la foto al centro con sombra y flechas redondas a los lados. */
+html body .photo-lightbox { background: rgb(0 0 0 / 0.78) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; padding: 0 !important; display: block !important; }
+html body .photo-lightbox__dialog { position: fixed !important; inset: 0 !important; width: auto !important; max-width: none !important; height: auto !important; max-height: none !important; margin: 0 !important; background: transparent !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; display: flex !important; flex-direction: column !important; overflow: hidden !important; }
+html body .photo-lightbox__header { flex: none !important; display: flex !important; align-items: center !important; justify-content: flex-start !important; gap: 14px !important; min-height: 64px !important; padding: 10px 20px !important; background: linear-gradient(rgb(0 0 0 / 0.55), transparent) !important; border: 0 !important; }
+html body .photo-lightbox__header .media-viewer__actions { display: contents !important; }
+html body .photo-lightbox__header .icon-button { order: 3 !important; flex: none !important; width: 40px !important; height: 40px !important; border-radius: 50% !important; border: 0 !important; background: transparent !important; color: #fff !important; box-shadow: none !important; }
+html body .photo-lightbox__header .icon-button:hover { background: rgb(255 255 255 / 0.12) !important; }
+html body .photo-lightbox__identity { order: 1 !important; flex: 1 1 auto !important; min-width: 0 !important; display: grid !important; gap: 2px !important; }
+html body .photo-lightbox__identity .media-viewer__kind { display: none !important; }
+html body .photo-lightbox__identity, html body .photo-lightbox__identity * { color: #fff !important; text-shadow: 0 1px 2px rgb(0 0 0 / 0.5); }
+html body .photo-lightbox__identity :is(h2, strong) { font-size: 16px !important; font-weight: 600 !important; overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important; margin: 0 !important; }
+html body .photo-lightbox__identity :is(p, small, span) { font-size: 12.5px !important; color: rgb(255 255 255 / 0.78) !important; }
+html body .photo-lightbox .media-viewer__download { order: 2 !important; flex: none !important; margin-left: auto !important; display: inline-flex !important; align-items: center !important; gap: 8px !important; height: 38px !important; padding: 0 18px !important; border-radius: 999px !important; border: 1px solid rgb(255 255 255 / 0.55) !important; background: rgb(32 33 36 / 0.6) !important; color: #fff !important; font-weight: 600 !important; text-decoration: none !important; box-shadow: 0 2px 8px rgb(0 0 0 / 0.35) !important; }
+html body .photo-lightbox .media-viewer__download:hover { background: rgb(255 255 255 / 0.14) !important; }
+html body .photo-lightbox .media-viewer__download * { color: #fff !important; }
+html body .photo-lightbox__stage { flex: 1 1 auto !important; min-height: 0 !important; position: relative !important; background: transparent !important; border: 0 !important; padding: 8px 96px 32px !important; display: flex !important; align-items: center !important; justify-content: center !important; }
+html body .photo-lightbox__frame { position: relative !important; background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; width: 100% !important; height: 100% !important; display: grid !important; grid-template: minmax(0, 1fr) / minmax(0, 1fr) !important; place-items: center !important; }
+html body .photo-lightbox__frame > img { grid-area: 1 / 1 !important; max-width: 100% !important; max-height: calc(100dvh - 112px) !important; width: auto !important; height: auto !important; object-fit: contain !important; border: 0 !important; border-radius: 2px !important; background: transparent !important; box-shadow: 0 12px 48px rgb(0 0 0 / 0.6), 0 2px 8px rgb(0 0 0 / 0.4) !important; }
+html body .photo-lightbox__step { position: fixed !important; top: 50% !important; transform: translateY(-50%) !important; z-index: 2 !important; display: grid !important; place-items: center !important; width: 44px !important; height: 44px !important; padding: 0 !important; margin: 0 !important; border-radius: 50% !important; background: rgb(32 33 36 / 0.7) !important; border: 1px solid rgb(255 255 255 / 0.6) !important; color: #fff !important; box-shadow: 0 2px 10px rgb(0 0 0 / 0.45) !important; }
+html body .photo-lightbox__step:hover { background: rgb(60 64 67 / 0.9) !important; }
+html body .photo-lightbox__step svg { width: 20px !important; height: 20px !important; color: #fff !important; }
+html body .photo-lightbox__step--prev { left: 28px !important; }
+html body .photo-lightbox__step--next { right: 28px !important; }
+@media (max-width: 640px) {
+  html body .photo-lightbox__stage { padding: 4px 8px 16px !important; }
+  html body .photo-lightbox__step--prev { left: 10px !important; }
+  html body .photo-lightbox__step--next { right: 10px !important; }
+  html body .photo-lightbox .media-viewer__download { padding: 0 12px !important; }
+}
+
+/* Resumen: el botón de la subpestaña ya dice qué es (Suministro y entrega, Fechas, Documento de origen,
+   Horas registradas); el título repetido debajo sobra. Sigue nombrando la sección para lectores de pantalla. */
+html body .ot-summary-reader .ot-card > .section-title { display: none !important; }
+html body .ot-summary-reader .ot-card { padding-top: 0 !important; }
+
+/* Resumen › Documento de origen compacto: entra en la pantalla sin desplazarse.
+   Referencia en celdas (etiqueta arriba, valor abajo), Sub-OT con filas ceñidas,
+   Características en cuatro columnas y Pesos al lado. */
+html body .ot-summary-reader .ot-origin { display: grid !important; gap: 12px !important; }
+html body .ot-summary-reader .ot-origin .ot-origin__block, html body .ot-summary-reader .ot-origin .ot-origin__card { margin: 0 !important; padding: 0 !important; gap: 6px !important; }
+html body .ot-summary-reader .ot-origin h3 { margin: 0 0 6px !important; font-size: 13px !important; line-height: 1.2 !important; }
+html body .ot-summary-reader .ot-origin .ot-origin__block-head { margin: 0 !important; }
+html body .ot-summary-reader .ot-origin .ot-origin__data { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 0 !important; border: 1px solid var(--tsm-border) !important; border-radius: 8px !important; overflow: hidden !important; }
+html body .ot-summary-reader .ot-origin .ot-origin__data > .ot-rows { display: contents !important; }
+html body .ot-summary-reader .ot-origin .ot-origin__data > .ot-rows > div { display: grid !important; grid-template-columns: none !important; gap: 2px !important; padding: 7px 12px !important; min-height: 0 !important; background: transparent !important; border: 0 !important; border-bottom: 1px solid var(--tsm-border) !important; border-right: 1px solid var(--tsm-border) !important; }
+html body .ot-summary-reader .ot-origin .ot-origin__data > .ot-rows > div dt { font-size: 12px !important; }
+html body .ot-summary-reader .ot-origin .ot-origin__data > .ot-rows > div dd { margin: 0 !important; font-size: 13.5px !important; }
+html body .ot-summary-reader .ot-origin .ot-origin__table th, html body .ot-summary-reader .ot-origin .ot-origin__table td { padding-top: 6px !important; padding-bottom: 6px !important; }
+html body .ot-summary-reader .ot-origin .ot-origin__cards { display: grid !important; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr) !important; gap: 12px !important; margin: 0 !important; }
+html body .ot-summary-reader .ot-origin .ot-origin__features { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 0 !important; margin: 0 !important; padding: 0 !important; list-style: none !important; border: 1px solid var(--tsm-border) !important; border-radius: 8px !important; overflow: hidden !important; }
+html body .ot-summary-reader .ot-origin .ot-origin__features > li { display: grid !important; gap: 2px !important; padding: 7px 12px !important; margin: 0 !important; border: 0 !important; border-bottom: 1px solid var(--tsm-border) !important; border-right: 1px solid var(--tsm-border) !important; font-size: 12px !important; }
+html body .ot-summary-reader .ot-origin .ot-origin__features > li b { font-size: 13px !important; }
+html body .ot-summary-reader .ot-origin .ot-origin__card .ot-rows > div { padding: 7px 12px !important; min-height: 0 !important; }
+/* Pantallas anchas: la referencia en una sola fila de seis celdas. */
+@media (min-width: 1200px) {
+  html body .ot-summary-reader .ot-origin .ot-origin__data { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; }
+}
+/* Pantallas bajas (laptops): todo más ceñido para que entre sin desplazarse. */
+@media (max-height: 900px) {
+  html body .ot-summary-reader .ot-origin { gap: 8px !important; }
+  html body .ot-summary-reader .ot-origin h3 { margin-bottom: 4px !important; }
+  html body .ot-summary-reader .ot-origin .ot-origin__data > .ot-rows > div,
+  html body .ot-summary-reader .ot-origin .ot-origin__features > li,
+  html body .ot-summary-reader .ot-origin .ot-origin__card .ot-rows > div { padding-top: 5px !important; padding-bottom: 5px !important; }
+  html body .ot-summary-reader .ot-origin .ot-origin__table th, html body .ot-summary-reader .ot-origin .ot-origin__table td { padding-top: 4px !important; padding-bottom: 4px !important; }
+}
+@media (max-width: 900px) {
+  html body .ot-summary-reader .ot-origin .ot-origin__data { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  html body .ot-summary-reader .ot-origin .ot-origin__cards { grid-template-columns: 1fr !important; }
+  html body .ot-summary-reader .ot-origin .ot-origin__features { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+
+/* Visor de documentos (mismo diseño que el de fotos): PDF a la altura de la pantalla,
+   imágenes con zoom, y una hoja con mensaje cuando el formato no se puede ver. */
+html body .document-lightbox__zoom { order: 2 !important; display: inline-flex; align-items: center; gap: 2px; margin-left: auto; padding: 3px; border-radius: 999px; background: rgb(32 33 36 / 0.6); border: 1px solid rgb(255 255 255 / 0.35); }
+html body .document-lightbox__zoom button { display: grid; place-items: center; min-width: 32px; height: 30px; padding: 0 8px; border: 0; border-radius: 999px; background: transparent; color: #fff; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+html body .document-lightbox__zoom button:hover:not(:disabled) { background: rgb(255 255 255 / 0.14); }
+html body .document-lightbox__zoom button:disabled { opacity: 0.4; cursor: default; }
+html body .document-lightbox__zoom svg { width: 16px; height: 16px; color: #fff; }
+html body .document-lightbox__zoom + .media-viewer__actions .media-viewer__download { margin-left: 8px !important; }
+html body .document-lightbox__frame--pdf { display: flex !important; justify-content: center !important; }
+html body .document-lightbox__pdf { width: min(1000px, 100%); height: calc(100dvh - 112px); border: 0; border-radius: 2px; background: #525659; box-shadow: 0 12px 48px rgb(0 0 0 / 0.6), 0 2px 8px rgb(0 0 0 / 0.4); }
+html body .document-lightbox__scroll { width: 100%; height: calc(100dvh - 112px); overflow: auto; display: grid; place-items: center; }
+html body .document-lightbox__scroll img { max-width: 100%; max-height: calc(100dvh - 112px); object-fit: contain; box-shadow: 0 12px 48px rgb(0 0 0 / 0.6), 0 2px 8px rgb(0 0 0 / 0.4); cursor: zoom-in; }
+html body .document-lightbox__scroll img.is-zoomed { max-width: none; max-height: none; cursor: zoom-out; }
+html body .document-lightbox__loading { color: rgb(255 255 255 / 0.85); font-size: 14px; }
+html body .document-lightbox__sheet.document-lightbox__message { display: grid; justify-items: center; gap: 10px; max-width: 420px; padding: 32px 28px; border-radius: 10px; background: var(--tsm-bg-surface, #fff); color: var(--tsm-fg-default); text-align: center; box-shadow: 0 12px 48px rgb(0 0 0 / 0.6); }
+html body .document-lightbox__message > svg { width: 36px; height: 36px; color: var(--tsm-fg-subtle); }
+html body .document-lightbox__message span { color: var(--tsm-fg-subtle); font-size: 13px; }
+@media (max-width: 640px) {
+  html body .document-lightbox__zoom .document-lightbox__zoom-value { display: none; }
+  html body .document-lightbox__pdf, html body .document-lightbox__scroll { height: calc(100dvh - 96px); }
+}

@@ -78,8 +78,8 @@ function workspaceFor(user: CurrentUser): ReadableWorkspace {
       audit_events: [{ id: 501, mensaje: 'Publicó evidencia fotográfica.', fecha: '05/09/2026 14:30' }],
     },
     documents: {
-      planos: [{
-        id: 71, category: 'planos', drive_file_id: 'drive-plan-71', name: 'plano-general.pdf',
+      reportes: [{
+        id: 71, category: 'reportes', drive_file_id: 'drive-plan-71', name: 'plano-general.pdf',
         mime_type: 'application/pdf', previewable: true,
         preview_url: '/api/seguimiento/documentos/71/contenido',
         download_url: '/api/seguimiento/documentos/71/descargar',
@@ -266,7 +266,7 @@ describe('OT workspace real tracking DTO', () => {
 
     expect(await screen.findByRole('heading', { name: /2026-0042/ })).toBeTruthy()
     expect(screen.getByRole('tab', { name: 'Resumen' })).toBeTruthy()
-    for (const name of ['Alcance', 'Fotografías', 'Planos', 'Otros documentos']) {
+    for (const name of ['Alcance', 'Fotografías', 'Reportes', 'Documentos']) {
       expect(screen.queryByRole('tab', { name })).toBeNull()
     }
     expect(screen.queryByRole('button', { name: /Mensajería/ })).toBeNull()
@@ -282,7 +282,7 @@ describe('OT workspace real tracking DTO', () => {
         </SessionProvider>
       </MemoryRouter>,
     )
-    const tab = await screen.findByRole('tab', { name: 'Otros documentos' })
+    const tab = await screen.findByRole('tab', { name: 'Documentos' })
     await waitFor(() => expect(tab.getAttribute('aria-selected')).toBe('true'))
     expect(screen.getByText('memoria-calculo.pdf', { selector: 'strong' })).toBeTruthy()
   })
@@ -306,27 +306,31 @@ describe('OT workspace real tracking DTO', () => {
     expect(screen.getByText('avance-armado.jpg')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Reporte fotográfico' })).toBeNull()
 
-    await actor.click(screen.getByRole('tab', { name: 'Planos' }))
+    await actor.click(screen.getByRole('tab', { name: 'Reportes' }))
     expect(screen.getByText('plano-general.pdf')).toBeTruthy()
-    await actor.click(screen.getByRole('button', { name: 'Ver' }))
+    // Reportes: una tarjeta por día con la primera página como vista previa.
+    const card = screen.getByText('plano-general.pdf').closest('li') as HTMLElement
+    expect(card.querySelector('img')?.getAttribute('src')).toBe('/api/seguimiento/documentos/71/miniatura')
+    expect(within(card).getByRole('link', { name: /Descargar/ }).getAttribute('href')).toBe('/api/seguimiento/documentos/71/descargar')
+    await actor.click(screen.getByRole('button', { name: 'Ver plano-general.pdf' }))
     const preview = screen.getByRole('dialog', { name: 'plano-general.pdf' })
     expect(within(preview).getByTitle('Vista previa de plano-general.pdf').getAttribute('src'))
       .toBe('/api/seguimiento/documentos/71/contenido')
     expect(preview.querySelectorAll('a[target="_blank"]')).toHaveLength(0)
     await actor.click(within(preview).getByRole('button', { name: 'Cerrar' }))
 
-    await actor.click(screen.getByRole('tab', { name: 'Otros documentos' }))
+    await actor.click(screen.getByRole('tab', { name: 'Documentos' }))
     expect(screen.getByText('memoria-calculo.pdf', { selector: 'strong' })).toBeTruthy()
     expect(screen.getByRole('link', { name: /Descargar/ }).getAttribute('href')).toBe('/api/seguimiento/documentos/72/descargar')
   })
 
-  it('renders every plan and generic document as document rows, never photo day groups', async () => {
+  it('shows reports and documents as preview cards, with the format when there is no preview', async () => {
     const actor = userEvent.setup()
     const workspace = workspaceFor(office)
-    workspace.documents.planos = [
-      ...(workspace.documents.planos as WorkspaceDocument[]),
+    workspace.documents.reportes = [
+      ...(workspace.documents.reportes as WorkspaceDocument[]),
       {
-        id: 73, category: 'planos', drive_file_id: 'drive-plan-73',
+        id: 73, category: 'reportes', drive_file_id: 'drive-plan-73',
         name: 'detalle-base.dwg', mime_type: 'application/acad',
         download_url: '/api/seguimiento/documentos/73/descargar',
         updated_at: '2026-09-05T12:00:00',
@@ -345,34 +349,39 @@ describe('OT workspace real tracking DTO', () => {
     renderWorkspace(office, vi.fn().mockResolvedValue(json({ data: workspace })))
     await screen.findByRole('heading', { name: /2026-0042/ })
 
-    await actor.click(screen.getByRole('tab', { name: 'Planos' }))
+    await actor.click(screen.getByRole('tab', { name: 'Reportes' }))
     expect(screen.getByText('plano-general.pdf')).toBeTruthy()
     expect(screen.getByText('detalle-base.dwg')).toBeTruthy()
     expect(screen.queryByText('Sin fecha registrada')).toBeNull()
 
-    await actor.click(screen.getByRole('tab', { name: 'Otros documentos' }))
+    await actor.click(screen.getByRole('tab', { name: 'Documentos' }))
     expect(screen.getByText('memoria-calculo.pdf', { selector: 'strong' })).toBeTruthy()
     expect(screen.getByText('certificado.docx', { selector: 'strong' })).toBeTruthy()
-    const secondChapter = screen.getByText('certificado.docx', { selector: '.ot-chapter__title' }).closest('details')!
-    expect(secondChapter.open).toBe(false)
-    await actor.click(secondChapter.querySelector('summary')!)
-    expect(secondChapter.open).toBe(true)
+    // Documentos usa las mismas tarjetas con vista previa que Reportes.
+    const card = screen.getByText('certificado.docx', { selector: 'strong' }).closest('li')!
+    expect(card.querySelector('img')?.getAttribute('src')).toBe('/api/seguimiento/documentos/74/miniatura')
+    expect(within(card).getByRole('button', { name: 'Ver' })).toBeTruthy()
     expect(screen.queryByText('Sin fecha registrada')).toBeNull()
+    // Un formato sin miniatura (DWG) muestra su formato en lugar de pedir una vista previa.
+    await actor.click(screen.getByRole('tab', { name: 'Reportes' }))
+    const dwg = screen.getByText('detalle-base.dwg', { selector: 'strong' }).closest('li')!
+    expect(dwg.querySelector('img')).toBeNull()
+    expect(within(dwg).getByText('DWG')).toBeTruthy()
   })
 
   it('keeps unsupported document formats in an internal metadata modal', async () => {
     const actor = userEvent.setup()
     const workspace = workspaceFor(office)
-    workspace.documents.planos = [{
-      id: 73, category: 'planos', drive_file_id: 'drive-plan-73',
+    workspace.documents.reportes = [{
+      id: 73, category: 'reportes', drive_file_id: 'drive-plan-73',
       name: 'detalle-base.dwg', mime_type: 'application/acad', size: 540300,
       download_url: '/api/seguimiento/documentos/73/descargar',
     }]
     renderWorkspace(office, vi.fn().mockResolvedValue(json({ data: workspace })))
     await screen.findByRole('heading', { name: /2026-0042/ })
-    await actor.click(screen.getByRole('tab', { name: 'Planos' }))
+    await actor.click(screen.getByRole('tab', { name: 'Reportes' }))
 
-    const trigger = screen.getByRole('button', { name: 'Ver' })
+    const trigger = screen.getByRole('button', { name: 'Ver detalle-base.dwg' })
     await actor.click(trigger)
     const modal = screen.getByRole('dialog', { name: 'detalle-base.dwg' })
     expect(within(modal).getByText('Vista previa no disponible para este formato.')).toBeTruthy()
@@ -398,7 +407,7 @@ describe('OT workspace real tracking DTO', () => {
     }]
     renderWorkspace(office, vi.fn().mockResolvedValue(json({ data: workspace })))
     await screen.findByRole('heading', { name: /2026-0042/ })
-    await actor.click(screen.getByRole('tab', { name: 'Otros documentos' }))
+    await actor.click(screen.getByRole('tab', { name: 'Documentos' }))
     await actor.click(screen.getByRole('button', { name: 'Ver' }))
 
     const modal = screen.getByRole('dialog', { name: 'croquis.png' })
@@ -414,10 +423,10 @@ describe('OT workspace real tracking DTO', () => {
   it('unlinks the exact document reference and leaves its sibling to the refreshed workspace', async () => {
     const actor = userEvent.setup()
     const initial = workspaceFor(office)
-    initial.documents.planos = [
-      ...(initial.documents.planos as WorkspaceDocument[]),
+    initial.documents.reportes = [
+      ...(initial.documents.reportes as WorkspaceDocument[]),
       {
-        id: 73, category: 'planos', drive_file_id: 'drive-plan-73',
+        id: 73, category: 'reportes', drive_file_id: 'drive-plan-73',
         name: 'detalle-base.dwg', mime_type: 'application/acad',
         download_url: '/api/seguimiento/documentos/73/descargar',
       },
@@ -432,23 +441,23 @@ describe('OT workspace real tracking DTO', () => {
         reads += 1
         return json({ data: reads === 1 ? initial : refreshed })
       }
-      if (url.endsWith('/api/seguimiento/7/documentos/planos/73') && init?.method === 'DELETE') {
+      if (url.endsWith('/api/seguimiento/7/documentos/reportes/73') && init?.method === 'DELETE') {
         return json({ success: true, document_id: 73 })
       }
       throw new Error(`Solicitud inesperada: ${init?.method || 'GET'} ${url}`)
     })
     renderWorkspace(office, fetchMock)
     await screen.findByRole('heading', { name: /2026-0042/ })
-    await actor.click(screen.getByRole('tab', { name: 'Planos' }))
+    await actor.click(screen.getByRole('tab', { name: 'Reportes' }))
 
-    const row = screen.getByText('detalle-base.dwg').closest('article') as HTMLElement
+    const row = screen.getByText('detalle-base.dwg').closest('article, li') as HTMLElement
     await actor.click(within(row).getByRole('button', { name: 'Retirar' }))
     await actor.click(within(row).getByRole('button', { name: 'Confirmar retiro' }))
 
     await waitFor(() => expect(screen.queryByText('detalle-base.dwg')).toBeNull())
     expect(screen.getByText('plano-general.pdf')).toBeTruthy()
     expect(calls.some(([url, init]) => (
-      url.endsWith('/documentos/planos/73') && init?.method === 'DELETE'
+      url.endsWith('/documentos/reportes/73') && init?.method === 'DELETE'
     ))).toBe(true)
   })
 
@@ -470,7 +479,7 @@ describe('OT workspace real tracking DTO', () => {
 
     await actor.click(screen.getByRole('tab', { name: 'Fotografías' }))
     expect(screen.getByText('avance-armado.jpg')).toBeTruthy()
-    await actor.click(screen.getByRole('tab', { name: 'Planos' }))
+    await actor.click(screen.getByRole('tab', { name: 'Reportes' }))
     expect(screen.getByText('plano-general.pdf')).toBeTruthy()
   })
 })
@@ -493,10 +502,11 @@ describe('OT workspace capability union', () => {
     expect(Boolean(screen.queryByLabelText('Seleccionar fotografía'))).toBe(canWrite)
     expect(screen.queryByRole('link', { name: 'Crear informe' })).toBeNull()
 
-    await actor.click(screen.getByRole('tab', { name: 'Planos' }))
-    expect(Boolean(screen.queryByLabelText('Seleccionar plano'))).toBe(canWrite)
-    await actor.click(screen.getByRole('tab', { name: 'Otros documentos' }))
+    await actor.click(screen.getByRole('tab', { name: 'Reportes' }))
+    expect(Boolean(screen.queryByLabelText('Seleccionar reporte'))).toBe(canWrite)
+    await actor.click(screen.getByRole('tab', { name: 'Documentos' }))
     expect(Boolean(screen.queryByLabelText('Seleccionar documento'))).toBe(canWrite)
+    if (canWrite) expect((screen.getByLabelText('Seleccionar documento') as HTMLInputElement).accept).toContain('.jpg')
     expect(Boolean(screen.queryByRole('link', { name: 'Crear informe' }))).toBe(canReport)
   })
 
@@ -510,7 +520,7 @@ describe('OT workspace capability union', () => {
     renderWorkspace(office, fetchMock)
     await screen.findByRole('heading', { name: /2026-0042/ })
 
-    await actor.click(screen.getByRole('tab', { name: 'Otros documentos' }))
+    await actor.click(screen.getByRole('tab', { name: 'Documentos' }))
     const link = screen.getByRole('link', { name: 'Crear informe' })
     expect(link.getAttribute('href')).toBe('/orders/2026-0042/informes')
   })
@@ -588,8 +598,8 @@ describe('Production Office tracking uploads', () => {
       }
       if (init?.method === 'POST' && url.endsWith('/fotos/subir')) return json({ success: true, photo: { id: 'uploaded-photo', nombre: 'nuevo-avance.jpg' } }, 201)
       if (init?.method === 'PUT' && url.endsWith('/fotos')) return json({ success: true, photos: [] })
-      if (init?.method === 'POST' && url.endsWith('/documentos/planos/subir')) return json({ success: true, file: { id: 'uploaded-plan' } }, 201)
-      if (init?.method === 'PUT' && url.endsWith('/documentos/planos')) return json({ success: true, document: {} })
+      if (init?.method === 'POST' && url.endsWith('/documentos/reportes/subir')) return json({ success: true, file: { id: 'uploaded-plan' } }, 201)
+      if (init?.method === 'PUT' && url.endsWith('/documentos/reportes')) return json({ success: true, document: {} })
       if (init?.method === 'POST' && url.endsWith('/documentos/otros/subir')) return json({ success: true, file: { id: 'uploaded-document' } }, 201)
       if (init?.method === 'PUT' && url.endsWith('/documentos/otros')) return json({ success: true, document: {} })
       throw new Error(`Solicitud inesperada: ${init?.method || 'GET'} ${url}`)
@@ -605,14 +615,14 @@ describe('Production Office tracking uploads', () => {
     await actor.click(screen.getByRole('button', { name: 'Subir fotografía' }))
     expect(await screen.findByText('Fotografía publicada y seguimiento actualizado.')).toBeTruthy()
 
-    await actor.click(screen.getByRole('tab', { name: 'Planos' }))
+    await actor.click(screen.getByRole('tab', { name: 'Reportes' }))
     const plan = new File(['%PDF'], 'plano-revision.pdf', { type: 'application/pdf' })
-    await actor.upload(screen.getByLabelText('Seleccionar plano'), plan)
+    await actor.upload(screen.getByLabelText('Seleccionar reporte'), plan)
     expect(screen.getByText('plano-revision.pdf')).toBeTruthy()
-    await actor.click(screen.getByRole('button', { name: 'Subir plano' }))
-    expect(await screen.findByText('Plano publicado y seguimiento actualizado.')).toBeTruthy()
+    await actor.click(screen.getByRole('button', { name: 'Subir reporte' }))
+    expect(await screen.findByText('Reporte publicado y seguimiento actualizado.')).toBeTruthy()
 
-    await actor.click(screen.getByRole('tab', { name: 'Otros documentos' }))
+    await actor.click(screen.getByRole('tab', { name: 'Documentos' }))
     const document = new File(['%PDF'], 'informe-calidad.pdf', { type: 'application/pdf' })
     await actor.upload(screen.getByLabelText('Seleccionar documento'), document)
     expect(screen.getByText('informe-calidad.pdf')).toBeTruthy()
@@ -625,8 +635,8 @@ describe('Production Office tracking uploads', () => {
     expect(calls.map(([url, init]) => [url, init?.method])).toEqual(expect.arrayContaining([
       ['/api/seguimiento/7/fotos/subir', 'POST'],
       ['/api/seguimiento/7/fotos', 'PUT'],
-      ['/api/seguimiento/7/documentos/planos/subir', 'POST'],
-      ['/api/seguimiento/7/documentos/planos', 'PUT'],
+      ['/api/seguimiento/7/documentos/reportes/subir', 'POST'],
+      ['/api/seguimiento/7/documentos/reportes', 'PUT'],
       ['/api/seguimiento/7/documentos/otros/subir', 'POST'],
       ['/api/seguimiento/7/documentos/otros', 'PUT'],
     ]))
@@ -678,7 +688,7 @@ describe('Google Drive selection across the three file tabs', () => {
     ],
   }
   const planCandidates = {
-    success: true, category: 'planos', label: 'Planos', presentation: 'documents',
+    success: true, category: 'reportes', label: 'Reportes', presentation: 'documents',
     expected_folders: ['PLANOS'], folder_found: true, ot_folder_found: true,
     category_folder_found: true, folder_id: 'ot-folder', folder_name: 'OT_2026-0042',
     source_folders: [{ id: 'plans-folder', name: 'PLANOS', location_label: 'PLANOS' }],
@@ -698,7 +708,7 @@ describe('Google Drive selection across the three file tabs', () => {
     ],
   }
   const documentCandidates = {
-    ...planCandidates, category: 'otros', label: 'Otros documentos',
+    ...planCandidates, category: 'otros', label: 'Documentos',
     files: [
       {
         ...planCandidates.files[0], id: 'drive-doc-existente', name: 'metrados.xlsx',
@@ -720,10 +730,10 @@ describe('Google Drive selection across the three file tabs', () => {
       calls.push([url, init])
       if (url.endsWith('/api/v1/orders/7/workspace')) return json({ data: workspaceFor(user) })
       if (url.endsWith(driveCandidatesPath(7, 'photos'))) return json(photoCandidates)
-      if (url.endsWith(driveCandidatesPath(7, 'drawings'))) return json(planCandidates)
+      if (url.endsWith(driveCandidatesPath(7, 'reports'))) return json(planCandidates)
       if (url.endsWith(driveCandidatesPath(7, 'documents'))) return json(documentCandidates)
       if (init?.method === 'PUT' && url.endsWith('/fotos')) return json({ success: true, photos: [] })
-      if (init?.method === 'PUT' && url.endsWith('/documentos/planos')) return json({ success: true, document: {} })
+      if (init?.method === 'PUT' && url.endsWith('/documentos/reportes')) return json({ success: true, document: {} })
       if (init?.method === 'PUT' && url.endsWith('/documentos/otros')) return json({ success: true, document: {} })
       throw new Error(`Solicitud inesperada: ${init?.method || 'GET'} ${url}`)
     })
@@ -759,8 +769,8 @@ describe('Google Drive selection across the three file tabs', () => {
   })
 
   it.each([
-    ['Planos', 'Seleccionar plano de Drive', 'plano-montaje.pdf', 'plano-revision-02.dwg', ['drive-plan-existente', 'drive-plan-revision'], '/documentos/planos', 'Publicar 2 planos', 'Planos publicados desde Google Drive.'],
-    ['Otros documentos', 'Seleccionar documento de Drive', 'metrados.xlsx', 'protocolo-calidad.docx', ['drive-doc-existente', 'drive-doc-protocolo'], '/documentos/otros', 'Publicar 2 documentos', 'Documentos publicados desde Google Drive.'],
+    ['Reportes', 'Seleccionar reporte de Drive', 'plano-montaje.pdf', 'plano-revision-02.dwg', ['drive-plan-existente', 'drive-plan-revision'], '/documentos/reportes', 'Publicar 2 reportes', 'Reportes publicados desde Google Drive.'],
+    ['Documentos', 'Seleccionar documento de Drive', 'metrados.xlsx', 'protocolo-calidad.docx', ['drive-doc-existente', 'drive-doc-protocolo'], '/documentos/otros', 'Publicar 2 documentos', 'Documentos publicados desde Google Drive.'],
   ])('publishes an existing Drive file from %s without date grouping', async (
     tab, trigger, fileName, secondFileName, fileIds, path, confirm, message,
   ) => {
@@ -871,7 +881,7 @@ describe('Google Drive selection across the three file tabs', () => {
     await actor.click(screen.getByRole('button', { name: 'Retirar del seguimiento' }))
     await actor.click(screen.getByRole('button', { name: 'Confirmar retiro' }))
 
-    const card = screen.getByText('avance-armado.jpg').closest('article') as HTMLElement
+    const card = screen.getByText('avance-armado.jpg').closest('article, li') as HTMLElement
     expect(card.getAttribute('aria-busy')).toBe('true')
     expect(within(card).getByRole('status', { name: 'Retirando avance-armado.jpg' })).toBeTruthy()
     expect(calls.filter(([, init]) => init?.method === 'PUT')).toHaveLength(1)
@@ -917,8 +927,8 @@ describe('Google Drive selection across the three file tabs', () => {
   it('offers Drive selection on the three tabs only to who may change tracking', async () => {
     const tabs: Array<[string, string]> = [
       ['Fotografías', 'Seleccionar fotografías de Drive'],
-      ['Planos', 'Seleccionar plano de Drive'],
-      ['Otros documentos', 'Seleccionar documento de Drive'],
+      ['Reportes', 'Seleccionar reporte de Drive'],
+      ['Documentos', 'Seleccionar documento de Drive'],
     ]
     const actor = userEvent.setup()
     renderWorkspace(admin)

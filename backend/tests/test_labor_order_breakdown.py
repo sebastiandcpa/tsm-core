@@ -168,11 +168,15 @@ def test_el_detalle_diario_separa_fecha_tipo_y_costo_sin_filtrar_importes(app, i
 def test_la_api_entrega_el_detalle_real_y_respeta_el_permiso_de_costos(app, client, ids, login):
     people = _setup(app)
     with app.app_context():
-        from models.usuario import RolSistema, Usuario
+        from models.usuario import PermisoSistema, RolSistema, Usuario
         from utils.production_schema import ensure_production_storage_schema
         ensure_production_storage_schema()
+        # Alguien que consulta el tareo sin permiso de costos (ningún rol del
+        # catálogo lo tiene hoy: la planta dejó el tareo en la revisión 20261201_0105).
+        lector = RolSistema(clave='lector_tareo_prueba', nombre='Lector de tareo (prueba)', activo=True)
+        lector.permisos = [PermisoSistema.query.filter_by(clave='production.labor.view').one()]
         editor = db.session.get(Usuario, ids['users']['editor'])
-        editor.roles = [RolSistema.query.filter_by(clave='produccion_planta').one()]
+        editor.roles = [lector]
         _register(ids, people, person='con_jornal', process='armado', hours='8')
         db.session.commit()
 

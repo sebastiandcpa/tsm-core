@@ -58,6 +58,8 @@ def revise_with_progress(packing, components, payload, metadata, actor, route, r
     control = db.session.get(PackingProgress, packing.id)
     if not control:
         return False
+    if not actor.has_permission('production.lot.correct'):
+        raise ProgressError('Este lote ya tiene avance: sólo el administrador puede revisarlo o cambiar su multiplicador.', 403)
     if payload.get('reconcile_avance') is not True:
         raise ProgressError('Este packing list tiene Avance. Confirma una revisión conservando la distribución existente.', 409)
     if payload.get('expected_progress_version') != control.version:

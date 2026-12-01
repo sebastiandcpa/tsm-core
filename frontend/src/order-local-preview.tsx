@@ -74,7 +74,7 @@ const workspace: OrderWorkspace = {
       { id: 502, mensaje: 'Se actualizó el avance del lote PL Nave Principal.', fecha: '26/09/2026 16:30' },
     ],
   },
-  documents: { planos: [], otros: [] },
+  documents: { reportes: [], otros: [] },
   capabilities: { edit_ot: false, open_production: false, manage_tracking: false, generate_photo_report: false, view_messages: true, view_photos: true, view_documents: true },
 }
 

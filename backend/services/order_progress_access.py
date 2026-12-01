@@ -21,7 +21,6 @@ from services.packing_progress_service import ProgressError
 LINK_DURATION = timedelta(days=3)
 SESSION_DURATION = timedelta(hours=12)
 EXPIRED_LINK = 'Este enlace de la OT venció. Solicita uno nuevo al administrador.'
-DRIVE_ID = re.compile(r'[A-Za-z0-9_-]{1,200}')
 INVITATION_CODE = re.compile(r'[A-Za-z0-9_-]{32}')
 
 
@@ -227,8 +226,9 @@ def detail(order):
         DocumentoSeguimiento.fecha_actualizacion.desc(), DocumentoSeguimiento.id.desc(),
     ).all() if schema.supports_tracking_documents_v2 else []
 
-    def drive_url(file_id):
-        return f'https://drive.google.com/file/d/{file_id}/view' if file_id and DRIVE_ID.fullmatch(file_id) else None
+    from models.usuario import Usuario
+    uploader_ids = {document.actualizado_por_id for document in documents if document.actualizado_por_id}
+    uploaders = {user.id: user.nombre for user in Usuario.query.filter(Usuario.id.in_(uploader_ids))} if uploader_ids else {}
 
     messages = tracking['manual_messages']
     important = set()
@@ -250,15 +250,19 @@ def detail(order):
         cover={key: cover[key] for key in ('x', 'y', 'zoom', 'version')} if cover and cover['kind'] == 'photo' else None,
         personnel=[dict(name=person['name'], processes=person['processes']) for person in tracking['personnel']],
         labor=dict(days=labor['effective_days'], hours=float(labor['man_hours'])) if labor else None,
+        # Sin enlaces a Drive: el enlace del personal ve y descarga todo dentro de TSM Core.
         photos=[dict(id=photo['id'], name=photo['name'], date=photo.get('effective_date'),
-                     url=drive_url(photo.get('drive_file_id')), uploaded_by=photo.get('uploaded_by'),
+                     uploaded_by=photo.get('uploaded_by'),
                      updated_at=photo.get('updated_at'), capture_date=photo.get('capture_date'),
                      date_source=photo.get('date_source'))
                 for photo in tracking['photos']],
         # El mismo expediente que ve el personal con sesión (Suministro y entrega, Fechas, Documento de origen).
         order=_summary_view(order),
         documents=[dict(id=document.id, name=document.nombre, category=document.categoria,
-                        url=drive_url(document.drive_file_id)) for document in documents],
+                        previewable=bool(document.es_previsualizable), mime_type=document.mime_type,
+                        uploaded_by=uploaders.get(document.actualizado_por_id),
+                        updated_at=document.fecha_actualizacion.isoformat() if document.fecha_actualizacion else None)
+                   for document in documents],
         incidents=[{key: item[key] for key in ('id', 'description', 'state', 'reported_at', 'component_code')}
                    for item in order_incidents(order_id)] if schema.supports_v5_production_execution else [],
         history=[event_view(event) for event in tracking['audit_events']],

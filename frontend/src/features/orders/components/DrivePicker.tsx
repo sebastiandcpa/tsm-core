@@ -18,15 +18,15 @@ const MODE_COPY: Record<DrivePickerMode, {
     empty: 'La carpeta de fotografías de esta OT no tiene imágenes compatibles.',
     confirm: (count) => `Publicar ${count} fotografía${count === 1 ? '' : 's'}`,
   },
-  drawings: {
-    title: 'Planos en Google Drive',
-    intro: 'Elige uno o varios planos de la OT para añadirlos al seguimiento.',
-    empty: 'La carpeta de planos de esta OT no tiene archivos compatibles.',
-    confirm: (count) => `Publicar ${count} plano${count === 1 ? '' : 's'}`,
+  reports: {
+    title: 'Reportes en Google Drive',
+    intro: 'Elige los reportes de la carpeta REPORTE de la OT para publicarlos.',
+    empty: 'La carpeta REPORTE de esta OT no tiene archivos compatibles.',
+    confirm: (count) => `Publicar ${count} reporte${count === 1 ? '' : 's'}`,
   },
   documents: {
     title: 'Documentos en Google Drive',
-    intro: 'Elige uno o varios documentos de la OT para añadirlos al seguimiento.',
+    intro: 'Elige cualquier archivo de la carpeta DOCUMENTOS de la OT para publicarlo.',
     empty: 'La carpeta de documentos de esta OT no tiene archivos compatibles.',
     confirm: (count) => `Publicar ${count} documento${count === 1 ? '' : 's'}`,
   },

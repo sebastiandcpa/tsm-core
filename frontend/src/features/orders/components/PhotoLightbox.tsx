@@ -151,7 +151,13 @@ export function PhotoLightbox({
 
   return <div
     className="photo-lightbox"
-    onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}
+    // Como Google Drive: un clic fuera de la foto (y de los botones o la cabecera) la cierra.
+    onMouseDown={(event) => {
+      const target = event.target as HTMLElement
+      if (event.button !== 0) return
+      if (target.closest('img, button, a, .photo-lightbox__header, .photo-lightbox__failure')) return
+      onClose()
+    }}
   >
     <div
       ref={dialog}

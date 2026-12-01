@@ -37,7 +37,7 @@ const photoListing = {
 }
 
 const documentListing = {
-  success: true, category: 'planos', label: 'Planos', presentation: 'documents',
+  success: true, category: 'reportes', label: 'Planos', presentation: 'documents',
   expected_folders: ['PLANOS'], folder_found: true, ot_folder_found: true,
   category_folder_found: true, folder_id: 'ot-folder', folder_name: 'OT_2026-0042',
   source_folders: [{ id: 'plans-folder', name: 'PLANOS', location_label: 'PLANOS' }],
@@ -318,7 +318,7 @@ describe('DrivePicker document list', () => {
   it('selects and deselects different plans independently while disabling an existing link', async () => {
     stubDrive(documentListing)
     const actor = userEvent.setup()
-    renderPicker({ mode: 'drawings' })
+    renderPicker({ mode: 'reports' })
     const plan = await screen.findByRole('button', { name: /plano-montaje\.pdf/ })
     const drawing = screen.getByRole('button', { name: /estructura\.dwg/ })
     const revision = screen.getByRole('button', { name: /revision-02\.pdf/ })
@@ -337,7 +337,7 @@ describe('DrivePicker document list', () => {
     await actor.click(revision)
     expect(plan.getAttribute('aria-pressed')).toBe('true')
     expect(revision.getAttribute('aria-pressed')).toBe('true')
-    expect(screen.getByRole('button', { name: 'Publicar 2 planos' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Publicar 2 reportes' })).toBeTruthy()
 
     await actor.click(plan)
     expect(plan.getAttribute('aria-pressed')).toBe('false')
@@ -368,7 +368,7 @@ describe('DrivePicker document list', () => {
   it('keeps the intentional single-selection behavior before revision 0030', async () => {
     stubDrive(documentListing)
     const actor = userEvent.setup()
-    renderPicker({ mode: 'drawings', documentsV2: false })
+    renderPicker({ mode: 'reports', documentsV2: false })
     const first = await screen.findByRole('button', { name: /plano-montaje\.pdf/ })
     const second = screen.getByRole('button', { name: /revision-02\.pdf/ })
 
@@ -385,7 +385,7 @@ describe('DrivePicker document list', () => {
       source_folders: [{ id: 'ot-folder', name: 'OT_2026-0042', location_label: 'Carpeta principal de la OT (estructura anterior)' }],
       files: [{ ...documentListing.files[0], location_label: 'Carpeta principal de la OT (estructura anterior)' }],
     })
-    renderPicker({ mode: 'drawings' })
+    renderPicker({ mode: 'reports' })
     await screen.findByRole('button', { name: /plano-montaje\.pdf/ })
 
     expect(screen.getAllByText(/estructura anterior/).length).toBeGreaterThan(0)

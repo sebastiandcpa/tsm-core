@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from werkzeug.utils import secure_filename
 
 from controllers.reporte_fotografico_controller import (
+    drive_unavailable_message,
     ensure_ot_category_folder,
     get_drive_service,
     invalidate_drive_listing_cache,
@@ -24,6 +25,7 @@ from services.drive_media import DRIVE_NUM_RETRIES
 from models.produccion import BitacoraOT
 from services.drive_picker import (
     DOCUMENT_CATEGORY_MODES,
+    accepts,
     GOOGLE_EXPORTABLE_MIME_TYPES,
     expected_folder_names,
     get_mode,
@@ -70,6 +72,12 @@ ALLOWED_DOCUMENT_UPLOAD_EXTENSIONS = {
     '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx',
     '.dwg', '.dxf', '.txt', '.csv', '.zip', '.rar',
 }
+#: Documentos takes anything related to the OT: on top of the documents above,
+#: images, models and other common work files.
+ANY_DOCUMENT_UPLOAD_EXTENSIONS = ALLOWED_DOCUMENT_UPLOAD_EXTENSIONS | {
+    '.jpg', '.jpeg', '.png', '.webp', '.gif', '.heic', '.heif', '.bmp', '.tif', '.tiff',
+    '.7z', '.kmz', '.kml', '.skp', '.step', '.stp', '.ifc', '.odt', '.ods', '.rtf', '.xml', '.json',
+}
 
 
 def _error(message, status=400):
@@ -96,12 +104,14 @@ def _safe_size(value):
     return safe_size(value)
 
 
-def _read_document_upload(file_storage):
+def _read_document_upload(file_storage, any_file=False):
     original_name = Path(str(file_storage.filename or '')).name.strip()
     extension = Path(original_name).suffix.lower()
-    if not original_name or extension not in ALLOWED_DOCUMENT_UPLOAD_EXTENSIONS:
+    allowed = ANY_DOCUMENT_UPLOAD_EXTENSIONS if any_file else ALLOWED_DOCUMENT_UPLOAD_EXTENSIONS
+    if not original_name or extension not in allowed:
         raise ValueError(
-            'Sube un PDF, documento de Office, DWG, DXF, TXT, CSV, ZIP o RAR.'
+            'Sube un PDF, documento de Office, imagen, DWG, DXF, TXT, CSV, ZIP o RAR.' if any_file
+            else 'Sube un PDF, documento de Office, DWG, DXF, TXT, CSV, ZIP o RAR.'
         )
 
     safe_name = secure_filename(original_name)
@@ -329,7 +339,7 @@ def subir_documento(ot_id, category):
         return _error('Selecciona un archivo para subir.')
 
     try:
-        filename, mime_type, content = _read_document_upload(file_storage)
+        filename, mime_type, content = _read_document_upload(file_storage, any_file=mode.accepts_any)
     except OverflowError as error:
         return _error(str(error), 413)
     except ValueError as error:
@@ -702,7 +712,9 @@ def _load_drive_file(document, *, allow_preview_image=False):
         raise FileNotFoundError('El archivo fue eliminado de Drive.')
     if document.drive_folder_id not in (metadata.get('parents') or []):
         raise PermissionError('El archivo ya no está en la carpeta permitida.')
-    if not _is_allowed_document(metadata) and not (
+    category_mode = DOCUMENT_CATEGORY_MODES.get(document.categoria)
+    allowed = accepts(category_mode, metadata) if category_mode else _is_allowed_document(metadata)
+    if not allowed and not (
         allow_preview_image and is_safe_preview_image(metadata)
     ):
         raise PermissionError('El archivo no es un documento permitido.')
@@ -829,3 +841,88 @@ def descargar_documento(document_id):
             extra={'document_id': document_id},
         )
         return _error('No fue posible descargar el documento.', 502)
+
+
+def document_thumbnail_response(document):
+    """La primera página de un documento publicado, como miniatura que dibuja Drive.
+
+    La usan las tarjetas de Reportes (con sesión y en el enlace del personal):
+    una respuesta pequeña en lugar de bajar el PDF completo para cada tarjeta.
+    """
+    import io
+    from services import drive_media
+
+    size = drive_media.normalize_size(request.args.get('s'))
+    etag = drive_media.thumbnail_etag(document.drive_file_id, size)
+    if etag.strip('W/"') in {tag.strip('W/"') for tag in request.if_none_match}:
+        return '', 304, {'Cache-Control': 'private, max-age=3600', 'ETag': etag}
+    service = get_drive_service()
+    if service is None:
+        return _error(drive_unavailable_message(), 503)
+    try:
+        payload, mime_type = drive_media.fetch_thumbnail(service, document.drive_file_id, size)
+    except FileNotFoundError:
+        return _error('El documento ya no está en Google Drive.', 404)
+    except drive_media.ThumbnailUnavailable:
+        return _error('La miniatura no está disponible.', 415)
+    except Exception:
+        current_app.logger.exception('tracking_document_thumbnail_failed', extra={'document_id': document.id})
+        return _error('No fue posible cargar la miniatura.', 502)
+    response = send_file(io.BytesIO(payload), mimetype=mime_type, conditional=False)
+    response.headers['Cache-Control'] = 'private, max-age=3600'
+    response.set_etag(etag.strip('W/"'), weak=True)
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    return response.make_conditional(request)
+
+
+def document_download_response(document):
+    """El archivo publicado, como descarga (lo comparten la OT y el enlace del personal)."""
+    try:
+        buffer, mime_type, output_name = _load_drive_file(document, allow_preview_image=True)
+        return send_file(buffer, mimetype=mime_type, download_name=output_name, as_attachment=True, conditional=True)
+    except FileNotFoundError as error:
+        return _error(str(error), 404)
+    except PermissionError as error:
+        return _error(str(error), 403)
+    except ValueError as error:
+        return _error(str(error), 413)
+    except Exception:
+        current_app.logger.exception('tracking_document_download_failed', extra={'document_id': document.id})
+        return _error('No fue posible descargar el documento.', 502)
+
+
+@documentos_seguimiento_bp.get(
+    '/api/seguimiento/documentos/<int:document_id>/miniatura'
+)
+# Published documents keep their own read permission on top of ``ot.view``.
+@login_required
+@permission_required('ot.view')
+@permission_required('documents.view')
+def miniatura_documento(document_id):
+    document = db.session.get(DocumentoSeguimiento, document_id)
+    if document is None:
+        return _error('El documento no existe.', 404)
+    return document_thumbnail_response(document)
+
+
+def document_content_response(document):
+    """El documento para verlo dentro de TSM Core (PDF o imagen), sin enviar a Drive."""
+    if not document.es_previsualizable:
+        return _error('La vista interna está disponible para PDF e imágenes compatibles.', 415)
+    try:
+        buffer, mime_type, output_name = _load_drive_file(document, allow_preview_image=True)
+        if mime_type != 'application/pdf' and mime_type not in {'image/jpeg', 'image/png', 'image/webp', 'image/gif'}:
+            return _error('La vista interna está disponible para PDF e imágenes compatibles.', 415)
+        response = send_file(buffer, mimetype=mime_type, download_name=output_name, as_attachment=False, conditional=True)
+        response.headers['X-Content-Type-Options'] = 'nosniff'
+        response.headers['Cache-Control'] = 'private, no-store'
+        return response
+    except FileNotFoundError as error:
+        return _error(str(error), 404)
+    except PermissionError as error:
+        return _error(str(error), 403)
+    except ValueError as error:
+        return _error(str(error), 413)
+    except Exception:
+        current_app.logger.exception('tracking_document_preview_failed', extra={'document_id': document.id})
+        return _error('No fue posible abrir el documento.', 502)

@@ -33,6 +33,7 @@ PERMISSION_SEED = (
     # estados, guardar borrador y guardar el avance del día). Gestionar lotes,
     # importar el Excel, rutas, personal o quitar códigos sigue en production.edit.
     ('production.progress.record', 'Registrar el avance diario de producción'),
+    ('production.lot.correct', 'Corregir lotes: archivar, eliminar códigos y restar piezas'),
     ('production.process.edit', 'Configurar procesos y rutas'),
     ('production.personnel.assign', 'Asignar personal de producción'),
     ('production.labor.view', 'Consultar tareo de producción'),
@@ -184,7 +185,7 @@ ROLE_SEED = (
         'documents.view', 'documents.upload', 'documents.publish',
         'photos.view', 'photos.upload', 'photos.publish',
         'production.order.view', 'production.tracking.view', 'production.process.edit',
-        'production.personnel.assign',
+        'production.personnel.assign', 'production.lot.correct',
         'production.labor.view', 'production.labor.manage',
         'production.labor_cost.view', 'production.labor.audit',
         'production.personnel.rate.manage',
@@ -238,11 +239,13 @@ ROLE_SEED = (
     # OT desde su celular: abre la producción de la OT y registra el avance
     # diario, sin gestionar lotes, rutas, personal ni borrar códigos. También lee
     # y escribe la mensajería de la OT para reportar lo que pase en planta.
+    # La planta sólo trabaja en Producción (revisión 20261201_0105): ve la
+    # lista, abre la producción de cada OT, llena las celdas y escribe
+    # mensajes. No ve Órdenes ni el tareo, y no crea packing list ni lotes.
     ('produccion_planta', 'Producción Planta', (
-        'ot.view',
+        'production.view', 'production.tracking.view',
         'production.order.view', 'production.progress.record',
         'messages.view', 'messages.write',
-        'production.labor.view', 'production.labor.manage',
     )),
 
     # Planeamiento consulta el tareo y su costo: es quien
@@ -349,7 +352,7 @@ MODULE_PERMISSIONS = {
     ),
     'production_order': (
         'production.order.view', 'production.process.edit',
-        'production.personnel.assign', 'production.progress.record',
+        'production.personnel.assign', 'production.progress.record', 'production.lot.correct',
         'production.labor.view', 'production.labor.manage',
     ),
     'production_personnel': (

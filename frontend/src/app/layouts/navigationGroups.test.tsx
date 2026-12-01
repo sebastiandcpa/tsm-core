@@ -37,7 +37,7 @@ const MATRIZ: Record<string, string[]> = {
     VER.dashboard, VER.orders, VER.seguimiento, VER.produccionPorOt,
     VER.requerimientos, VER.reportes,
   ],
-  produccion_planta: [VER.orders, VER.tareo],
+  produccion_planta: [VER.seguimiento, VER.produccionPorOt],
   recursos_humanos: [VER.asistencia],
 }
 
@@ -155,10 +155,10 @@ describe('Visibilidad por rol', () => {
     expect(modulesOf('produccion_oficina')).toEqual(['Requerimientos', 'Reportes'])
   })
 
-  it('Producción Planta llega a órdenes y tareo, sin fotografías de planta', () => {
-    expect(topLevelOf('produccion_planta')).toEqual(['Órdenes de trabajo'])
-    expect(groupsOf('produccion_planta')).toEqual(['Personal'])
-    expect(modulesOf('produccion_planta')).toEqual(['Tareo de producción'])
+  it('Producción Planta sólo llega a Producción: sin órdenes de trabajo ni tareo', () => {
+    expect(topLevelOf('produccion_planta')).toEqual(['Producción'])
+    expect(groupsOf('produccion_planta')).toEqual([])
+    expect(modulesOf('produccion_planta')).toEqual([])
   })
 
   it('RR. HH. entra a Control de asistencia y a nada más', () => {
@@ -169,7 +169,9 @@ describe('Visibilidad por rol', () => {
 
   it('no dibuja el grupo vacío en el marcado, no sólo en los datos', () => {
     renderMenu('produccion_planta')
-    expect(screen.getByRole('link', { name: 'Órdenes de trabajo' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Producción' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Órdenes de trabajo' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Personal/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /Materiales/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /Gestión/ })).toBeNull()
   })
