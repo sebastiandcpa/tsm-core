@@ -11,6 +11,7 @@ import './styles/global.css'
 import './styles/workspace.css'
 import './styles/approved-design-base.css'
 import './styles/ui-preferences.css'
+import './styles/select-picker.css'
 
 const SharedPackingProgressPage = lazy(() => import('./features/production/SharedPackingProgressPage'))
 const SharedOrderProgressPage = lazy(() => import('./features/production/SharedOrderProgressPage'))

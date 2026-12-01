@@ -19,7 +19,7 @@ function remaining(expiresAt: string, now = Date.now()) {
   return `${minutes} min`
 }
 
-export function OrderProgressAccessPanel({ orderId }: { orderId: number }) {
+export function OrderProgressAccessPanel({ orderId, onClose }: { orderId: number; onClose?: () => void }) {
   const path = orderAccessPath(orderId)
   const canAudit = useCan('audit.view')
   const [access, setAccess] = useState<OrderProgressAccess | null>(null)
@@ -95,69 +95,76 @@ export function OrderProgressAccessPanel({ orderId }: { orderId: number }) {
 
   return <div className="ot-share">
     <header className="ot-share__head">
-      <span className="ot-share__icon" aria-hidden="true"><OrderMotionIcon name="link" /></span>
       <div className="ot-share__title">
-        <h3>Enlace de consulta de la OT</h3>
+        <h3><span className="ot-share__glyph" aria-hidden="true"><OrderMotionIcon name="link" once /></span>Enlace de consulta de la OT</h3>
         <p>El cliente ve el avance de esta OT sin crear una cuenta: entra con el enlace y escribe su nombre.</p>
       </div>
-      <span className={`ot-share__state is-${state}`}><i aria-hidden="true" />{stateLabel}</span>
+      {onClose && <button type="button" className="ot-share__close" aria-label="Cerrar" onClick={onClose}><Icon name="close" size={18} /></button>}
     </header>
 
     {error && <ApiErrorNotice error={error} />}
     {notice && <p className="ot-share__notice" role="status"><Icon name="check" size={16} />{notice}</p>}
 
-    <form className="ot-share__form" onSubmit={submit}>
-      <div className="ot-share__field">
-        <div className="ot-share__label-row">
-          <label htmlFor={`ot-share-name-${orderId}`}>Nombres autorizados</label>
-          <span>{list.length} {list.length === 1 ? 'persona' : 'personas'}</span>
-        </div>
-        <div className="ot-share__names" onClick={event => (event.currentTarget.querySelector('input') as HTMLInputElement | null)?.focus()}>
-          {people.length > 0 && <ul aria-label="Personas autorizadas">
-            {people.map(name => <li key={name}>
-              <span className="ot-share__avatar" aria-hidden="true">{name.charAt(0).toLocaleUpperCase('es')}</span>
-              {name}
-              <button type="button" aria-label={`Quitar a ${name}`} onClick={() => setPeople(current => current.filter(item => item !== name))}>
-                <Icon name="close" size={14} />
-              </button>
-            </li>)}
-          </ul>}
-          <input id={`ot-share-name-${orderId}`} value={draft} maxLength={1200} autoComplete="off"
-            placeholder={people.length ? 'Agregar otra persona' : 'Escribe un nombre y presiona Enter'}
-            onChange={event => setDraft(event.target.value)} onKeyDown={onKeyDown} onPaste={onPaste} onBlur={() => add(draft)} />
-        </div>
-        <p className="ot-share__hint">Solo entran las personas de esta lista. El enlace dura 3 días desde que se genera.</p>
-      </div>
-      <button type="submit" className="button button--primary ot-share__submit" disabled={busy || !access || !list.length}>
-        {busy ? 'Guardando…' : access?.active ? 'Guardar nombres' : access?.expired ? 'Generar nuevo enlace' : 'Generar enlace de la OT'}
-      </button>
-    </form>
+    <ol className="ot-share__steps">
+      <li className="ot-share__step">
+        <span className="ot-share__step-n" aria-hidden="true">1</span>
+        <form className="ot-share__form" onSubmit={submit}>
+          <div className="ot-share__label-row">
+            <label htmlFor={`ot-share-name-${orderId}`}>Nombres autorizados</label>
+            <span>{list.length} {list.length === 1 ? 'persona' : 'personas'}</span>
+          </div>
+          <div className="ot-share__names" onClick={event => (event.currentTarget.querySelector('input') as HTMLInputElement | null)?.focus()}>
+            {people.length > 0 && <ul aria-label="Personas autorizadas">
+              {people.map(name => <li key={name}>
+                <span className="ot-share__avatar" aria-hidden="true">{name.charAt(0).toLocaleUpperCase('es')}</span>
+                {name}
+                <button type="button" aria-label={`Quitar a ${name}`} onClick={() => setPeople(current => current.filter(item => item !== name))}>
+                  <Icon name="close" size={13} />
+                </button>
+              </li>)}
+            </ul>}
+            <input id={`ot-share-name-${orderId}`} value={draft} maxLength={1200} autoComplete="off"
+              placeholder={people.length ? 'Agregar otra persona' : 'Escribe un nombre y presiona Enter'}
+              onChange={event => setDraft(event.target.value)} onKeyDown={onKeyDown} onPaste={onPaste} onBlur={() => add(draft)} />
+          </div>
+          <p className="ot-share__hint">Solo entran las personas de esta lista. El enlace dura 3 días desde que se genera.</p>
+          <button type="submit" className="button button--primary ot-share__submit" disabled={busy || !access || !list.length}>
+            {busy ? 'Guardando…' : access?.active ? 'Guardar nombres' : access?.expired ? 'Generar nuevo enlace' : 'Generar enlace de la OT'}
+          </button>
+        </form>
+      </li>
 
-    {access?.expired && access.expires_at && <p className="ot-share__expired"><Icon name="warning" size={16} />El enlace anterior venció el {reportClock(access.expires_at)} (hora de Lima).</p>}
-
-    {url && <section className="ot-share__issued" aria-label="Enlace generado">
-      <div className="ot-share__url">
-        <label htmlFor={`ot-share-url-${orderId}`}>Enlace para el cliente</label>
-        <div>
-          <input id={`ot-share-url-${orderId}`} readOnly value={url} onFocus={event => event.currentTarget.select()} />
-          {navigator.clipboard && <button type="button" className={`ot-share__copy${copied ? ' is-copied' : ''}`} onClick={() => void copy(url)}>
-            <Icon name={copied ? 'check' : 'document'} size={16} />{copied ? 'Copiado' : 'Copiar enlace'}
-          </button>}
-        </div>
-      </div>
-      {access?.expires_at && <p className="ot-share__expiry">
-        <OrderMotionIcon name="clock" />
-        <span>Vence el <time dateTime={access.expires_at}>{reportClock(access.expires_at)}</time> (hora de Lima)</span>
-        <b>Quedan {remaining(access.expires_at)}</b>
-      </p>}
-      <div className="ot-share__actions">
-        <a className="button button--secondary" href={url} target="_blank" rel="noreferrer"><OrderMotionIcon name="external-link" />Abrir consulta</a>
-        <button type="button" className="button ot-share__revoke" disabled={busy} onClick={() => manage('revoke')}>Desactivar enlace de la OT</button>
-      </div>
-    </section>}
+      <li className="ot-share__step">
+        <span className="ot-share__step-n" aria-hidden="true">2</span>
+        <section className="ot-share__link" aria-label="Enlace generado">
+          <div className="ot-share__label-row">
+            <h4>Enlace para el cliente</h4>
+            <span className={`ot-share__state is-${state}`}><i aria-hidden="true" />{stateLabel}</span>
+          </div>
+          {access?.expired && access.expires_at && <p className="ot-share__expired"><Icon name="warning" size={15} />El enlace anterior venció el {reportClock(access.expires_at)} (hora de Lima).</p>}
+          {url ? <>
+            <div className="ot-share__url">
+              <input id={`ot-share-url-${orderId}`} aria-label="Enlace para el cliente" readOnly value={url} onFocus={event => event.currentTarget.select()} />
+              {navigator.clipboard && <button type="button" className={`ot-share__copy${copied ? ' is-copied' : ''}`} onClick={() => void copy(url)}>
+                <Icon name={copied ? 'check' : 'document'} size={15} />{copied ? 'Copiado' : 'Copiar enlace'}
+              </button>}
+            </div>
+            {access?.expires_at && <p className="ot-share__expiry">
+              <OrderMotionIcon name="clock" once />
+              <span>Vence el <time dateTime={access.expires_at}>{reportClock(access.expires_at)}</time> (hora de Lima)</span>
+              <b>Quedan {remaining(access.expires_at)}</b>
+            </p>}
+            <div className="ot-share__actions">
+              <a className="button button--secondary" href={url} target="_blank" rel="noreferrer"><OrderMotionIcon name="external-link" once />Abrir consulta</a>
+              <button type="button" className="button ot-share__revoke" disabled={busy} onClick={() => manage('revoke')}>Desactivar enlace</button>
+            </div>
+          </> : <p className="ot-share__placeholder">Al generarlo aparece aquí para copiarlo y enviarlo al cliente.</p>}
+        </section>
+      </li>
+    </ol>
 
     {canAudit && <details className="ot-share__audit">
-      <summary><OrderMotionIcon name="clipboard-list" />Registro de ingresos<Icon name="chevronDown" size={16} className="ot-share__chevron" /></summary>
+      <summary><OrderMotionIcon name="clipboard-list" once />Registro de ingresos<Icon name="chevronDown" size={16} className="ot-share__chevron" /></summary>
       <div className="ot-share__audit-body">
         <button type="button" className="button button--secondary" disabled={busy} onClick={loadAudit}>{records ? 'Actualizar ingresos' : 'Ver ingresos'}</button>
         {records && (records.length ? <div className="ot-share__audit-table"><table className="data-table"><thead><tr>

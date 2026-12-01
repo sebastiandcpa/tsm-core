@@ -66,11 +66,14 @@ function resolve(name: MotionIconName): { viewBox: string; body: string } | unde
   return lineMd ? { viewBox: '0 0 24 24', body: LINE_MD_ICONS[lineMd as LineMdIconName] } : undefined
 }
 
+const settle = (svg: SVGSVGElement) => { try { svg.setCurrentTime(60); svg.pauseAnimations() } catch { /* sin SMIL */ } }
+
 /**
  * Icono animado de line-md: se dibuja al aparecer y repite su animación original
  * (SMIL) cada vez que se pasa el cursor o se enfoca el control que lo contiene.
+ * Con `once` sólo se dibuja al entrar y luego queda quieto (sin repetir ni girar).
  */
-export function OrderMotionIcon({ name }: { name: MotionIconName }) {
+export function OrderMotionIcon({ name, once = false }: { name: MotionIconName; once?: boolean }) {
   const ref = useRef<SVGSVGElement>(null)
   const icon = resolve(name)
 
@@ -78,8 +81,12 @@ export function OrderMotionIcon({ name }: { name: MotionIconName }) {
     const svg = ref.current
     if (svg && !motionEnabled()) {
       // Animaciones desactivadas en Preferencias: el icono se muestra ya dibujado.
-      try { svg.setCurrentTime(60); svg.pauseAnimations() } catch { /* sin SMIL */ }
+      settle(svg)
       return
+    }
+    if (svg && once) {
+      const timer = window.setTimeout(() => settle(svg), 1600)
+      return () => window.clearTimeout(timer)
     }
     const trigger = svg?.closest<HTMLElement>(TRIGGER)
     if (!svg || !trigger) return
@@ -93,7 +100,7 @@ export function OrderMotionIcon({ name }: { name: MotionIconName }) {
       trigger.removeEventListener('pointerenter', replay)
       trigger.removeEventListener('focusin', replay)
     }
-  }, [icon])
+  }, [icon, once])
 
   if (!icon) return <Icon name={name as IconName} />
   return <svg ref={ref} className="icon ot-motion-icon" viewBox={icon.viewBox} aria-hidden="true" focusable="false"

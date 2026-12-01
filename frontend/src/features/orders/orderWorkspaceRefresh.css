@@ -385,11 +385,13 @@ html .ot-workspace.ot-detail .ot-summary-reader .ot-rows > div { padding: 7px 10
 .ot-workspace__published-list dd { margin: 0; }
 
 .ot-progress {
-  --ot-progress-pending: light-dark(#ffb439, #ecb04f);
-  --ot-progress-fabrication: light-dark(#1680f5, #5b9cf8);
-  --ot-progress-ready: light-dark(#0ac790, #3ccca0);
-  --ot-progress-galvanized: #8a58bb;
-  --ot-progress-complete: #4e658e;
+  /* Colores de estado de la plantilla TSM-PR-FOR-01. */
+  --ot-progress-pending: light-dark(#d64545, #ec6f6f);
+  --ot-progress-enabled: light-dark(#3a9a9b, #5cc2c3);
+  --ot-progress-fabrication: light-dark(#2877be, #5b9cf8);
+  --ot-progress-ready: light-dark(#e8b830, #efc85a);
+  --ot-progress-galvanized: light-dark(#8a58bb, #ab83d6);
+  --ot-progress-complete: light-dark(#29965b, #4cc184);
   min-width: 0;
   font-variant-numeric: tabular-nums;
 }
@@ -480,7 +482,8 @@ html .ot-workspace.ot-detail .ot-summary-reader .ot-rows > div { padding: 7px 10
 .ot-progress__table tbody tr:hover { background: var(--ot-selected); }
 .ot-progress__count { display: inline-block; min-width: 26px; padding: 1px 4px; border-radius: 4px; font-weight: 650; }
 .ot-progress__count--pending { background: color-mix(in srgb, var(--ot-progress-pending) 18%, transparent); }
-.ot-progress__count--enabled, .ot-progress__count--process {
+.ot-progress__count--enabled { background: color-mix(in srgb, var(--ot-progress-enabled) 16%, transparent); }
+.ot-progress__count--process {
   background: color-mix(in srgb, var(--ot-progress-fabrication) 14%, transparent);
   color: var(--ot-accent);
 }
@@ -512,7 +515,28 @@ html .ot-workspace.ot-detail .ot-summary-reader .ot-rows > div { padding: 7px 10
 .ot-progress__swatch--galvanized { background: var(--ot-progress-galvanized); }
 .ot-progress__swatch--complete { background: var(--ot-progress-complete); }
 
-.ot-progress__share-dialog,
+/* Leyenda de estados: misma lectura que la plantilla (punto, estado en negrita y descripción). */
+.ot-progress__states { margin-top: 14px; padding: 14px 16px 12px; border: 1px solid var(--ot-rule); border-radius: 10px; background: var(--tsm-bg-surface); }
+.ot-progress__states h3 { margin: 0 0 8px; color: light-dark(#173d57, #c9d8ef); font-size: .8125rem; font-weight: 750; letter-spacing: .04em; text-transform: uppercase; }
+.ot-progress__states dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(3, auto); grid-auto-flow: column; gap: 0 32px; margin: 0; }
+.ot-progress__states dl > div { display: grid; grid-template-columns: 128px minmax(0, 1fr); align-items: baseline; gap: 12px; padding-block: 6px; border-bottom: 1px solid color-mix(in srgb, var(--ot-rule) 60%, transparent); font-size: .8125rem; }
+.ot-progress__states dt { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+.ot-progress__states dd { margin: 0; color: var(--tsm-fg-subtle); line-height: 1.4; }
+.ot-progress__dot { flex: none; width: 9px; height: 9px; border-radius: 50%; }
+.ot-progress__dot--pending { background: var(--ot-progress-pending); }
+.ot-progress__dot--enabled { background: var(--ot-progress-enabled); }
+.ot-progress__dot--process { background: var(--ot-progress-fabrication); }
+.ot-progress__dot--ready { background: var(--ot-progress-ready); }
+.ot-progress__dot--galvanized { background: var(--ot-progress-galvanized); }
+.ot-progress__dot--complete { background: var(--ot-progress-complete); }
+@media (max-width: 900px) {
+  .ot-progress__states dl { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-flow: row; }
+}
+@media (max-width: 520px) {
+  .ot-progress__states dl > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
+
+.ot-progress__share-dialog { width: min(580px, calc(100vw - 24px)); padding: 0; }
 .ot-workspace__cover-dialog,
 .ot-workspace__review-dialog { padding: 16px; }
 .ot-workspace__cover-dialog { width: min(1000px, calc(100vw - 32px)); }
@@ -523,7 +547,6 @@ html .ot-workspace.ot-detail .ot-summary-reader .ot-rows > div { padding: 7px 10
 .ot-workspace__zoom output { min-width: 44px; text-align: center; font-variant-numeric: tabular-nums; }
 .ot-workspace__review-content { overflow: auto; padding: 2px; }
 .ot-workspace__review-content > p { margin: 12px 0 0; color: var(--tsm-fg-subtle); }
-.ot-progress__dialog-actions { display: flex; justify-content: flex-end; }
 .ot-progress__share-dialog .packing-sharing__fields,
 .ot-progress__share-dialog .packing-sharing__issued { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
 .ot-progress__share-dialog .packing-sharing__issued { margin-block: 12px; }

@@ -1,0 +1,88 @@
+/* Desplegables de TSM Core: la lista de cada <select> se ve como los menús propios
+   (panel claro, borde fino, opción marcada con un resaltado sutil) en lugar de la
+   lista del sistema con borde y selección intensos.
+   Usa «appearance: base-select» (Chromium 135+). Con puntero táctil o en navegadores
+   sin soporte se mantiene la lista nativa, que en el teléfono es la más cómoda. */
+
+/* Foco del campo: borde de marca con un halo suave, sin anillo grueso. */
+html body select:focus-visible,
+html body select:focus {
+  border-color: var(--tsm-border-selected);
+  outline: 0;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tsm-border-focus) 14%, transparent);
+}
+
+@supports (appearance: base-select) {
+  @media (hover: hover) and (pointer: fine) {
+    html body select:not([multiple]):not([size]),
+    html body select:not([multiple]):not([size])::picker(select) { appearance: base-select; }
+
+    html body select:not([multiple]):not([size]) { align-items: center; }
+    /* El chevrón ya lo dibuja el fondo del campo. */
+    html body select:not([multiple]):not([size])::picker-icon { display: none; }
+    html body select:not([multiple]):not([size]):open {
+      border-color: var(--tsm-border-selected);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--tsm-border-focus) 12%, transparent);
+    }
+
+    html body select:not([multiple]):not([size])::picker(select) {
+      min-width: anchor-size(width);
+      max-height: min(340px, 60vh);
+      margin-block: 4px;
+      padding: 6px;
+      overflow-y: auto;
+      border: 1px solid var(--tsm-border);
+      border-radius: 8px;
+      background: var(--tsm-bg-surface);
+      color: var(--tsm-fg-default);
+      box-shadow: 0 1px 2px rgb(24 40 50 / .06), 0 10px 24px -8px rgb(24 40 50 / .18);
+      scrollbar-width: thin;
+      opacity: 1;
+      transform: translateY(0);
+      transition: opacity 140ms ease-out, transform 160ms cubic-bezier(.2, .8, .2, 1), overlay 160ms allow-discrete, display 160ms allow-discrete;
+    }
+    @starting-style {
+      html body select:not([multiple]):not([size]):open::picker(select) { opacity: 0; transform: translateY(-4px); }
+    }
+
+    html body select:not([multiple]):not([size]) option {
+      display: flex;
+      align-items: center;
+      min-height: 36px;
+      padding: 7px 10px;
+      border: 0;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--tsm-fg-default);
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 1.3;
+      white-space: nowrap;
+      cursor: pointer;
+      outline: 0;
+    }
+    html body select:not([multiple]):not([size]) option::checkmark { display: none; }
+    html body select:not([multiple]):not([size]) option:hover:not(:disabled),
+    html body select:not([multiple]):not([size]) option:focus-visible:not(:disabled) {
+      background: var(--tsm-bg-hover);
+      color: var(--tsm-fg-brand);
+    }
+    html body select:not([multiple]):not([size]) option:checked {
+      background: var(--tsm-bg-selected);
+      color: var(--tsm-fg-brand);
+      font-weight: 650;
+    }
+    html body select:not([multiple]):not([size]) option:disabled { color: var(--tsm-fg-subtle); cursor: default; }
+    html body select:not([multiple]):not([size]) optgroup {
+      padding: 0;
+      background: transparent;
+      color: var(--tsm-fg-subtle);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+    }
+    html body select:not([multiple]):not([size]) optgroup option { text-transform: none; letter-spacing: 0; }
+    html body select:not([multiple]):not([size]) optgroup + optgroup { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--tsm-border); }
+  }
+}

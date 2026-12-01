@@ -1,5 +1,4 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Icon } from '../../../shared/ui/Icon'
 import { OrderMotionIcon } from './OrderMotionIcon'
 import { AnimatedNumber } from '../../../shared/ui/AnimatedNumber'
 import { Modal } from '../../../shared/ui/Modal'
@@ -19,6 +18,15 @@ const groups = [
 ] as const
 const quantities = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0, useGrouping: true })
 const kilograms = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: true })
+// Leyenda de estados igual a la plantilla TSM-PR-FOR-01.
+const stateLegend: Array<[PieceState, string]> = [
+  ['pending', 'Material que aún no se ha habilitado o que no está disponible.'],
+  ['enabled', 'Material habilitado en tronzadora o cizalla.'],
+  ['process', 'Material en trazado, perforación, armado, soldadura, codificación o limpieza.'],
+  ['ready', 'Fabricado en fierro negro, pendiente de enviar a galvanizado.'],
+  ['galvanized', 'Elementos enviados a galvanizar, pendientes de retorno.'],
+  ['complete', 'Elementos que regresaron del galvanizado o terminados sin requerir ese proceso.'],
+]
 const sections = { MASTILES: 'Mástiles', EEMM_CERCO: 'EEMM y cerco', OTROS: 'Otros elementos' } as const
 
 function searchText(value: string) {
@@ -41,8 +49,7 @@ function formatMetric(value: number, pieces: boolean) {
 function LotSummary({ name, summary, review }: { name: string; summary: ProgressSummary; review?: ReactNode }) {
   const states = groups.flatMap(([key, label]) => {
     const measure = summary.groups[key]
-    return measure && (key !== 'complete' || measure.quantity > 0)
-      ? [{ key, label, measure }] : []
+    return measure ? [{ key, label, measure }] : []
   })
   return <aside className="ot-progress__summary" aria-label="Resumen del lote">
     <div className="ot-progress__summary-heading"><h3>Resumen del lote</h3>{review}</div>
@@ -92,8 +99,8 @@ export function OrderPackingSheet({ rows, summary, name, review, structures }: {
   )
   const grouped = sectioned.some(({ section }) => section !== 'OTROS')
   const scale = structures && structures > 1 ? structures : null
-  const states = sheetStates.filter(state => state !== 'galvanized' && state !== 'complete' || summary.states[state].quantity > 0)
-  return <div className="ot-progress__layout">
+  const states = sheetStates
+  return <><div className="ot-progress__layout">
     <section className="ot-progress__sheet" aria-label="Avance por código">
       <div className="ot-progress__sheet-heading">
         <h3>Avance por código</h3>
@@ -141,6 +148,15 @@ export function OrderPackingSheet({ rows, summary, name, review, structures }: {
     </section>
     <LotSummary name={name} summary={summary} review={review} />
   </div>
+  <section className="ot-progress__states" aria-labelledby="ot-progress-states-title">
+    <h3 id="ot-progress-states-title">Leyenda de estados</h3>
+    <dl>
+      {stateLegend.map(([state, text]) => <div key={state}>
+        <dt><i className={`ot-progress__dot ot-progress__dot--${state}`} aria-hidden="true" />{stateLabels[state]}</dt>
+        <dd>{text}</dd>
+      </div>)}
+    </dl>
+  </section></>
 }
 
 export function OrderPackingProgress({ orderId, lots, productionAction, review }: {
@@ -207,10 +223,7 @@ export function OrderShareAction({ orderId }: { orderId: number }) {
       aria-label="Compartir OT" title="Compartir OT" aria-haspopup="dialog" aria-expanded={Boolean(shareTrigger)}
       onClick={event => setShareTrigger(event.currentTarget)}><OrderMotionIcon name="link" /></button>
     {shareTrigger && <Modal label="Compartir OT" returnFocus={shareTrigger} onClose={() => setShareTrigger(null)} closeOnBackdrop dialogClassName="ot-progress__share-dialog">
-      <div className="ot-progress__dialog-actions">
-        <button type="button" className="button button--secondary" aria-label="Cerrar" onClick={() => setShareTrigger(null)}><Icon name="close" /></button>
-      </div>
-      <OrderProgressAccessPanel orderId={orderId} />
+      <OrderProgressAccessPanel orderId={orderId} onClose={() => setShareTrigger(null)} />
     </Modal>}
   </>
 }
