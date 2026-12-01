@@ -9,7 +9,7 @@ const GLYPHS: Record<AttendanceView, AttendanceGlyphName> = {
   history: 'historico', incidents: 'incidencia', people: 'personal', schedules: 'horario', devices: 'terminal',
 }
 
-// Íconos animados (line-md, los mismos de Detalle OT): se dibujan al entrar y se repiten al pasar el cursor.
+// Íconos animados (line-md, los mismos de Detalle OT): se dibujan sólo al entrar y luego quedan quietos.
 const AREA_ICONS: Record<(typeof ATTENDANCE_AREAS)[number]['id'], MotionIconName> = {
   day: 'clock', payroll: 'clipboard-list', history: 'backup-restore', incidents: 'alert', setup: 'cog',
 }
@@ -51,11 +51,11 @@ export function AttendanceNavigation({ view, onChange, canSeeDevices }: {
         aria-current={area.id === item.id ? 'true' : undefined}
         onPointerDown={() => { pointerChange.current = true }}
         onKeyDown={() => { pointerChange.current = false }}
-        onClick={() => { if (area.id !== item.id) onChange(item.views[0]) }}><OrderMotionIcon name={AREA_ICONS[item.id]} />{item.label}</button>)}
+        onClick={() => { if (area.id !== item.id) onChange(item.views[0]) }}><OrderMotionIcon name={AREA_ICONS[item.id]} once />{item.label}</button>)}
     </div>
     {views.length > 1 && <div className="attendance-subviews" role="group" aria-label={`Vistas de ${area.label}`}>
       {views.map(id => <button key={id} type="button" aria-current={view === id ? 'page' : undefined}
-        onClick={() => onChange(id)}>{VIEW_ICONS[id] ? <OrderMotionIcon name={VIEW_ICONS[id]!} /> : <AttendanceGlyph name={GLYPHS[id]} />}{ATTENDANCE_VIEWS.find(([key]) => key === id)![1]}</button>)}
+        onClick={() => onChange(id)}>{VIEW_ICONS[id] ? <OrderMotionIcon name={VIEW_ICONS[id]!} once /> : <AttendanceGlyph name={GLYPHS[id]} />}{ATTENDANCE_VIEWS.find(([key]) => key === id)![1]}</button>)}
     </div>}
   </nav>
 }

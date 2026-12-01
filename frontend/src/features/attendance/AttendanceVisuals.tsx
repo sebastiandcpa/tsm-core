@@ -14,7 +14,7 @@ export interface Insight {
 export function InsightStrip({ items, label, className = '', busy = false }: { items: Insight[]; label: string; className?: string; busy?: boolean }) {
   return <div className={`summary-strip attendance-insights${className ? ` ${className}` : ''}`} role="group" aria-label={label} aria-busy={busy} style={{ '--attendance-insight-count': items.length } as CSSProperties}>
     {items.map((item, index) => {
-      const className = `summary-cell attendance-insight ${index === 0 ? 'summary-cell--dark' : ''} ${item.tone ? `is-${item.tone}` : ''}${item.onClick ? ` summary-cell--filter${item.selected ? ' is-selected' : ''}` : ''}`
+      const className = `summary-cell attendance-insight ${index === 0 ? 'is-total' : ''} ${item.tone ? `is-${item.tone}` : ''}${item.onClick ? ` summary-cell--filter${item.selected ? ' is-selected' : ''}` : ''}`
       const content = <>
         <span className="attendance-insight__label">{item.dot && <i className={`attendance-insight__dot is-${item.dot}`} aria-hidden="true" />}{item.label}</span>
         <strong>{item.value}</strong>

@@ -20,7 +20,7 @@ import { usePreviousDayExits } from './usePreviousDayExits'
 import { useMovementNoticeQueue } from './useMovementNoticeQueue'
 import './attendance.css'
 import './attendance-approved.css'
-import './attendance-refresh.css'
+import './attendance-brand.css'
 import { OrderMotionIcon } from '../orders/components/OrderMotionIcon'
 import type { MotionIconName } from '../orders/components/OrderMotionIcon'
 import { AttendanceNavigation } from './AttendanceNavigation'
@@ -41,7 +41,7 @@ const FOCUS_KPIS: {
   icon: MotionIconName
   tone?: string
 }[] = [
-  { id: 'IN_PLANT', label: 'En planta', hint: 'Con ingreso vigente', dot: 'is-in', icon: 'account', tone: 'summary-cell--dark' },
+  { id: 'IN_PLANT', label: 'En planta', hint: 'Con ingreso vigente', dot: 'is-in', icon: 'account' },
   { id: 'LEFT', label: 'Fuera de planta', hint: 'Ya registraron su salida', dot: 'is-out', icon: 'logout' },
   { id: 'NO_RECORD', label: 'Pendientes de marcar', hint: 'Con jornada programada', dot: 'is-none', icon: 'alert' },
   { id: 'JUSTIFIED', label: 'Justificadas', hint: 'Obra, permiso o descanso', dot: 'is-justified', icon: 'check-list-3' },
@@ -90,6 +90,12 @@ export function AttendancePage() {
     return () => window.clearTimeout(timer)
   }, [arrivalReady, arrivalComplete])
 
+  const [summaryLayout, setSummaryLayout] = useState<'list' | 'ring'>(() => {
+    try { return localStorage.getItem('tsm.attendance.summaryLayout') === 'ring' ? 'ring' : 'list' } catch { return 'list' }
+  })
+  useEffect(() => {
+    try { localStorage.setItem('tsm.attendance.summaryLayout', summaryLayout) } catch { /* sin almacenamiento */ }
+  }, [summaryLayout])
   const [group, setGroup] = useState<'' | AttendanceGroup>('')
   const [focus, setFocus] = useState<AttendanceFocus>('all')
   const [search, setSearch] = useState('')
@@ -264,35 +270,77 @@ export function AttendancePage() {
   })
   const clock = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
 
-  const todaySummary = (<section className="summary-strip attendance-summary" aria-label="Resumen de la jornada">
-        {FOCUS_KPIS.map((kpi) => {
-          const selected = focus === kpi.id
-          return (
-            <button
-              key={kpi.id}
-              type="button"
-              className={`summary-cell summary-cell--filter ${kpi.tone ?? ''}${kpi.id === 'OVERTIME' ? ' attendance-metric--hours' : ''}${selected ? ' is-selected' : ''}`}
-              aria-pressed={selected}
-              aria-label={`${kpi.label}: ${loading || error ? 'datos no disponibles' : kpi.id === 'OVERTIME' && extraMinutes === 0 ? '0 min' : counts[kpi.id]}`}
-              onClick={() => applyFocus(kpi.id)}
-            >
-              <span className="attendance-metric__icon" aria-hidden="true"><OrderMotionIcon name={kpi.icon} /></span>
-              <span className="attendance-metric__label"><i className={kpi.dot} aria-hidden="true" />{kpi.label}</span>
-              <strong>{loading || error ? '—' : kpi.id === 'OVERTIME'
-                ? <span className="attendance-duration"><span>{Math.floor(extraMinutes / 60)}<span className="attendance-duration__unit">h</span></span><span>{extraMinutes % 60}<span className="attendance-duration__unit">min</span></span></span>
-                : counts[kpi.id]}</strong>
-              <small>{error ? 'Datos no disponibles' : kpi.id === 'OVERTIME'
-                ? <><span>Terminadas <b>{extraHours.closed ? formatHours(extraHours.closed) : '0 min'}</b></span><span>En curso <b>{extraHours.open ? formatHours(extraHours.open) : '0 min'}</b></span></>
-                : kpi.hint}</small>
-            </button>
-          )
-        })}
-      </section>)
+  const total = visible.length
+  const ready = !loading && !error
+  const share = (value: number) => (ready && total ? (100 * value) / total : 0)
+  const ringSegments = ([
+    ['IN_PLANT', 'is-in'], ['LEFT', 'is-out'], ['NO_RECORD', 'is-none'],
+  ] as const).reduce<Array<{ id: string; tone: string; size: number; offset: number }>>((list, [id, tone]) => {
+    const offset = list.reduce((sum, item) => sum + item.size, 0)
+    return [...list, { id, tone, size: share(Number(counts[id])), offset }]
+  }, [])
+  const kpiButtons = FOCUS_KPIS.map((kpi) => {
+    const selected = focus === kpi.id
+    return (
+      <button
+        key={kpi.id}
+        type="button"
+        className={`summary-cell summary-cell--filter${kpi.id === 'OVERTIME' ? ' attendance-metric--hours' : ''}${selected ? ' is-selected' : ''}`}
+        aria-pressed={selected}
+        aria-label={`${kpi.label}: ${loading || error ? 'datos no disponibles' : kpi.id === 'OVERTIME' && extraMinutes === 0 ? '0 min' : counts[kpi.id]}`}
+        title={error ? 'Datos no disponibles' : kpi.id === 'OVERTIME' ? undefined : kpi.hint}
+        onClick={() => applyFocus(kpi.id)}
+      >
+        <span className="attendance-metric__icon" aria-hidden="true"><OrderMotionIcon name={kpi.icon} once /></span>
+        <strong>{loading || error ? '—' : kpi.id === 'OVERTIME'
+          ? <span className="attendance-duration"><span>{Math.floor(extraMinutes / 60)}<span className="attendance-duration__unit">h</span></span><span>{extraMinutes % 60}<span className="attendance-duration__unit">min</span></span></span>
+          : counts[kpi.id]}</strong>
+        <span className="attendance-metric__label"><i className={kpi.dot} aria-hidden="true" />{kpi.label}</span>
+        <small>{error ? 'Datos no disponibles' : kpi.id === 'OVERTIME'
+          ? <><span>Terminadas <b>{extraHours.closed ? formatHours(extraHours.closed) : '0 min'}</b></span><span>En curso <b>{extraHours.open ? formatHours(extraHours.open) : '0 min'}</b></span></>
+          : kpi.hint}</small>
+      </button>
+    )
+  })
+  const layoutSwitch = <div className="attendance-layout-switch" role="group" aria-label="Forma del resumen">
+    <button type="button" aria-pressed={summaryLayout === 'list'} onClick={() => setSummaryLayout('list')}><Icon name="table" size={15} />Lista</button>
+    <button type="button" aria-pressed={summaryLayout === 'ring'} onClick={() => setSummaryLayout('ring')}><Icon name="dashboard" size={15} />Anillo</button>
+  </div>
+
+  const todaySummary = summaryLayout === 'ring'
+    ? <section className="summary-strip attendance-summary attendance-summary--ring" aria-label="Resumen de la jornada">
+        <figure className="attendance-ring" aria-label={ready ? `${counts.IN_PLANT} de ${total} personas en planta` : 'Datos no disponibles'}>
+          <svg viewBox="0 0 120 120" aria-hidden="true">
+            <circle className="attendance-ring__track" cx="60" cy="60" r="50" pathLength={100} />
+            {ringSegments.filter(segment => segment.size > 0).map(segment => <circle key={segment.id}
+              className={`attendance-ring__arc ${segment.tone}`} cx="60" cy="60" r="50" pathLength={100}
+              strokeDasharray={`${Math.max(segment.size - 1.6, 0.6)} 100`} strokeDashoffset={-(segment.offset + 0.8)} />)}
+          </svg>
+          <figcaption>
+            <strong>{ready ? counts.IN_PLANT : '—'}</strong>
+            <span>de {ready ? total : '—'}</span>
+            <small>en planta</small>
+          </figcaption>
+        </figure>
+        <div className="attendance-ring__body">
+          <div className="attendance-ring__head">
+            <h2>Jornada de hoy</h2>
+            {layoutSwitch}
+          </div>
+          <div className="attendance-ring__legend">{kpiButtons}</div>
+        </div>
+      </section>
+    : <section className="summary-strip attendance-summary attendance-summary--list" aria-label="Resumen de la jornada">
+        <div className="attendance-summary__buttons">{kpiButtons}</div>
+        {layoutSwitch}
+      </section>
 
   return (
     <section className={`page attendance-page${view === 'today' && arrivalReady && !arrivalComplete ? ' attendance-page--arriving' : ''}`} aria-label="Control de asistencia">
+      <div className="attendance-masthead">
       <header className="page-header">
-        <div>
+        <div className="attendance-masthead__title">
+          <p className="attendance-masthead__crumb">Personal<span aria-hidden="true">/</span>Asistencia</p>
           <h1 className="page-title">Control de asistencia</h1>
           <p className="page-subtitle">
             {view === 'today' ? moduleDescription('/attendance') : 'Jornadas, personal y conexión de los equipos de asistencia'}
@@ -323,13 +371,23 @@ export function AttendancePage() {
             <Icon name="refresh" size={17} />
           </button>}
           <p className="attendance-when">
-            <span className="attendance-when__date">{longDate}</span>
-            <time className="attendance-when__clock" dateTime={now.toISOString()}><span className="attendance-when__icon" aria-hidden="true"><OrderMotionIcon name="clock" /></span>{clock}</time>
+            <svg className="attendance-when__dial" viewBox="0 0 40 40" aria-hidden="true">
+              <circle className="attendance-when__face" cx="20" cy="20" r="18" />
+              {[0, 90, 180, 270].map(angle => <line key={angle} className="attendance-when__tick" x1="20" y1="4.5" x2="20" y2="7" transform={`rotate(${angle} 20 20)`} />)}
+              <line className="attendance-when__hour" x1="20" y1="20" x2="20" y2="11" style={{ transform: `rotate(${((now.getHours() % 12) + now.getMinutes() / 60) * 30}deg)` }} />
+              <line className="attendance-when__minute" x1="20" y1="20" x2="20" y2="7.5" style={{ transform: `rotate(${now.getMinutes() * 6}deg)` }} />
+              <circle className="attendance-when__pin" cx="20" cy="20" r="1.8" />
+            </svg>
+            <span className="attendance-when__text">
+              <time className="attendance-when__clock" dateTime={now.toISOString()}>{clock}</time>
+              <span className="attendance-when__date">{longDate}</span>
+            </span>
           </p>
         </div>
       </header>
 
       <AttendanceNavigation view={view} onChange={setView} canSeeDevices={canSeeDevices} />
+      </div>
       {view === 'timesheet' && <AttendanceTimesheet />}
       {view === 'history' && <AttendanceReport key="history" onOpenTimesheet={openTimesheetDay} />}
       {view === 'calendar' && <AttendanceCalendar onOpenDay={date => { const url = new URL(window.location.href); url.searchParams.set('attendance_day', date); window.history.replaceState(window.history.state, '', url); setView('incidents') }} />}
@@ -394,7 +452,7 @@ export function AttendancePage() {
           </aside>
           <section className="workspace-panel attendance-today-panel" aria-label="Personal de la jornada">
             <header className="panel-header">
-              <h2><OrderMotionIcon name="account" />Personal de la jornada</h2>
+              <h2><OrderMotionIcon name="account" once />Personal de la jornada</h2>
               <span>
                 {error || loading
                   ? 'Datos no disponibles'
