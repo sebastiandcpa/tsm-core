@@ -104,6 +104,33 @@ def order_packing_metrics(order_id):
     }
 
 
+def order_packing_breakdowns(order_ids):
+    """Distribución por estados (cantidad y peso) de todos los lotes vigentes de cada OT.
+
+    Una sola consulta para la cola de Producción. Devuelve {ot_id: resumen} sólo para
+    las OT que ya tienen avance de packing list.
+    """
+    ids = sorted({int(order_id) for order_id in order_ids})
+    if not ids or not getattr(get_schema_capabilities(), 'supports_packing_progress', False):
+        return {}
+    controls = db.session.query(PackingProgress, PackingList.ot_id).join(
+        PackingList, PackingList.id == PackingProgress.pl_id,
+    ).filter(PackingList.ot_id.in_(ids), PackingList.archivado.is_(False)).all()
+    rows_by_order = {}
+    for control, order_id in controls:
+        rows_by_order.setdefault(int(order_id), []).extend(control.rows or [])
+    result = {}
+    for order_id, rows in rows_by_order.items():
+        summary = summarize(rows)
+        if not summary['quantity']:
+            continue
+        result[order_id] = {
+            'quantity': summary['quantity'], 'weight': summary['weight'],
+            'coverage_complete': summary['coverage_complete'], 'groups': summary['groups'],
+        }
+    return result
+
+
 def validate_counts(raw, quantity):
     if not isinstance(raw, dict) or set(raw) - set(STATES):
         raise ProgressError('La distribución contiene estados inválidos.')

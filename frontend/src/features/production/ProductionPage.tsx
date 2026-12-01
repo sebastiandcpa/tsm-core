@@ -150,8 +150,8 @@ export function ProductionPage() {
                     <th scope="col">OT / cliente</th>
                     <th scope="col">Descripción</th>
                     <th scope="col">Preparación</th>
-                    <th className="is-center" scope="col">Avance</th>
-                    <th className="is-center" scope="col">Kg av. / total</th>
+                    <th className="is-center" scope="col">Avance por cantidad</th>
+                    <th className="is-center" scope="col">Avance por peso</th>
                     <th scope="col">Término</th>
                     <th className="is-center" scope="col">Estado</th>
                   </tr>

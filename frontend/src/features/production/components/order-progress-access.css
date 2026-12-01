@@ -143,3 +143,56 @@ html body .ot-share__url input:focus { box-shadow: none; outline: 0; }
   .ot-share__audit summary { padding: 0 16px; }
   .ot-share__audit-body { padding: 2px 16px 16px; }
 }
+
+/* El modal no crece más que la pantalla: la cabecera queda fija y el resto baja con scroll. */
+.ot-progress__share-dialog { max-height: calc(100dvh - 24px); overflow: hidden; }
+.ot-progress__share-dialog > .ot-share { max-height: calc(100dvh - 24px); grid-template-rows: auto minmax(0, 1fr); }
+.ot-share__scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 6px; scrollbar-width: thin; }
+
+/* Acceso al registro de ingresos, como «Gestionar dispositivos». */
+.ot-share__audit-open {
+  display: flex; align-items: center; gap: 12px; width: calc(100% - 40px); margin: 0 20px 16px; padding: 12px 14px;
+  border: 1px solid var(--share-line); border-radius: 12px; background: var(--tsm-bg-surface); color: var(--tsm-fg-default);
+  font: inherit; text-align: left; cursor: pointer; transition: background-color 140ms ease-out, border-color 140ms ease-out;
+}
+.ot-share__audit-open:hover { border-color: color-mix(in srgb, var(--tsm-brand-solid) 35%, var(--share-line)); background: color-mix(in srgb, var(--tsm-brand-solid) 4%, var(--tsm-bg-surface)); }
+.ot-share__audit-open:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 2px; }
+.ot-share__audit-open > span:nth-child(2) { display: grid; flex: 1; gap: 1px; }
+.ot-share__audit-open strong { font-size: 13.5px; font-weight: 700; }
+.ot-share__audit-open small { color: var(--tsm-fg-subtle); font-size: 12px; }
+.ot-share__audit-open > svg:last-child { color: var(--tsm-fg-subtle); }
+.ot-share__audit-icon { display: grid; width: 36px; height: 36px; place-items: center; border-radius: 10px; background: color-mix(in srgb, var(--tsm-brand-solid) 10%, var(--tsm-bg-surface)); color: var(--tsm-brand-solid); }
+.ot-share__audit-icon svg { width: 20px; height: 20px; }
+
+/* Subpestaña de dispositivos */
+.ot-share__devices { padding: 14px 20px 18px; animation: ot-share-in 220ms cubic-bezier(.2, .8, .2, 1); }
+.ot-share__devices-head { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 14px; }
+.ot-share__devices-head > div { flex: 1; min-width: 0; }
+.ot-share__devices-head h4 { margin: 4px 0 2px; font-size: 15px; font-weight: 700; }
+.ot-share__devices-head p { margin: 0; color: var(--tsm-fg-subtle); font-size: 12.5px; }
+.ot-share__back, .ot-share__refresh {
+  display: grid; flex: none; width: 34px; height: 34px; place-items: center; padding: 0; border: 0; border-radius: 9px;
+  background: var(--tsm-bg-hover); color: var(--tsm-fg-default); cursor: pointer;
+}
+.ot-share__back:hover, .ot-share__refresh:hover:not(:disabled) { background: color-mix(in srgb, var(--tsm-brand-solid) 12%, var(--tsm-bg-surface)); color: var(--tsm-brand-solid); }
+.ot-share__device-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ot-share__device-list li {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 14px;
+  border-radius: 12px; background: color-mix(in srgb, var(--tsm-border) 18%, var(--tsm-bg-surface));
+  animation: ot-share-in 220ms cubic-bezier(.2, .8, .2, 1) both;
+}
+.ot-share__device-icon { display: grid; width: 44px; height: 44px; place-items: center; border-radius: 12px; background: var(--tsm-bg-surface); color: var(--tsm-brand-solid); box-shadow: 0 1px 2px rgb(16 24 40 / .08); }
+.ot-share__device-icon svg { width: 24px; height: 24px; }
+.ot-share__device-main { display: grid; gap: 2px; min-width: 0; }
+.ot-share__device-main strong { overflow: hidden; font-size: 14px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.ot-share__device-main span { overflow: hidden; color: var(--tsm-fg-default); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.ot-share__device-main small { color: var(--tsm-fg-subtle); font-size: 12px; }
+.ot-share__device-state { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; background: var(--tsm-bg-hover); color: var(--tsm-fg-subtle); font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+.ot-share__device-state i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.ot-share__device-state.is-live { background: var(--tsm-success-bg, #e3f6ee); color: var(--tsm-success-fg, #0f7755); }
+@media (max-width: 560px) {
+  .ot-share__audit-open { width: calc(100% - 32px); margin: 0 16px 14px; }
+  .ot-share__devices { padding: 12px 16px 16px; }
+  .ot-share__device-list li { grid-template-columns: auto minmax(0, 1fr); }
+  .ot-share__device-state { grid-column: 2; justify-self: start; }
+}

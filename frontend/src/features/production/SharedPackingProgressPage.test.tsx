@@ -167,6 +167,6 @@ it('permite al administrador guardar nombres y consultar los ingresos de la OT',
   expect((await screen.findByRole('link', { name: 'Abrir consulta' })).getAttribute('href')).toMatch(/\/o#unico$/)
   expect(screen.getByText(/Vence el/).querySelector('time')?.dateTime).toBe('2026-11-30T15:00:00Z')
   fireEvent.click(screen.getByText('Registro de ingresos'))
-  fireEvent.click(screen.getByRole('button', { name: 'Ver ingresos' }))
-  expect(await screen.findByText('203.0.113.34')).toBeTruthy()
+  expect(await screen.findByText(/203\.0\.113\.34/)).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Dispositivos que ingresaron' })).toBeTruthy()
 })

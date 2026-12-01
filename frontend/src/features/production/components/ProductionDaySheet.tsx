@@ -245,8 +245,8 @@ export function ProductionDaySheet({
     setEdit({ ...edit, quantity: String(Math.min(max, Math.max(1, value))) })
   }
 
-  // Planta en el celular: escribe en la celda cuántas piezas hay en ese estado y se guarda al salir.
-  const cellEntry = compact && canRecord && !canEdit
+  // En el celular, quien registra avance (planta, oficina o admin) escribe en la celda y se guarda al salir.
+  const cellEntry = compact && canRecord
 
   function commitCell(row: ProgressRow, state: PieceState, input: HTMLInputElement) {
     const raw = input.value.trim()
@@ -304,7 +304,7 @@ export function ProductionDaySheet({
       <fieldset><legend>¿Cuántas piezas?</legend><div className="production-stepper">
         <button type="button" aria-label="Una pieza menos" disabled={Number(edit.quantity) <= 1}
           onClick={() => setQuantity(row, Number(edit.quantity) - 1)}>−</button>
-        <input type="number" aria-label="Cantidad" min={1} max={row.counts[edit.from]} step={1} inputMode="numeric"
+        <input type="number" aria-label="Cantidad" min={1} max={row.counts[edit.from]} step={1} inputMode="numeric" pattern="[0-9]*" enterKeyHint="done"
           value={edit.quantity} onChange={event => setEdit({ ...edit, quantity: event.target.value })} />
         <button type="button" aria-label="Una pieza más" disabled={Number(edit.quantity) >= row.counts[edit.from]}
           onClick={() => setQuantity(row, Number(edit.quantity) + 1)}>+</button>
@@ -324,12 +324,12 @@ export function ProductionDaySheet({
       {editable && <button type="button" className="button button--secondary" aria-label={`Editar ${row.code}`}
         disabled={!states.some(state => row.counts[state] > 0 && productionTransitions[state].length)}
         onClick={event => editRow(row, event.currentTarget)}><Icon name="edit" />Editar</button>}
-      {canAssign && canEdit && !historical && <button type="button" className="button button--secondary"
-        aria-label={`Asignar personal a ${row.code}`} disabled={busy || refreshing} onClick={event => openPersonnel(row, event.currentTarget)}>
+      {canAssign && canEdit && !historical && <button type="button" className="button button--secondary production-day__icon-action"
+        aria-label={`Asignar personal a ${row.code}`} title="Asignar personal" disabled={busy || refreshing} onClick={event => openPersonnel(row, event.currentTarget)}>
         <Icon name="people" />Personal
       </button>}
-      {canEdit && !historical && <button type="button" className="button button--secondary production-day__remove"
-        aria-label={`Eliminar ${row.code}`} title={removeHint} disabled={!canRemove}
+      {canEdit && !historical && <button type="button" className="button button--secondary production-day__remove production-day__icon-action"
+        aria-label={`Eliminar ${row.code}`} title={removeHint || 'Eliminar código'} disabled={!canRemove}
         onClick={event => setRemoval({ row, trigger: event.currentTarget })}><Icon name="trash" />Eliminar</button>}
     </div>
   }

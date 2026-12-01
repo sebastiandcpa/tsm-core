@@ -6,6 +6,7 @@ views. This layer only filters, paginates and serializes that canonical data.
 
 from __future__ import annotations
 
+import logging
 import math
 from dataclasses import dataclass
 from datetime import date
@@ -13,6 +14,8 @@ from typing import Any
 
 from utils.plant_time import plant_day
 
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_PAGE_SIZE = 18
 MAX_PAGE_SIZE = 100
@@ -206,6 +209,18 @@ def list_production_orders(
 TRACKING_ATTENTION_FILTERS = {'all', 'attention', 'delayed', 'unprepared'}
 
 
+def _attach_packing(items: list[dict[str, Any]]) -> None:
+    """Añade el avance por estados del packing list (cantidad y peso) a cada OT."""
+    try:
+        from services.packing_progress_service import order_packing_breakdowns
+        breakdowns = order_packing_breakdowns(item['id'] for item in items)
+    except Exception:  # El avance por estados nunca debe tumbar la cola de Producción.
+        logger.exception('No se pudo calcular el avance por estados de la cola de Producción')
+        breakdowns = {}
+    for item in items:
+        item['packing'] = breakdowns.get(item['id'])
+
+
 def get_production_tracking(*, search='', attention='all') -> dict[str, Any]:
     """Build the read-only supervisor workspace from canonical production data."""
     snapshot, operation = _tracking_snapshot()
@@ -219,6 +234,7 @@ def get_production_tracking(*, search='', attention='all') -> dict[str, Any]:
         ),
     )
     all_items = [_order_dto(row, today) for row in rows]
+    _attach_packing(all_items)
 
     normalized_search = _normalized(search)
     if normalized_search:

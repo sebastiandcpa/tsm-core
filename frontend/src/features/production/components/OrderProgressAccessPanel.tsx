@@ -19,6 +19,26 @@ function remaining(expiresAt: string, now = Date.now()) {
   return `${minutes} min`
 }
 
+type DeviceKind = 'phone' | 'tablet' | 'computer'
+function describeDevice(agent: string): { kind: DeviceKind; label: string } {
+  const ua = agent || ''
+  const browser = /Edg\//.test(ua) ? 'Edge' : /OPR\/|Opera/.test(ua) ? 'Opera' : /SamsungBrowser/.test(ua) ? 'Samsung Internet'
+    : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\/|CriOS/.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Navegador'
+  const system = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android'
+    : /Windows/.test(ua) ? 'Windows' : /Mac OS X|Macintosh/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : ''
+  const kind: DeviceKind = /iPad|Tablet/.test(ua) || (/Android/.test(ua) && !/Mobile/.test(ua)) ? 'tablet'
+    : /Mobile|iPhone|Android/.test(ua) ? 'phone' : 'computer'
+  return { kind, label: system ? `${browser} en ${system}` : ua ? browser : 'Dispositivo desconocido' }
+}
+
+function DeviceGlyph({ kind }: { kind: DeviceKind }) {
+  return <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+    {kind === 'computer' ? <><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></>
+      : kind === 'tablet' ? <><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M11 18h2" /></>
+        : <><rect x="7" y="2.5" width="10" height="19" rx="2.2" /><path d="M11 18.5h2" /></>}
+  </svg>
+}
+
 export function OrderProgressAccessPanel({ orderId, onClose }: { orderId: number; onClose?: () => void }) {
   const path = orderAccessPath(orderId)
   const canAudit = useCan('audit.view')
@@ -30,6 +50,7 @@ export function OrderProgressAccessPanel({ orderId, onClose }: { orderId: number
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState<Error | null>(null)
   const [busy, setBusy] = useState(false)
+  const [devicesOpen, setDevicesOpen] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -102,78 +123,102 @@ export function OrderProgressAccessPanel({ orderId, onClose }: { orderId: number
       {onClose && <button type="button" className="ot-share__close" aria-label="Cerrar" onClick={onClose}><Icon name="close" size={18} /></button>}
     </header>
 
-    {error && <ApiErrorNotice error={error} />}
-    {notice && <p className="ot-share__notice" role="status"><Icon name="check" size={16} />{notice}</p>}
-
-    <ol className="ot-share__steps">
-      <li className="ot-share__step">
-        <span className="ot-share__step-n" aria-hidden="true">1</span>
-        <form className="ot-share__form" onSubmit={submit}>
-          <div className="ot-share__label-row">
-            <label htmlFor={`ot-share-name-${orderId}`}>Nombres autorizados</label>
-            <span>{list.length} {list.length === 1 ? 'persona' : 'personas'}</span>
-          </div>
-          <div className="ot-share__names" onClick={event => (event.currentTarget.querySelector('input') as HTMLInputElement | null)?.focus()}>
-            {people.length > 0 && <ul aria-label="Personas autorizadas">
-              {people.map(name => <li key={name}>
-                <span className="ot-share__avatar" aria-hidden="true">{name.charAt(0).toLocaleUpperCase('es')}</span>
-                {name}
-                <button type="button" aria-label={`Quitar a ${name}`} onClick={() => setPeople(current => current.filter(item => item !== name))}>
-                  <Icon name="close" size={13} />
-                </button>
-              </li>)}
-            </ul>}
-            <input id={`ot-share-name-${orderId}`} value={draft} maxLength={1200} autoComplete="off"
-              placeholder={people.length ? 'Agregar otra persona' : 'Escribe un nombre y presiona Enter'}
-              onChange={event => setDraft(event.target.value)} onKeyDown={onKeyDown} onPaste={onPaste} onBlur={() => add(draft)} />
-          </div>
-          <p className="ot-share__hint">Solo entran las personas de esta lista. El enlace dura 3 días desde que se genera.</p>
-          <button type="submit" className="button button--primary ot-share__submit" disabled={busy || !access || !list.length}>
-            {busy ? 'Guardando…' : access?.active ? 'Guardar nombres' : access?.expired ? 'Generar nuevo enlace' : 'Generar enlace de la OT'}
-          </button>
-        </form>
-      </li>
-
-      <li className="ot-share__step">
-        <span className="ot-share__step-n" aria-hidden="true">2</span>
-        <section className="ot-share__link" aria-label="Enlace generado">
-          <div className="ot-share__label-row">
-            <h4>Enlace para el cliente</h4>
-            <span className={`ot-share__state is-${state}`}><i aria-hidden="true" />{stateLabel}</span>
-          </div>
-          {access?.expired && access.expires_at && <p className="ot-share__expired"><Icon name="warning" size={15} />El enlace anterior venció el {reportClock(access.expires_at)} (hora de Lima).</p>}
-          {url ? <>
-            <div className="ot-share__url">
-              <input id={`ot-share-url-${orderId}`} aria-label="Enlace para el cliente" readOnly value={url} onFocus={event => event.currentTarget.select()} />
-              {navigator.clipboard && <button type="button" className={`ot-share__copy${copied ? ' is-copied' : ''}`} onClick={() => void copy(url)}>
-                <Icon name={copied ? 'check' : 'document'} size={15} />{copied ? 'Copiado' : 'Copiar enlace'}
-              </button>}
-            </div>
-            {access?.expires_at && <p className="ot-share__expiry">
-              <OrderMotionIcon name="clock" once />
-              <span>Vence el <time dateTime={access.expires_at}>{reportClock(access.expires_at)}</time> (hora de Lima)</span>
-              <b>Quedan {remaining(access.expires_at)}</b>
-            </p>}
-            <div className="ot-share__actions">
-              <a className="button button--secondary" href={url} target="_blank" rel="noreferrer"><OrderMotionIcon name="external-link" once />Abrir consulta</a>
-              <button type="button" className="button ot-share__revoke" disabled={busy} onClick={() => manage('revoke')}>Desactivar enlace</button>
-            </div>
-          </> : <p className="ot-share__placeholder">Al generarlo aparece aquí para copiarlo y enviarlo al cliente.</p>}
-        </section>
-      </li>
-    </ol>
-
-    {canAudit && <details className="ot-share__audit">
-      <summary><OrderMotionIcon name="clipboard-list" once />Registro de ingresos<Icon name="chevronDown" size={16} className="ot-share__chevron" /></summary>
-      <div className="ot-share__audit-body">
-        <button type="button" className="button button--secondary" disabled={busy} onClick={loadAudit}>{records ? 'Actualizar ingresos' : 'Ver ingresos'}</button>
-        {records && (records.length ? <div className="ot-share__audit-table"><table className="data-table"><thead><tr>
-          <th>Nombre</th><th>Inicio en Lima</th><th>Dirección IP</th><th>Navegador</th><th>Fin o vencimiento</th>
-        </tr></thead><tbody>{records.map(item => <tr key={item.id}>
-          <td>{item.name}</td><td>{reportClock(item.started_at)}</td><td>{item.ip || '—'}</td><td>{item.user_agent || '—'}</td>
-          <td>{reportClock(item.ended_at ?? item.expires_at)}</td>
-        </tr>)}</tbody></table></div> : <p className="ot-share__empty">Todavía no se registran ingresos.</p>)}
+    {devicesOpen ? <div className="ot-share__scroll ot-share__devices">
+      <div className="ot-share__devices-head">
+        <button type="button" className="ot-share__back" onClick={() => setDevicesOpen(false)} aria-label="Volver al enlace">
+          <Icon name="chevronLeft" size={18} />
+        </button>
+        <div>
+          <h4>Dispositivos que ingresaron</h4>
+          <p>Quién abrió la consulta de esta OT, desde qué equipo y cuándo.</p>
+        </div>
+        <button type="button" className="ot-share__refresh" disabled={busy} onClick={loadAudit} aria-label="Actualizar ingresos"><Icon name="refresh" size={16} /></button>
       </div>
-    </details>}
+      {error && <ApiErrorNotice error={error} />}
+      {!records ? <p className="ot-share__empty">{busy ? 'Consultando ingresos…' : 'No se pudo consultar los ingresos.'}</p>
+        : records.length ? <ul className="ot-share__device-list">
+          {records.map(item => {
+            const device = describeDevice(item.user_agent)
+            const until = item.ended_at ?? item.expires_at
+            const live = !item.ended_at && Date.parse(item.expires_at) > Date.now()
+            return <li key={item.id}>
+              <span className={`ot-share__device-icon is-${device.kind}`}><DeviceGlyph kind={device.kind} /></span>
+              <div className="ot-share__device-main">
+                <strong>{item.name}</strong>
+                <span>{device.label}{item.ip ? ` · ${item.ip}` : ''}</span>
+                <small>Entró {reportClock(item.started_at)} · {live ? `sesión hasta ${reportClock(until)}` : `terminó ${reportClock(until)}`}</small>
+              </div>
+              <span className={`ot-share__device-state${live ? ' is-live' : ''}`}><i aria-hidden="true" />{live ? 'Activo' : 'Cerrado'}</span>
+            </li>
+          })}
+        </ul> : <p className="ot-share__empty">Todavía nadie ha ingresado con este enlace.</p>}
+    </div> : <div className="ot-share__scroll">
+      {error && <ApiErrorNotice error={error} />}
+      {notice && <p className="ot-share__notice" role="status"><Icon name="check" size={16} />{notice}</p>}
+
+      <ol className="ot-share__steps">
+        <li className="ot-share__step">
+          <span className="ot-share__step-n" aria-hidden="true">1</span>
+          <form className="ot-share__form" onSubmit={submit}>
+            <div className="ot-share__label-row">
+              <label htmlFor={`ot-share-name-${orderId}`}>Nombres autorizados</label>
+              <span>{list.length} {list.length === 1 ? 'persona' : 'personas'}</span>
+            </div>
+            <div className="ot-share__names" onClick={event => (event.currentTarget.querySelector('input') as HTMLInputElement | null)?.focus()}>
+              {people.length > 0 && <ul aria-label="Personas autorizadas">
+                {people.map(name => <li key={name}>
+                  <span className="ot-share__avatar" aria-hidden="true">{name.charAt(0).toLocaleUpperCase('es')}</span>
+                  {name}
+                  <button type="button" aria-label={`Quitar a ${name}`} onClick={() => setPeople(current => current.filter(item => item !== name))}>
+                    <Icon name="close" size={13} />
+                  </button>
+                </li>)}
+              </ul>}
+              <input id={`ot-share-name-${orderId}`} value={draft} maxLength={1200} autoComplete="off"
+                placeholder={people.length ? 'Agregar otra persona' : 'Escribe un nombre y presiona Enter'}
+                onChange={event => setDraft(event.target.value)} onKeyDown={onKeyDown} onPaste={onPaste} onBlur={() => add(draft)} />
+            </div>
+            <p className="ot-share__hint">Solo entran las personas de esta lista. El enlace dura 3 días desde que se genera.</p>
+            <button type="submit" className="button button--primary ot-share__submit" disabled={busy || !access || !list.length}>
+              {busy ? 'Guardando…' : access?.active ? 'Guardar nombres' : access?.expired ? 'Generar nuevo enlace' : 'Generar enlace de la OT'}
+            </button>
+          </form>
+        </li>
+
+        <li className="ot-share__step">
+          <span className="ot-share__step-n" aria-hidden="true">2</span>
+          <section className="ot-share__link" aria-label="Enlace generado">
+            <div className="ot-share__label-row">
+              <h4>Enlace para el cliente</h4>
+              <span className={`ot-share__state is-${state}`}><i aria-hidden="true" />{stateLabel}</span>
+            </div>
+            {access?.expired && access.expires_at && <p className="ot-share__expired"><Icon name="warning" size={15} />El enlace anterior venció el {reportClock(access.expires_at)} (hora de Lima).</p>}
+            {url ? <>
+              <div className="ot-share__url">
+                <input id={`ot-share-url-${orderId}`} aria-label="Enlace para el cliente" readOnly value={url} onFocus={event => event.currentTarget.select()} />
+                {navigator.clipboard && <button type="button" className={`ot-share__copy${copied ? ' is-copied' : ''}`} onClick={() => void copy(url)}>
+                  <Icon name={copied ? 'check' : 'document'} size={15} />{copied ? 'Copiado' : 'Copiar enlace'}
+                </button>}
+              </div>
+              {access?.expires_at && <p className="ot-share__expiry">
+                <OrderMotionIcon name="clock" once />
+                <span>Vence el <time dateTime={access.expires_at}>{reportClock(access.expires_at)}</time> (hora de Lima)</span>
+                <b>Quedan {remaining(access.expires_at)}</b>
+              </p>}
+              <div className="ot-share__actions">
+                <a className="button button--secondary" href={url} target="_blank" rel="noreferrer"><OrderMotionIcon name="external-link" once />Abrir consulta</a>
+                <button type="button" className="button ot-share__revoke" disabled={busy} onClick={() => manage('revoke')}>Desactivar enlace</button>
+              </div>
+            </> : <p className="ot-share__placeholder">Al generarlo aparece aquí para copiarlo y enviarlo al cliente.</p>}
+          </section>
+        </li>
+      </ol>
+
+      {canAudit && <button type="button" className="ot-share__audit-open" onClick={() => { setDevicesOpen(true); void loadAudit() }}>
+        <span className="ot-share__audit-icon"><DeviceGlyph kind="computer" /></span>
+        <span><strong>Registro de ingresos</strong><small>Dispositivos y personas que abrieron la consulta</small></span>
+        <Icon name="chevron" size={16} />
+      </button>}
+    </div>}
   </div>
 }

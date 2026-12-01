@@ -463,7 +463,8 @@ describe('ProductionPanel · packing list', () => {
     const [, init] = fetchMock.mock.calls.find(([input, request]) =>
       String(input) === '/api/v1/production/orders/77/jornada' && request?.method === 'POST')!
     expect(JSON.parse(String(init!.body))).toMatchObject({ action: 'save', moves: [{ id: '101', from: 'pending', to: 'process', quantity: 10 }] })
-    expect(await within(sheet).findByLabelText('En proceso M-6: 10')).toBeTruthy()
+    // Quien gestiona también escribe directo en las celdas del celular.
+    await waitFor(() => expect((within(sheet).getByRole('spinbutton', { name: 'En proceso M-6' }) as HTMLInputElement).value).toBe('10'))
   })
 
   it('lets the plant fill a cell with the number pad on a phone and saves it right away', async () => {

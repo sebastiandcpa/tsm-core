@@ -154,3 +154,26 @@
   .production-queue-table .queue-col-progress .table-progress { width: 100%; grid-template-columns: 3.5rem minmax(0, 1fr); justify-content: stretch; text-align: left; }
   .production-queue-table .queue-col-progress .table-progress i { width: 100%; }
 }
+
+/* Avance por cantidad y por peso: barra por estados como «Resumen del lote» (colores de TSM-PR-FOR-01). */
+.production-queue-table { --queue-pending: light-dark(#d64545, #ec6f6f); --queue-fabrication: light-dark(#2877be, #5b9cf8); --queue-ready: light-dark(#e8b830, #efc85a); --queue-galvanized: light-dark(#8a58bb, #ab83d6); --queue-complete: light-dark(#29965b, #4cc184); }
+.tracking-table .queue-col-progress, .tracking-table .queue-col-weight,
+.queue-col-progress, .queue-col-weight { width: 170px; }
+.production-queue-table tbody td:is(.queue-col-progress, .queue-col-weight) { text-align: left; }
+.queue-state-bar { display: grid; gap: 5px; min-width: 130px; }
+.queue-state-bar__head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.queue-state-bar__head strong { color: var(--tsm-fg-default); font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.queue-state-bar__head small { color: var(--tsm-fg-subtle); font-size: 11.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.queue-state-bar__track { display: flex; height: 7px; overflow: hidden; border-radius: 999px; background: var(--tsm-bg-track, #e4e9ee); }
+.queue-state-bar__track > i { height: 100%; }
+.queue-state-bar__track > .is-pending { background: var(--queue-pending); }
+.queue-state-bar__track > .is-fabrication { background: var(--queue-fabrication); }
+.queue-state-bar__track > .is-ready { background: var(--queue-ready); }
+.queue-state-bar__track > .is-galvanized { background: var(--queue-galvanized); }
+.queue-state-bar__track > .is-complete { background: var(--queue-complete); }
+.queue-state-bar__empty { color: var(--tsm-fg-subtle); font-size: 12px; }
+@media (max-width: 560px) {
+  .production-queue-table .queue-col-weight { grid-column: 1 / -1; justify-self: stretch; }
+  .production-queue-table .queue-col-weight::after { content: none; }
+  .queue-state-bar { min-width: 0; }
+}

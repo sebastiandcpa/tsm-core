@@ -35,6 +35,17 @@ export interface ProductionOrderListItem {
   }
   attention_codes: Array<'DUE_DATE_PASSED' | 'PACKING_LIST_MISSING' | string>
   legacy_routes: { workspace: string }
+  /** Avance por estados de todos los lotes vigentes (cantidad y peso). */
+  packing?: ProductionPackingBreakdown | null
+}
+
+export type PackingGroupKey = 'pending' | 'fabrication' | 'ready' | 'galvanized' | 'complete'
+export interface PackingGroupMeasure { quantity: number; weight: number | null; quantity_percent: number; weight_percent: number | null }
+export interface ProductionPackingBreakdown {
+  quantity: number
+  weight: number | null
+  coverage_complete: boolean
+  groups: Record<PackingGroupKey, PackingGroupMeasure>
 }
 
 export interface ProductionQueueSummary {

@@ -628,3 +628,33 @@ html .app-shell:has(.production-day-page) { background: light-dark(#fff, var(--t
 }
 .production-day__footer.is-compact .production-day__footer-actions :is(.production-day__save, .production-day__close) { flex: 1 1 0; min-width: 0; }
 .production-day__footer.is-compact .production-day__footer-actions .production-day__quiet { flex: 0 0 auto; }
+
+/* Computadora: textos y acciones más compactos (01/12/2026). */
+@media (min-width: 721px) {
+  .production-day { --day-control-height: 36px; --day-control-font: .8125rem; }
+  .production-day .production-day__toolbar h2 { font-size: 1.25rem; }
+  .production-day .production-day__table-title { font-size: 1.125rem; }
+  .production-day .production-day__summary { font-size: .8125rem; }
+  .production-day .production-day__summary :is(h3, h4, strong) { font-size: .9375rem; }
+  .production-day__sheet .progress-sheet__table { min-width: 980px; font-size: .8125rem; }
+  .production-day__sheet .progress-sheet__table :is(th, td) { padding: 5px 8px; }
+  .production-day__sheet .progress-sheet__table thead th { font-size: .71875rem; letter-spacing: .02em; }
+  .production-day__sheet .progress-sheet__table .progress-sheet__section th { padding: 6px 10px; font-size: .75rem; }
+  .production-day__sheet .progress-sheet__cell { min-width: 44px; }
+  .production-day__sheet .production-day__row-actions { gap: 4px; }
+  .production-day__sheet .production-day__row-actions .button {
+    min-height: 28px; height: 28px; gap: 5px; padding: 0 9px; border-radius: 7px; font-size: .75rem; font-weight: 600;
+  }
+  .production-day__sheet .production-day__row-actions .button svg { width: 14px; height: 14px; }
+  .production-day__sheet .production-day__row-actions .production-day__icon-action { width: 28px; min-width: 28px; padding: 0; justify-content: center; font-size: 0; }
+  .production-day__sheet .production-day__row-actions .production-day__remove:not(:disabled):hover { border-color: var(--tsm-danger-border, #f1b4b4); background: var(--tsm-danger-bg, #fdeaea); color: var(--tsm-danger-fg, #bc2b2b); }
+  .production-day__table .is-editing .production-day__row-actions .button { min-width: 0; }
+}
+
+/* Celda del celular al escribir: una sola línea de foco (sin el halo general de los campos). */
+html body .production-mobile__entry input:is(:focus, :focus-visible) {
+  border-color: transparent;
+  outline: 2px solid var(--day-accent);
+  outline-offset: -2px;
+  box-shadow: none;
+}
