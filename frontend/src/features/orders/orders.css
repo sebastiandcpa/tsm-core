@@ -1476,3 +1476,11 @@ html .activity-drawer .activity-drawer__body .activity-drawer__tabs[role=tablist
   .activity-drawer .activity-drawer__panel { height: auto; align-self: stretch; }
   .activity-drawer__header { padding-top: calc(12px + env(safe-area-inset-top, 0px)); }
 }
+
+/* Estado y nota dentro de su celda: el icono de nota ya no invade la ficha de la derecha. */
+.orders-table .orders-status { display: inline-flex; align-items: center; justify-content: center; gap: 4px; max-width: 100%; }
+.orders-table .orders-status .order-note { position: static; margin-left: 0; flex: none; }
+.orders-table .orders-status .status-badge { min-width: 0; white-space: nowrap; }
+.orders-table tbody td.col-status { overflow: hidden; padding-inline: 6px 10px; }
+.orders-table--operational .orders-table__col-status { width: 158px; }
+.orders-catalog-list.has-preview .orders-preview { box-shadow: -6px 0 14px -12px rgb(16 24 40 / .35); }
