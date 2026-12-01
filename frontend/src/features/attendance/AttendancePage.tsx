@@ -273,12 +273,37 @@ export function AttendancePage() {
   const total = visible.length
   const ready = !loading && !error
   const share = (value: number) => (ready && total ? (100 * value) / total : 0)
-  const ringSegments = ([
-    ['IN_PLANT', 'is-in'], ['LEFT', 'is-out'], ['NO_RECORD', 'is-none'],
-  ] as const).reduce<Array<{ id: string; tone: string; size: number; offset: number }>>((list, [id, tone]) => {
-    const offset = list.reduce((sum, item) => sum + item.size, 0)
-    return [...list, { id, tone, size: share(Number(counts[id])), offset }]
-  }, [])
+  // «Cómo va el día»: asistencia de los programados, puntualidad y llegadas por hora.
+  const day = useMemo(() => {
+    const scheduled = visible.filter(row => hoursByPerson.get(row.person.id)?.scheduled && !row.justification)
+    const arrived = scheduled.filter(row => row.firstIn)
+    const lateRows = arrived.filter(row => (hoursByPerson.get(row.person.id)?.lateMinutes || 0) > 0)
+    const lateTotal = lateRows.reduce((sum, row) => sum + (hoursByPerson.get(row.person.id)?.lateMinutes || 0), 0)
+    const byHour = new Map<number, number>()
+    for (const row of visible) {
+      if (!row.firstIn) continue
+      const hour = new Date(row.firstIn).getHours()
+      byHour.set(hour, (byHour.get(hour) || 0) + 1)
+    }
+    const hoursSeen = [...byHour.keys()].sort((x, y) => x - y)
+    const first = hoursSeen.length ? hoursSeen[0] : 6
+    const last = hoursSeen.length ? Math.max(hoursSeen[hoursSeen.length - 1], first + 4) : 10
+    const buckets = Array.from({ length: Math.min(last - first + 1, 14) }, (_, index) => ({ hour: first + index, count: byHour.get(first + index) || 0 }))
+    return {
+      scheduled: scheduled.length,
+      arrived: arrived.length,
+      late: lateRows.length,
+      onTime: arrived.length - lateRows.length,
+      lateAverage: lateRows.length ? Math.round(lateTotal / lateRows.length) : 0,
+      buckets,
+      peak: Math.max(1, ...buckets.map(bucket => bucket.count)),
+    }
+  }, [visible, hoursByPerson])
+  const attendanceRate = ready && day.scheduled ? Math.round((100 * day.arrived) / day.scheduled) : 0
+  const ringSegments = [
+    { id: 'onTime', tone: 'is-in', size: ready && day.scheduled ? (100 * day.onTime) / day.scheduled : 0 },
+    { id: 'late', tone: 'is-none', size: ready && day.scheduled ? (100 * day.late) / day.scheduled : 0 },
+  ].map((segment, index, list) => ({ ...segment, offset: list.slice(0, index).reduce((sum, item) => sum + item.size, 0) }))
   const kpiButtons = FOCUS_KPIS.map((kpi) => {
     const selected = focus === kpi.id
     return (
@@ -308,8 +333,8 @@ export function AttendancePage() {
   </div>
 
   const todaySummary = summaryLayout === 'ring'
-    ? <section className="summary-strip attendance-summary attendance-summary--ring" aria-label="Resumen de la jornada">
-        <figure className="attendance-ring" aria-label={ready ? `${counts.IN_PLANT} de ${total} personas en planta` : 'Datos no disponibles'}>
+    ? <section className="summary-strip attendance-summary attendance-summary--ring" aria-label="Cómo va el día">
+        <figure className="attendance-ring" aria-label={ready ? `${attendanceRate} % de asistencia: ${day.arrived} de ${day.scheduled} personas programadas marcaron` : 'Datos no disponibles'}>
           <svg viewBox="0 0 120 120" aria-hidden="true">
             <circle className="attendance-ring__track" cx="60" cy="60" r="50" pathLength={100} />
             {ringSegments.filter(segment => segment.size > 0).map(segment => <circle key={segment.id}
@@ -317,18 +342,41 @@ export function AttendancePage() {
               strokeDasharray={`${Math.max(segment.size - 1.6, 0.6)} 100`} strokeDashoffset={-(segment.offset + 0.8)} />)}
           </svg>
           <figcaption>
-            <strong>{ready ? counts.IN_PLANT : '—'}</strong>
-            <span>de {ready ? total : '—'}</span>
-            <small>en planta</small>
+            <strong>{ready ? `${attendanceRate}%` : '—'}</strong>
+            <span>asistencia</span>
           </figcaption>
         </figure>
-        <div className="attendance-ring__body">
-          <div className="attendance-ring__head">
-            <h2>Jornada de hoy</h2>
-            {layoutSwitch}
+        <div className="attendance-ring__body attendance-day">
+          <h2 className="sr-only">Cómo va el día</h2>
+          <button type="button" className={`attendance-day__block${focus === 'NO_RECORD' ? ' is-selected' : ''}`} aria-pressed={focus === 'NO_RECORD'}
+            onClick={() => applyFocus('NO_RECORD')}>
+            <span className="attendance-day__label">Marcaron</span>
+            <strong>{ready ? day.arrived : '—'}<small> de {ready ? day.scheduled : '—'}</small></strong>
+            <span className="attendance-day__hint">{ready ? `${day.scheduled - day.arrived} faltan marcar` : 'Datos no disponibles'}</span>
+          </button>
+          <div className="attendance-day__block">
+            <span className="attendance-day__label">Puntualidad</span>
+            <strong>{ready ? day.onTime : '—'}<small> a tiempo</small></strong>
+            <span className="attendance-day__hint">{!ready ? 'Datos no disponibles' : day.late
+              ? <><b className="is-late">{day.late} tarde</b> · {formatHours(day.lateAverage)} en promedio</> : 'Nadie llegó tarde'}</span>
           </div>
-          <div className="attendance-ring__legend">{kpiButtons}</div>
+          <div className="attendance-day__block attendance-day__arrivals">
+            <span className="attendance-day__label">Llegadas por hora</span>
+            <span className="attendance-day__bars" role="img" aria-label={day.buckets.map(bucket => `${bucket.hour}:00, ${bucket.count}`).join('; ')}>
+              {day.buckets.map(bucket => <span key={bucket.hour} className="attendance-day__bar" title={`${String(bucket.hour).padStart(2, '0')}:00 · ${bucket.count} ${bucket.count === 1 ? 'persona' : 'personas'}`}>
+                <i style={{ height: `${ready ? Math.max(bucket.count ? 10 : 3, (100 * bucket.count) / day.peak) : 3}%` }} />
+                <small>{bucket.hour}</small>
+              </span>)}
+            </span>
+          </div>
+          <button type="button" className={`attendance-day__block${focus === 'OVERTIME' ? ' is-selected' : ''}`} aria-pressed={focus === 'OVERTIME'}
+            onClick={() => applyFocus('OVERTIME')}>
+            <span className="attendance-day__label">Horas extras</span>
+            <strong>{ready ? (extraMinutes ? formatHours(extraMinutes) : '0 min') : '—'}</strong>
+            <span className="attendance-day__hint">{ready ? `Terminadas ${extraHours.closed ? formatHours(extraHours.closed) : '0 min'} · En curso ${extraHours.open ? formatHours(extraHours.open) : '0 min'}` : 'Datos no disponibles'}</span>
+          </button>
         </div>
+        {layoutSwitch}
       </section>
     : <section className="summary-strip attendance-summary attendance-summary--list" aria-label="Resumen de la jornada">
         <div className="attendance-summary__buttons">{kpiButtons}</div>
@@ -359,17 +407,6 @@ export function AttendancePage() {
               <span>{terminal.status === 'ONLINE' ? 'En línea' : 'Desconectado'}</span>
             </button>
           )}
-          {view === 'today' && <button
-            type="button"
-            className="button button--secondary attendance-refresh-icon"
-            onClick={refreshToday}
-            disabled={refreshing}
-            aria-label={refreshing ? 'Actualizando' : 'Actualizar'}
-            aria-busy={refreshing}
-            title={refreshing ? 'Actualizando asistencia' : 'Actualizar asistencia'}
-          >
-            <Icon name="refresh" size={17} />
-          </button>}
           <p className="attendance-when">
             <svg className="attendance-when__dial" viewBox="0 0 40 40" aria-hidden="true">
               <circle className="attendance-when__face" cx="20" cy="20" r="18" />
@@ -427,6 +464,9 @@ export function AttendancePage() {
         <section className="workspace-panel">
           <EmptyState
             icon="clock"
+            action={<button type="button" className="button button--secondary" onClick={refreshToday} disabled={refreshing}>
+              {refreshing ? 'Actualizando' : 'Actualizar'}
+            </button>}
             title="El control de asistencia todavía no está conectado"
             message={
               'No hay terminales dados de alta ni personal registrado. El administrador '
@@ -438,10 +478,25 @@ export function AttendancePage() {
       ) : (
         <div className="attendance-board">
           <aside className="workspace-panel attendance-side" aria-label="Movimientos de hoy">
-            <header className="panel-header">
-              <h2>Movimientos de hoy</h2>
-              <span className={`attendance-sync${refreshing ? ' is-busy' : ''}`}>
-                {syncedLabel(lastSyncAt, now)}
+            <header className="panel-header attendance-side__head">
+              <div className="attendance-side__title">
+                <h2>Movimientos de hoy</h2>
+                <span className={`attendance-sync${refreshing ? ' is-busy' : ''}`}>
+                  <i aria-hidden="true" />{refreshing ? 'Actualizando…' : syncedLabel(lastSyncAt, now)}
+                </span>
+              </div>
+              <span className="attendance-side__sync">
+                <button
+                  type="button"
+                  className="attendance-refresh-icon"
+                  onClick={refreshToday}
+                  disabled={refreshing}
+                  aria-label={refreshing ? 'Actualizando' : 'Actualizar'}
+                  aria-busy={refreshing}
+                  title={refreshing ? 'Actualizando asistencia' : 'Actualizar asistencia'}
+                >
+                  <Icon name="refresh" size={15} />
+                </button>
               </span>
             </header>
             <div className="attendance-side__body">
