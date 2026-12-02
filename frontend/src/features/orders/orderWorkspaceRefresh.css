@@ -582,3 +582,8 @@ html .ot-workspace.ot-detail .ot-summary-reader .ot-rows > div { padding: 7px 10
   .ot-tracking-section .workspace-document .ot-file-format { min-height: 36px; }
   .ot-detail .ot-tracking-section .workspace-document__actions { grid-column: 1 / -1; }
 }
+
+/* Avance: descargar el informe TSM-PR-FOR-01 (completo o para llenar a mano). */
+.ot-progress__export { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.ot-progress__export .button { display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 640px) { .ot-progress__export { margin-left: 0; width: 100%; } .ot-progress__export .button { flex: 1; justify-content: center; } }

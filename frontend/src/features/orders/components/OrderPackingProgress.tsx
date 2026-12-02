@@ -1,12 +1,15 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { OrderMotionIcon } from './OrderMotionIcon'
 import { AnimatedNumber } from '../../../shared/ui/AnimatedNumber'
 import { Modal } from '../../../shared/ui/Modal'
+import { Icon } from '../../../shared/ui/Icon'
+import { useCan } from '../../../shared/session'
+import { preparePhotoReportDocument } from '../../reports/photoReportDocument'
 import { ApiErrorState, EmptyState, SkeletonTable } from '../../../shared/ui/PageState'
 import { OrderProgressAccessPanel } from '../../production/components/OrderProgressAccessPanel'
 import { formatProgressNumber as format } from '../../production/components/PackingProgressBars'
 import {
-  getPackingProgress, plantDate, stateLabels,
+  getPackingProgress, plantDate, progressDocument, stateLabels,
   type PackingProgress, type PieceState, type ProgressSummary, type SharedProgressRow,
 } from '../../production/packingProgress'
 import type { WorkspaceLot } from '../types'
@@ -172,6 +175,28 @@ export function OrderPackingProgress({ orderId, lots, productionAction, review }
   const current = response?.key === key ? response : null
   const data = current?.data
   const latest = data?.history[0]?.date
+  // Informe de avance en el formato TSM-PR-FOR-01, listo para imprimir o guardar como PDF.
+  const canReport = useCan('reports.generate')
+  const [exporting, setExporting] = useState<'report' | 'manual' | null>(null)
+  const [exportError, setExportError] = useState('')
+  const documentUrls = useRef<string[]>([])
+  useEffect(() => () => documentUrls.current.forEach(url => URL.revokeObjectURL(url)), [])
+
+  async function exportReport(manual: boolean) {
+    if (selectedId === undefined) return
+    const target = window.open('', '_blank')
+    setExporting(manual ? 'manual' : 'report'); setExportError('')
+    try {
+      const result = await progressDocument(orderId, selectedId, manual, cut)
+      const url = URL.createObjectURL(new Blob([preparePhotoReportDocument(result.data.html_report)], { type: 'text/html;charset=utf-8' }))
+      documentUrls.current.push(url)
+      if (target) target.location.href = url
+      else throw new Error('Permite abrir ventanas emergentes para ver el informe.')
+    } catch (reason) {
+      target?.close()
+      setExportError(reason instanceof Error ? reason.message : 'No se pudo preparar el informe.')
+    } finally { setExporting(null) }
+  }
 
   useEffect(() => {
     if (selectedId === undefined) return
@@ -201,7 +226,15 @@ export function OrderPackingProgress({ orderId, lots, productionAction, review }
             onChange={event => setCut(event.target.value)} />
         </label>
         {cut && <button type="button" className="button button--secondary" onClick={() => setCut('')}>Último avance</button>}
+        {canReport && data?.exists_at_date && <div className="ot-progress__export" role="group" aria-label="Informe de avance">
+          <button type="button" className="button button--secondary" disabled={exporting !== null} onClick={() => void exportReport(false)}>
+            <Icon name="download" />{exporting === 'report' ? 'Preparando…' : 'Descargar PDF'}</button>
+          <button type="button" className="button button--secondary" disabled={exporting !== null} onClick={() => void exportReport(true)}
+            title="Hoja con los estados en blanco para llenar en planta">
+            <Icon name="document" />{exporting === 'manual' ? 'Preparando…' : 'Hoja a mano'}</button>
+        </div>}
       </>}
+      {exportError && <p className="field__hint" role="alert">{exportError}</p>}
       {!data?.exists_at_date && review}
     </div>
     {!lot ? <EmptyState icon="table" title="Sin packing lists" message="Esta OT todavía no tiene un packing list registrado." action={productionAction} />

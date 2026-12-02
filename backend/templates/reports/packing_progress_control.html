@@ -1,0 +1,57 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ title }} | OT {{ data.order }}</title>
+<style>{{ css|safe }}
+/* Avance de producción en el formato TSM-PR-FOR-01 (mismo encabezado, colores y pie que los informes de control). */
+.avance-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:3mm 0 4mm;border:1px solid #002b5c}
+.avance-summary div{padding:6pt 8pt;border-right:1px solid #002b5c;color:#002b5c}.avance-summary div:last-child{border-right:0}
+.avance-summary b{display:block;font-size:7.5pt;color:#526579;font-weight:700;text-transform:uppercase}.avance-summary strong{font-size:13pt}
+.avance-bar{margin:2mm 0 1mm}.avance-bar__head{display:flex;justify-content:space-between;align-items:baseline;color:#002b5c;font-size:8.5pt;font-weight:700}
+.avance-bar__track{display:flex;height:9pt;margin-top:3pt;overflow:hidden;border:1px solid #002b5c;background:#ecf1f6}.avance-bar__track i{display:block;height:100%}
+.is-pending{background:#d64545}.is-fabrication{background:#2877be}.is-ready{background:#e8b830}.is-galvanized{background:#8a58bb}.is-complete{background:#29965b}
+.avance-key{display:flex;flex-wrap:wrap;gap:4pt 14pt;margin:3mm 0 1mm;font-size:8pt;color:#1c2b38}.avance-key span{display:inline-flex;align-items:center;gap:4pt}.avance-key i{width:8pt;height:8pt;display:inline-block}
+.avance-table{font-size:7.6pt}.avance-table th,.avance-table td{padding:4pt 4pt;white-space:normal}.avance-table td.num,.avance-table th.num{text-align:center;font-variant-numeric:tabular-nums}
+.avance-table tfoot td,.avance-table tfoot th{font-weight:700;background:#ecf1f6;color:#002b5c}
+.avance-table .is-blank{color:transparent}
+.avance-sign{display:grid;grid-template-columns:1fr 1fr;gap:12mm;margin-top:12mm;font-size:8.5pt;color:#002b5c}.avance-sign div{border-top:1px solid #002b5c;padding-top:4pt;text-align:center}
+</style></head><body>
+{% set G = [('pending', 'Pendiente'), ('fabrication', 'Habilitado / en proceso'), ('ready', 'Listo'), ('galvanized', 'Galvanizado'), ('complete', 'Completo')] %}
+{% set SHEET = [('enabled', 'HAB.'), ('process', 'PROC.'), ('pending', 'PEND.'), ('ready', 'LISTO'), ('galvanized', 'GALV.'), ('complete', 'COMP.')] %}
+{% macro footer() %}<footer class="control-footer"><div><strong>TOP SOLUTION METAL S.A.C.</strong><span>Planta: Urb. Fundo, Av. Chacra Cerro MZ c, Comas 15316</span></div><i></i></footer>{% endmacro %}
+{% macro number(value, digits=0) %}{{ ('{:,.%df}' % digits).format(value or 0) }}{% endmacro %}
+<div class="document-actions"><button type="button" data-photo-report-print>Imprimir / guardar PDF</button></div>
+<div class="print-footer">{{ footer() }}</div>
+<main class="control-document"><section class="control-page">
+<header class="control-header"><div class="control-logo">{% if logo %}<img src="{{ logo }}" alt="Top Solution Metal">{% endif %}</div><div class="control-title"><h1>{{ title|upper }}</h1><p>DEPARTAMENTO DE PRODUCCIÓN</p></div><div class="control-code"><span><b>CÓDIGO:</b> TSM-PR-FOR-01</span><span><b>VERSIÓN:</b> 01</span></div></header>
+<h2 class="control-heading">Datos generales del proyecto</h2>
+<table class="control-meta"><colgroup><col style="width:15%"><col style="width:42%"><col style="width:17%"><col style="width:26%"></colgroup><tbody>
+<tr><th>CLIENTE</th><td>{{ data.client or '—' }}</td><th>ORDEN (OT)</th><td>{{ data.order }}</td></tr>
+<tr><th>SUMINISTRO</th><td>{{ description or '—' }}</td><th>{{ 'FECHA' if manual else 'CORTE' }}</th><td>{{ '' if manual else report_date_label }}</td></tr>
+<tr><th>LOTE</th><td>{{ data.packing_name }}{% if data.site %} · {{ data.site }}{% endif %}</td><th>ESTRUCTURAS</th><td>{{ data.structures or '—' }}</td></tr>
+</tbody></table>
+{% set s = data.summary %}
+{% if not manual %}
+<h2 class="control-heading">Avance general del lote</h2>
+<div class="avance-summary">
+  <div><b>Códigos</b><strong>{{ s.codes }}</strong></div>
+  <div><b>Piezas</b><strong>{{ number(s.quantity) }}</strong></div>
+  <div><b>Peso</b><strong>{% if s.weight is not none %}{{ number(s.weight, 1) }} kg{% else %}—{% endif %}</strong></div>
+  <div><b>Fabricado (listo o más)</b><strong>{{ '%.1f' % ((s.fabrication_finished_quantity or 0) * 100 / s.quantity if s.quantity else 0) }} %</strong></div>
+</div>
+{% for metric, label, total in [('quantity', 'Por cantidad de piezas', number(s.quantity) ~ ' und.'), ('weight', 'Por peso', (number(s.weight, 1) ~ ' kg') if s.weight is not none else None)] %}{% if total %}
+<div class="avance-bar"><div class="avance-bar__head"><span>{{ label }}</span><span>{{ total }}</span></div>
+<div class="avance-bar__track" role="img" aria-label="{{ label }}">{% for key, name in G %}{% set p = s.groups[key][metric ~ '_percent'] or 0 %}{% if p > 0 %}<i class="is-{{ key }}" style="width:{{ p }}%"></i>{% endif %}{% endfor %}</div></div>
+{% endif %}{% endfor %}
+<div class="avance-key">{% for key, name in G %}<span><i class="is-{{ key }}"></i>{{ name }}: {{ number(s.groups[key].quantity) }} und.{% if s.groups[key].weight is not none %} · {{ number(s.groups[key].weight, 1) }} kg{% endif %} ({{ '%.1f' % s.groups[key].quantity_percent }} %)</span>{% endfor %}</div>
+{% if not s.coverage_complete %}<p class="control-note">{{ s.missing_weight_codes }} código(s) sin peso registrado: el avance por peso considera sólo los códigos con peso.</p>{% endif %}
+{% endif %}
+<h2 class="control-heading">Avance por código</h2>
+<table class="control-table avance-table"><colgroup><col style="width:4%"><col style="width:10%"><col><col style="width:7%">{% for k, h in SHEET %}<col style="width:7%">{% endfor %}<col style="width:8%"></colgroup>
+<thead><tr><th class="num">N.°</th><th>CÓDIGO</th><th>DESCRIPCIÓN</th><th class="num">CANT.</th>{% for k, h in SHEET %}<th class="num">{{ h }}</th>{% endfor %}<th class="num">PESO kg</th></tr></thead>
+<tbody>{% for r in data.rows if r.included %}<tr><td class="num">{{ loop.index }}</td><th scope="row">{{ r.code }}</th><td>{{ r.description }}{% if r.location %} · {{ r.location }}{% endif %}</td><td class="num">{{ r.quantity }}</td>
+{% for k, h in SHEET %}<td class="num{{ ' is-blank' if manual }}">{{ '' if manual else (r.counts[k] or '') }}</td>{% endfor %}<td class="num">{{ number(r.weight|float, 1) if r.weight is not none else '—' }}</td></tr>{% endfor %}</tbody>
+<tfoot><tr><td></td><th>TOTAL</th><td></td><td class="num">{{ number(s.quantity) }}</td>{% for k, h in SHEET %}<td class="num">{{ '' if manual else number(s.states[k].quantity) }}</td>{% endfor %}<td class="num">{% if s.weight is not none %}{{ number(s.weight, 1) }}{% else %}—{% endif %}</td></tr></tfoot>
+</table>
+<p class="control-note">HAB.: habilitado · PROC.: en proceso · PEND.: pendiente · LISTO: fabricado · GALV.: galvanizado · COMP.: completo / despachado.</p>
+{% if manual %}<div class="avance-sign"><div>Responsable de planta</div><div>Producción oficina</div></div>{% endif %}
+{{ footer() }}
+</section></main></body></html>

@@ -366,9 +366,14 @@ def test_permissions_membership_and_export_use_same_calculation(app,ids,login,cl
     html=report.json['data']['html_report']
     assert '<script>alert(1)</script>' not in html and '&lt;script&gt;' in html
     assert 'data-photo-report-print' in html and '129.60' not in html  # totals, never arbitrary progress credits
+    # Formato aprobado TSM-PR-FOR-01: encabezado de control y el avance por código.
+    assert 'TSM-PR-FOR-01' in html and 'INFORME DE AVANCE DE PRODUCCIÓN' in html and 'DEPARTAMENTO DE PRODUCCIÓN' in html
+    assert '<th class="num">LISTO</th>' in html and '<td class="num">8</td>' in html
     manual=session.post(path(ids)+'/document',json=dict(manual=True)).json['data']['html_report']
-    assert '<td>2</td><td></td><td></td><td></td>' in manual
-    assert '<td>162.00</td><td></td><td></td><td>2</td>' in manual
+    assert 'CONTROL PARA COMPLETAR A MANO' in manual and 'TSM-PR-FOR-01' in manual
+    # A mano: los estados en blanco, sin el avance registrado.
+    assert '<td class="num is-blank"></td>' in manual and '<td class="num is-blank">8</td>' not in manual
+    assert 'Avance general del lote' not in manual
     assert login('viewer').post(path(ids)+'/document',json={}).status_code == 403
 
 

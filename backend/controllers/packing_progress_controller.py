@@ -334,11 +334,15 @@ def register_packing_progress_routes(bp, api_error, permission_required):
             logo = get_logo_base64()
             if logo and not logo.startswith('data:'):
                 logo = f'data:image/png;base64,{logo}'
-            html = render_template('reports/packing_progress.html', data=data, manual=body.get('manual', False),
-                states=progress.STATES, labels=progress.LABELS, logo=logo,
-                organization=current_app.config.get('ORGANIZATION_NAME') or current_app.config.get('PRODUCT_NAME', 'TSM Core'),
-                contact=current_app.config.get('ORGANIZATION_CONTACT', ''),
-                report_date=body.get('as_of') or plant_day().isoformat())
+            # Formato TSM-PR-FOR-01: el mismo encabezado, colores y pie que los informes de control.
+            from services.control_report_builder import _css as control_css
+            order, _packing = progress.context(order_id, pl_id)
+            report_date = body.get('as_of') or plant_day().isoformat()
+            manual = body.get('manual', False)
+            html = render_template('reports/packing_progress_control.html', data=data, manual=manual,
+                title='Control para completar a mano' if manual else 'Informe de avance de producción',
+                description=order.descripcion or '', logo=logo, css=control_css(),
+                report_date_label='/'.join(reversed(report_date.split('-'))))
             return jsonify(data=dict(html_report=html, summary=data['summary']))
         except progress.ProgressError as error:
             return failure(error)
