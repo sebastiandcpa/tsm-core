@@ -9,7 +9,7 @@ import { ApiErrorState, EmptyState, SkeletonTable } from '../../../shared/ui/Pag
 import { OrderProgressAccessPanel } from '../../production/components/OrderProgressAccessPanel'
 import { formatProgressNumber as format } from '../../production/components/PackingProgressBars'
 import {
-  getPackingProgress, plantDate, progressDocument, stateLabels,
+  downloadProgressReport, getPackingProgress, plantDate, progressDocument, stateLabels,
   type PackingProgress, type PieceState, type ProgressSummary, type SharedProgressRow,
 } from '../../production/packingProgress'
 import type { WorkspaceLot } from '../types'
@@ -182,6 +182,21 @@ export function OrderPackingProgress({ orderId, lots, productionAction, review }
   const documentUrls = useRef<string[]>([])
   useEffect(() => () => documentUrls.current.forEach(url => URL.revokeObjectURL(url)), [])
 
+  async function downloadReport() {
+    if (selectedId === undefined) return
+    setExporting('report'); setExportError('')
+    try {
+      const { blob, name } = await downloadProgressReport(orderId, selectedId, cut)
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url; anchor.download = name
+      document.body.append(anchor); anchor.click(); anchor.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch (reason) {
+      setExportError(reason instanceof Error ? reason.message : 'No se pudo generar el informe.')
+    } finally { setExporting(null) }
+  }
+
   async function exportReport(manual: boolean) {
     if (selectedId === undefined) return
     const target = window.open('', '_blank')
@@ -227,8 +242,9 @@ export function OrderPackingProgress({ orderId, lots, productionAction, review }
         </label>
         {cut && <button type="button" className="button button--secondary" onClick={() => setCut('')}>Último avance</button>}
         {canReport && data?.exists_at_date && <div className="ot-progress__export" role="group" aria-label="Informe de avance">
-          <button type="button" className="button button--secondary" disabled={exporting !== null} onClick={() => void exportReport(false)}>
-            <Icon name="download" />{exporting === 'report' ? 'Preparando…' : 'Descargar PDF'}</button>
+          <button type="button" className="button button--primary" disabled={exporting !== null} onClick={() => void downloadReport()}
+            title="Informe general de avance (TSM-PR-FOR-01) del lote y corte elegidos">
+            <Icon name="download" />{exporting === 'report' ? 'Generando…' : 'Generar reporte'}</button>
           <button type="button" className="button button--secondary" disabled={exporting !== null} onClick={() => void exportReport(true)}
             title="Hoja con los estados en blanco para llenar en planta">
             <Icon name="document" />{exporting === 'manual' ? 'Preparando…' : 'Hoja a mano'}</button>

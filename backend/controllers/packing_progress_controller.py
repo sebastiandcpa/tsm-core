@@ -319,6 +319,29 @@ def register_packing_progress_routes(bp, api_error, permission_required):
         except progress.ProgressError as error:
             return failure(error)
 
+    @bp.get('/production/orders/<int:order_id>/packing-lists/<int:pl_id>/avance/informe.pdf')
+    @permission_required('reports.generate')
+    def packing_progress_report_pdf(order_id, pl_id):
+        """Informe general de avance (TSM-PR-FOR-01) del lote, listo para descargar: no se edita nada."""
+        from controllers.reporte_fotografico_controller import get_logo_base64
+        from services.progress_report_pdf import build_progress_report_pdf, report_filename
+        from utils.plant_time import plant_day
+        try:
+            as_of = request.args.get('as_of') or None
+            data = progress.read(order_id, pl_id, as_of)
+            if not data['initialized'] or not data['exists_at_date']:
+                raise progress.ProgressError('Confirma la distribución del lote antes de generar el informe.', 409)
+            order, _packing = progress.context(order_id, pl_id)
+            report_date = as_of or plant_day().isoformat()
+            pdf = build_progress_report_pdf(data, order_number=order.ot, client=data.get('client') or order.cliente,
+                logo_base64=get_logo_base64(), report_date='/'.join(reversed(report_date.split('-'))))
+            response = send_file(io.BytesIO(pdf), mimetype='application/pdf', as_attachment=True,
+                                 download_name=report_filename(order.ot))
+            response.headers['Cache-Control'] = 'no-store'
+            return response
+        except progress.ProgressError as error:
+            return failure(error)
+
     @bp.post('/production/orders/<int:order_id>/packing-lists/<int:pl_id>/avance/document')
     @permission_required('reports.generate')
     def packing_progress_document(order_id, pl_id):

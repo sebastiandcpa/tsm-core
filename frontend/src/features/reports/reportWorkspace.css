@@ -116,3 +116,10 @@ html body .report-page .written-section > h2, html body .report-page .written-se
 }
 html body .report-page .report-commandbar .written-editor-tabs { border: 0 !important; background: transparent !important; box-shadow: none !important; padding: 0 !important; }
 html body .report-page .report-commandbar .written-editor-tabs button { border: 0 !important; box-shadow: none !important; }
+html body .report-auto { display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 14px; border: 1px dashed var(--tsm-border); border-radius: 10px; background: color-mix(in srgb, var(--tsm-bg-surface) 70%, transparent); color: inherit; text-decoration: none; }
+html body .report-auto:hover { border-style: solid; border-color: color-mix(in srgb, var(--tsm-border-selected, #1229e8) 45%, var(--tsm-border)); }
+html body .report-auto .report-thumb { grid-area: auto; }
+html body .report-auto .report-choice__action { grid-area: auto; align-self: center; }
+@media (max-width: 640px) { html body .report-auto { grid-template-columns: 60px minmax(0, 1fr); } html body .report-auto .report-choice__action { grid-column: 2; } }
+html body .report-auto .report-choice__copy { grid-area: auto; }
+html body .report-auto { max-width: 702px; }

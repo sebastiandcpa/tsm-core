@@ -22,23 +22,13 @@ export const REPORT_GROUPS = [
 type ReportLayout = 'grid' | 'evidence' | 'cards' | 'process' | 'text' | 'table'
 interface CatalogReport { title: string; description: string; includes: string; layout: ReportLayout; path: (number: string) => string; draftKey: (id: number) => string }
 
-// Lo primero que se decide es si el informe lleva fotos; después, cómo se acomodan en la hoja.
+// Sólo los informes que se arman a mano. El informe general de avance sale listo desde Avance de la OT.
 const REPORT_CATALOG: ReadonlyArray<{ title: string; hint: string; reports: CatalogReport[] }> = [
   {
-    title: 'Con fotografías', hint: 'Para mostrar el trabajo con imágenes y su explicación.',
+    title: 'Informes con fotografías', hint: 'Eliges las fotos, escribes lo necesario y descargas el PDF.',
     reports: [
       { title: CONTROL_REPORTS[0].label, description: 'El avance del período con porcentaje, actividades y fotos de apoyo.', includes: 'Texto · avance % · fotos', layout: 'grid', path: CONTROL_REPORT_PATHS.weekly, draftKey: id => writtenDraftKey(id, 'weekly') },
-      { title: CONTROL_REPORTS[1].label, description: 'Fotos con su explicación: dos en la primera hoja y cuatro en las siguientes.', includes: 'Fotos explicadas', layout: 'evidence', path: CONTROL_REPORT_PATHS.evidence, draftKey: id => writtenDraftKey(id, 'evidence') },
-      { title: REPORT_GROUPS[1].title, description: 'Una ficha por foto con su título y lo que muestra. Tres diseños a elegir.', includes: 'Fichas · 3 diseños', layout: 'cards', path: progressReportPath, draftKey: id => writtenDraftKey(id, 'progress') },
       { title: REPORT_GROUPS[0].title, description: 'Las fotos agrupadas por etapa: materia prima, habilitado, armado, soldadura…', includes: 'Por etapa · 3 diseños', layout: 'process', path: photoReportPath, draftKey: id => `tsm.reporte-fotografico.v1.${id}` },
-    ],
-  },
-  {
-    title: 'Solo texto', hint: 'Para contar el avance o el estado sin imágenes.',
-    reports: [
-      { title: REPORT_GROUPS[2].title, description: 'Trabajos realizados, pendientes y próximos pasos, con firmas opcionales.', includes: 'Texto · firmas', layout: 'text', path: productionReportPath, draftKey: id => writtenDraftKey(id, 'production') },
-      { title: CONTROL_REPORTS[2].label, description: 'Porcentaje del lote, situación por grupo de componentes y siguiente etapa.', includes: 'Avance % · grupos', layout: 'text', path: CONTROL_REPORT_PATHS.manufacturing, draftKey: id => writtenDraftKey(id, 'manufacturing') },
-      { title: CONTROL_REPORTS[3].label, description: 'Disponibilidad de materiales a partir del packing list de Producción.', includes: 'Packing list', layout: 'table', path: CONTROL_REPORT_PATHS.logistics, draftKey: id => writtenDraftKey(id, 'logistics') },
     ],
   },
 ]
@@ -114,6 +104,14 @@ function OrderReportLibrary({ order }: { order: PhotoReportTarget }) {
         </Link></li>
       })}</ul>
     </section>)}
+    <Link className="report-auto" to={`${orderPath(order.number)}?section=avance`}>
+      <SheetThumb layout="table" />
+      <span className="report-choice__copy">
+        <strong>Informe general de avance</strong>
+        <span>Sale listo con el avance por código del lote, sin llenar nada: está en la pestaña Avance de la OT.</span>
+      </span>
+      <span className="report-choice__action">Ir a Avance<Icon name="chevron" /></span>
+    </Link>
     <p className="report-chooser__note"><Icon name="history" />Los borradores se guardan en este navegador, uno por informe y por OT.</p>
   </section>
 }

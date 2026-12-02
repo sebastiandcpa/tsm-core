@@ -213,6 +213,19 @@ export function changeLotCodeQuantity(orderId: number, plId: number, componentId
   return postJson<{ data: { code: string; before: number; quantity: number } }>(
     `${progressPath(orderId, plId)}/codes/${componentId}/quantity`, payload)
 }
+/** Informe general de avance (TSM-PR-FOR-01) en PDF, listo para descargar. */
+export async function downloadProgressReport(orderId: number, plId: number, asOf: string) {
+  const query = asOf ? `?as_of=${encodeURIComponent(asOf)}` : ''
+  const response = await fetch(`${progressPath(orderId, plId)}/avance/informe.pdf${query}`, { credentials: 'include', cache: 'no-store' })
+  if (!response.ok) {
+    let message = 'No se pudo generar el informe.'
+    try { message = (await response.json())?.error?.message || message } catch { /* respuesta sin JSON */ }
+    throw new Error(message)
+  }
+  const disposition = response.headers.get('Content-Disposition') || ''
+  const name = /filename="?([^";]+)"?/.exec(disposition)?.[1] || 'Informe_Avance.pdf'
+  return { blob: await response.blob(), name }
+}
 export function progressDocument(orderId: number, plId: number, manual: boolean, asOf: string) {
   return postJson<{ data: { html_report: string } }>(`${progressPath(orderId, plId)}/avance/document`, { manual, as_of: asOf || null })
 }

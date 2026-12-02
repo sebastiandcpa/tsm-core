@@ -41,14 +41,8 @@ it('conserva los tres formatos actuales en su grupo por propósito', async () =>
   render(<MemoryRouter initialEntries={['/orders/2026-0184/informes']}><Routes><Route path="/orders/:orderId/informes" element={<OrderReportsPage />} /></Routes></MemoryRouter>)
   const groups = await screen.findByRole('region', { name: 'Tipos de informe' })
   expect(screen.getByRole('link', { name: 'Volver a la OT' }).getAttribute('href')).toBe('/orders/2026-0184')
-  for (const [title, path, purpose] of [
-    ['Fabricación por proceso', '/orders/2026-0184/reporte-fotografico', 'Con fotografías'],
-    ['Avance fotográfico', '/orders/2026-0184/informes/avance-fotografico', 'Con fotografías'],
-    ['Informe de producción', '/orders/2026-0184/informes/produccion', 'Solo texto'],
-  ]) {
-    const purposeGroup = within(groups).getByRole('region', { name: purpose })
-    expect(within(purposeGroup).getByRole('link', { name: new RegExp(title) }).getAttribute('href')).toBe(path)
-  }
+  const photos = within(groups).getByRole('region', { name: 'Informes con fotografías' })
+  expect(within(photos).getByRole('link', { name: /Fabricación por proceso/ }).getAttribute('href')).toBe('/orders/2026-0184/reporte-fotografico')
 })
 
 it('edita producción sin consultar fotos y respeta los responsables opcionales', async () => {

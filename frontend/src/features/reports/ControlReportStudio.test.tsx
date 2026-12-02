@@ -36,24 +36,20 @@ function backend() {
 const edit = (label: string, value: string) => fireEvent.change(screen.getByRole(label === 'Recorte inferior (%)' ? 'spinbutton' : label === 'Buscar marca o perfil' ? 'searchbox' : 'textbox', { name: label }), { target: { value } })
 afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
-it('ofrece los cuatro formatos en cada OT y conserva los informes anteriores', async () => {
+it('ofrece sólo los informes que se arman a mano y lleva al informe general de avance', async () => {
   backend()
   render(<MemoryRouter initialEntries={['/orders/2026-0184/informes']}><Routes><Route path="/orders/:orderId/informes" element={<OrderReportsPage />} /></Routes></MemoryRouter>)
   const region = await screen.findByRole('region', { name: 'Tipos de informe' })
-  for (const [index, path] of ['semanal', 'evidencia', 'fabricacion', 'logistica'].entries()) {
-    expect(within(region).getByRole('link', { name: new RegExp(CONTROL_REPORTS[index].label) }).getAttribute('href')).toBe(`/orders/2026-0184/informes/control/${path}`)
+  // Sólo quedan los informes que se arman a mano: semanal y fabricación por proceso.
+  const photos = within(region).getByRole('region', { name: 'Informes con fotografías' })
+  expect(within(photos).getAllByRole('link')).toHaveLength(2)
+  expect(within(photos).getByRole('link', { name: new RegExp(CONTROL_REPORTS[0].label) }).getAttribute('href')).toBe('/orders/2026-0184/informes/control/semanal')
+  expect(within(photos).getByRole('link', { name: /Fabricación por proceso/ }).getAttribute('href')).toBe('/orders/2026-0184/reporte-fotografico')
+  for (const gone of [/Evidencia fotográfica/, /Avance fotográfico/, /Informe de producción/, /Estado de fabricación/, /Estado logístico/]) {
+    expect(within(region).queryByRole('link', { name: gone })).toBeNull()
   }
-  expect(within(region).getAllByRole('link')).toHaveLength(7)
-  expect(within(region).queryByRole('button', { name: 'Otros formatos' })).toBeNull()
-  expect(within(region).getByRole('link', { name: /Fabricación por proceso/ })).toBeTruthy()
-  expect(within(region).getByRole('link', { name: /Avance fotográfico/ })).toBeTruthy()
-  expect(within(region).getByRole('link', { name: /Informe de producción/ })).toBeTruthy()
-  const photos = within(region).getByRole('region', { name: 'Con fotografías' })
-  expect(within(photos).getAllByRole('link')).toHaveLength(4)
-  expect(within(photos).getByRole('link', { name: /Reporte semanal de avance/ }).textContent).toContain('Texto · avance % · fotos')
-  const text = within(region).getByRole('region', { name: 'Solo texto' })
-  expect(within(text).getAllByRole('link')).toHaveLength(3)
-  expect(within(text).getByRole('link', { name: /Informe de producción/ }).textContent).toContain('Empezar')
+  // El informe general de avance sale listo desde la pestaña Avance de la OT.
+  expect(within(region).getByRole('link', { name: /Informe general de avance/ }).getAttribute('href')).toBe('/orders/2026-0184?section=avance')
 })
 
 it('genera el estado de fabricación con datos manuales y sin consultar fotos ni producción', async () => {

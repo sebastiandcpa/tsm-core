@@ -437,3 +437,22 @@ def test_only_the_administrator_corrects_lots(app, ids, login):
         rows=[dict(id=str(ids['component']), included=False)]))
     assert removal.status_code == 403
     assert session.delete(f"/api/produccion/packing_lists/{ids['packing_list']}").status_code == 403
+
+
+def test_progress_report_pdf_downloads_the_approved_format(app, ids, login):
+    session = setup(app, ids, login)
+    url = path(ids) + '/informe.pdf'
+    # Sin distribución confirmada no hay informe.
+    assert session.get(url).status_code == 409
+    assert session.post(path(ids), json=command(rows=[dict(id=str(ids['component']), counts=dict(ready=8))])).status_code == 200
+    response = session.get(url)
+    assert response.status_code == 200, response.get_data(as_text=True)[:300]
+    assert response.mimetype == 'application/pdf'
+    assert response.data.startswith(b'%PDF')
+    assert 'attachment' in response.headers['Content-Disposition'] and 'Informe_Avance_OT_' in response.headers['Content-Disposition']
+    from io import BytesIO
+    from pypdf import PdfReader
+    text = PdfReader(BytesIO(response.data)).pages[0].extract_text()
+    for expected in ('INFORME GENERAL DE AVANCE', 'TSM-PR-FOR-01', 'A. DATOS GENERALES DEL PROYECTO', 'B. AVANCE GENERAL', 'C. AVANCE POR C'):
+        assert expected in text
+    assert login('viewer').get(url).status_code == 403
