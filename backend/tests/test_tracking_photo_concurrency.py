@@ -56,3 +56,26 @@ def test_capture_priority_and_creation_time_are_explicit():
     assert capture_details(PHOTO_PNG) == (None, None)
     zoned = {**PHOTO_JPG, 'imageMediaMetadata': {'time': '2026:09:08 10:15:00+0200'}}
     assert capture_details(zoned) == (datetime(2026, 9, 8, 8, 15), 'exif_offset')
+
+
+def test_photo_log_says_what_each_request_did_with_an_exact_instant(app, client, ids, login, monkeypatch, migrated_schema):
+    """Retirar una foto no debe quedar registrado como «Publicó N» y la fecha no se lee como mes/día."""
+    from models.produccion import BitacoraOT
+    _photo_drive(monkeypatch, [PHOTO_JPG, PHOTO_PNG])
+    login('admin')
+    url = f'/api/seguimiento/{ids["ot"]}/fotos'
+    for payload in ({'mode': 'append', 'photos': [{'id': PHOTO_JPG['id']}, {'id': PHOTO_PNG['id']}]},
+                    {'mode': 'replace', 'photos': [{'id': PHOTO_PNG['id']}, {'id': PHOTO_JPG['id']}]},
+                    {'mode': 'remove', 'photos': [{'id': PHOTO_JPG['id']}]},
+                    {'mode': 'remove', 'photos': [{'id': PHOTO_PNG['id']}]}):
+        assert client.put(url, json=payload).status_code == 200
+    with app.app_context():
+        events = BitacoraOT.query.filter_by(ot_id=ids['ot'], tipo='audit').order_by(BitacoraOT.id).all()
+        assert [event.mensaje for event in events][-4:] == [
+            'Publicó 2 fotografía(s) en Seguimiento. Total publicado: 2.',
+            'Reordenó las fotografías de Seguimiento. Total publicado: 2.',
+            'Retiró 1 fotografía(s) de Seguimiento. Quedan 1.',
+            'Retiró 1 fotografía(s) de Seguimiento.',
+        ]
+        data = events[-1].to_dict()
+        assert data['fecha_creacion'] == events[-1].fecha_creacion.isoformat() + 'Z'

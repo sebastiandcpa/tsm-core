@@ -29,6 +29,18 @@ describe('OrderHistoryList', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(2)
   })
 
+  it('groups withdrawals apart from publications with the current wording', () => {
+    render(<OrderHistoryList events={[
+      event(4, 'Retiró 1 fotografía(s) de Seguimiento. Quedan 18.'),
+      event(3, 'Retiró 1 fotografía(s) de Seguimiento. Quedan 19.'),
+      event(2, 'Publicó 20 fotografía(s) en Seguimiento. Total publicado: 20.'),
+    ]} />)
+
+    expect(screen.getByText('Actualizó las fotografías de Seguimiento · 2 retiros.')).toBeTruthy()
+    expect(screen.getByText('Publicó 20 fotografía(s) en Seguimiento. Total publicado: 20.')).toBeTruthy()
+    expect(screen.getAllByRole('listitem')).toHaveLength(2)
+  })
+
   it('shows the essential activity first and keeps older events available', async () => {
     const actor = userEvent.setup()
     render(<OrderHistoryList events={Array.from({ length: 10 }, (_, index) => event(index + 1, `Evento ${index + 1}`))} />)

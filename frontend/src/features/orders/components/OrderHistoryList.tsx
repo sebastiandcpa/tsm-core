@@ -13,8 +13,9 @@ interface TimelineEntry {
 }
 
 const PHOTO_ACTIVITY: Array<[RegExp, PhotoActivity]> = [
-  [/^publicó\s+\d+\s+fotografía\(s\)\s+en\s+seguimiento\.$/i, 'published'],
-  [/^retiró\s+\d+\s+fotografía\(s\)\s+de\s+seguimiento\.$/i, 'removed'],
+  // «… Total publicado: N.» / «… Quedan N.» se añadieron después; los registros antiguos terminan en «Seguimiento.».
+  [/^publicó\s+\d+\s+fotografía\(s\)\s+en\s+seguimiento\.(\s+total publicado:\s+\d+\.)?$/i, 'published'],
+  [/^retiró\s+\d+\s+fotografía\(s\)\s+de\s+seguimiento\.(\s+quedan\s+\d+\.)?$/i, 'removed'],
 ]
 
 function photoActivity(event: WorkspaceEvent): PhotoActivity | null {

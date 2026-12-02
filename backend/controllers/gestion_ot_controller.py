@@ -596,13 +596,13 @@ def guardar_fotos_seguimiento(id):
                 if photo_model is FotoSeguimientoOrigen:
                     photo.origen_captura = source
             db.session.add(photo)
-        # Publishing replaces the whole selection, so the trace records the
-        # resulting state rather than a per-file diff.  Reuses bitacora_ot; no
-        # separate audit store exists or is needed.
+        # The trace says what this request did (added / withdrawn) and how many
+        # remain. It used to record only the resulting total as «Publicó N»,
+        # which made a withdrawal read like a publication.
         db.session.add(BitacoraOT(
             ot_id=id, usuario_id=current_user.id,
             usuario_nombre=getattr(current_user, 'nombre', f'Usuario {current_user.id}'),
-            mensaje=f'Publicó {len(selected_ids)} fotografía(s) en Seguimiento.',
+            mensaje=_photo_change_message(len(incoming_ids), len(set(published) - set(selected_ids)), len(selected_ids)),
             tipo='audit',
         ))
         if incoming_ids:
@@ -751,6 +751,15 @@ def _operator_assignments(raw_value):
             for name in names:
                 assignments.append((process_key, name))
     return assignments
+
+def _photo_change_message(added, removed, total):
+    if added and removed:
+        return f'Publicó {added} y retiró {removed} fotografía(s) de Seguimiento. Total publicado: {total}.'
+    if added:
+        return f'Publicó {added} fotografía(s) en Seguimiento. Total publicado: {total}.'
+    if removed:
+        return f'Retiró {removed} fotografía(s) de Seguimiento. Quedan {total}.'
+    return f'Reordenó las fotografías de Seguimiento. Total publicado: {total}.'
 
 def _tracking_audit_dict(event):
     data = event.to_dict()

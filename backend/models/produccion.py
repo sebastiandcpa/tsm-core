@@ -573,6 +573,13 @@ class BitacoraOT(db.Model):
                 if fecha_local
                 else '-'
             ),
+            # Instante exacto en UTC para quien formatea en el navegador: el
+            # texto «dd/mm/aaaa» de arriba se leía como mes/día (01/12 → 12 ene.).
+            'fecha_creacion': (
+                self.fecha_creacion.isoformat() + 'Z'
+                if self.fecha_creacion
+                else None
+            ),
         }
 
 
