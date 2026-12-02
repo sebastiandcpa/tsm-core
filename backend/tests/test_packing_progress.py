@@ -374,6 +374,9 @@ def test_permissions_membership_and_export_use_same_calculation(app,ids,login,cl
     # A mano: los estados en blanco, sin el avance registrado.
     assert '<td class="num is-blank"></td>' in manual and '<td class="num is-blank">8</td>' not in manual
     assert 'Avance general del lote' not in manual
+    # Sin firmas al pie; la leyenda de abreviaturas va como cuadro bajo la tabla.
+    assert 'Responsable de planta' not in manual and 'Producción oficina' not in manual
+    assert '<strong>COMP.</strong><span>Completo / despachado</span>' in manual
     assert login('viewer').post(path(ids)+'/document',json={}).status_code == 403
 
 

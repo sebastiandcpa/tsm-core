@@ -139,7 +139,8 @@ def change(order_id, payload, actor):
             if any(not isinstance(move, dict) or set(move) != {'id', 'from', 'to', 'quantity'} for move in moves):
                 raise progress.ProgressError('El borrador contiene movimientos inválidos.')
             progress.apply_moves(rows, moves)
-            drafts[str(lot_id)] = dict(base_version=base_version, packing_version=packing.version, moves=moves)
+            drafts[str(lot_id)] = dict(base_version=base_version, packing_version=packing.version, moves=moves,
+                                       saved_at=utc_now().isoformat() + 'Z')
         else:
             raise progress.ProgressError('El lote no tiene un borrador en esta jornada.', 404)
         _store(order_id, day, journal, version, drafts)

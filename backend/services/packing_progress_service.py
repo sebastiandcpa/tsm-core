@@ -184,6 +184,30 @@ def diff_source(rows, source):
                 comparable(before[key], field) != comparable(after[key], field) for field in fields)]
 
 
+def _stamp(moment):
+    return moment.isoformat() + 'Z'
+
+
+def last_saved(order_id, pl_id, shown_event, *, include_draft=True):
+    """Cuándo se guardó por última vez el avance del lote: lo publicado y, si hay, el borrador abierto.
+
+    ``shown_event`` es el evento que produjo lo que se está viendo (el último, o el del corte).
+    El borrador es de la jornada de la OT; se informa sólo su fecha y hora, nunca su contenido.
+    """
+    published = dict(at=_stamp(shown_event.registered_at), date=shown_event.effective_date.isoformat(),
+                     kind=shown_event.kind, user=shown_event.actor_name) if shown_event else None
+    draft = None
+    if include_draft and get_schema_capabilities().supports_production_days:
+        key = str(pl_id)
+        journal = next((day for day in ProductionDay.query.filter_by(ot_id=order_id, closed_at=None)
+                        .order_by(ProductionDay.work_date.desc()) if key in (day.drafts or {})), None)
+        if journal is not None:
+            saved_at = journal.drafts[key].get('saved_at')
+            draft = dict(at=saved_at if isinstance(saved_at, str) else _stamp(journal.updated_at),
+                         date=journal.work_date.isoformat())
+    return dict(published=published, draft=draft)
+
+
 def read(order_id, pl_id, as_of=None, *, include_source=True):
     order, packing = context(order_id, pl_id)
     control = db.session.get(PackingProgress, pl_id)
@@ -193,10 +217,12 @@ def read(order_id, pl_id, as_of=None, *, include_source=True):
         PackingProgressEvent.version <= (control.version if control else 0),
     ).order_by(PackingProgressEvent.version.desc()).all()
     exists_at_date = bool(control)
+    shown_event = events[0] if events else None
     if as_of:
         cutoff = parse_date(as_of)
         event = next((e for e in events if e.effective_date <= cutoff), None)
         exists_at_date = event is not None
+        shown_event = event
         data = deepcopy(event.after) if event else dict(rows=[], client='', packing_version=0)
     changes = diff_source(control.rows, source) if control and include_source else []
     scope_row = db.session.query(PackingSourceFile.scope).filter_by(
@@ -209,6 +235,7 @@ def read(order_id, pl_id, as_of=None, *, include_source=True):
         structures=units if type(units) is int and 1 <= units <= 100000 else None,
         order=order.ot, packing_name=packing.nombre, site=packing.site or '',
         reconciliation=changes, summary=summarize(data['rows']),
+        last_saved=last_saved(order.item, pl_id, shown_event, include_draft=not as_of),
         history=[dict(id=e.id, version=e.version, kind=e.kind, date=e.effective_date.isoformat(),
             registered_at=e.registered_at.isoformat(), user=e.actor_name, observation=e.observation,
             before=e.before, after=e.after) for e in events])

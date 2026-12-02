@@ -136,7 +136,10 @@ def shared_control(mode, order, packing, as_of=None, *, label=None):
                 rows=[{**{key: row[key] for key in ('id', 'code', 'description', 'location', 'profile', 'quantity', 'weight', 'counts')},
                        'section': row.get('section')}
                       for row in internal['rows'] if row['included']],
-                days=_daily_changes(history), reports=reports(packing.id, as_of))
+                days=_daily_changes(history), reports=reports(packing.id, as_of),
+                last_saved={**internal['last_saved'], 'published': {
+                    key: value for key, value in (internal['last_saved']['published'] or {}).items() if key != 'user'
+                } or None})
     if mode == 'plant':
         data.update(label=label, packing_version=packing.version,
                     can_edit=not as_of and not internal['reconciliation'] and not is_closed_state(lifecycle_state(order.item)))

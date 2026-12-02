@@ -12,10 +12,14 @@
 .avance-table{font-size:7.6pt}.avance-table th,.avance-table td{padding:4pt 4pt;white-space:normal}.avance-table td.num,.avance-table th.num{text-align:center;font-variant-numeric:tabular-nums}
 .avance-table tfoot td,.avance-table tfoot th{font-weight:700;background:#ecf1f6;color:#002b5c}
 .avance-table .is-blank{color:transparent}
-.avance-sign{display:grid;grid-template-columns:1fr 1fr;gap:12mm;margin-top:12mm;font-size:8.5pt;color:#002b5c}.avance-sign div{border-top:1px solid #002b5c;padding-top:4pt;text-align:center}
+.avance-abbr{display:grid;grid-template-columns:auto repeat(5,minmax(0,1fr)) minmax(0,1.45fr);margin:0 0 4mm;border:1px solid #002b5c;break-inside:avoid}
+.avance-abbr>b{display:flex;align-items:center;padding:4pt 7pt;background:#002b5c;color:#fff;font-size:7pt;letter-spacing:.05em}
+.avance-abbr>div{display:flex;flex-direction:column;justify-content:center;gap:1pt;padding:4pt 6pt;border-left:1px solid #c5d1de}.avance-abbr>b+div{border-left:0}
+.avance-abbr strong{font-size:7.6pt;font-weight:700;color:#002b5c}.avance-abbr span{font-size:7.2pt;line-height:1.25;color:#526579}
 </style></head><body>
 {% set G = [('pending', 'Pendiente'), ('fabrication', 'Habilitado / en proceso'), ('ready', 'Listo'), ('galvanized', 'Galvanizado'), ('complete', 'Completo')] %}
 {% set SHEET = [('enabled', 'HAB.'), ('process', 'PROC.'), ('pending', 'PEND.'), ('ready', 'LISTO'), ('galvanized', 'GALV.'), ('complete', 'COMP.')] %}
+{% set ABBR = {'enabled': 'Habilitado', 'process': 'En proceso', 'pending': 'Pendiente', 'ready': 'Fabricado', 'galvanized': 'Galvanizado', 'complete': 'Completo / despachado'} %}
 {% macro footer() %}<footer class="control-footer"><div><strong>TOP SOLUTION METAL S.A.C.</strong><span>Planta: Urb. Fundo, Av. Chacra Cerro MZ c, Comas 15316</span></div><i></i></footer>{% endmacro %}
 {% macro number(value, digits=0) %}{{ ('{:,.%df}' % digits).format(value or 0) }}{% endmacro %}
 <div class="document-actions"><button type="button" data-photo-report-print>Imprimir / guardar PDF</button></div>
@@ -51,7 +55,6 @@
 {% for k, h in SHEET %}<td class="num{{ ' is-blank' if manual }}">{{ '' if manual else (r.counts[k] or '') }}</td>{% endfor %}<td class="num">{{ number(r.weight|float, 1) if r.weight is not none else '—' }}</td></tr>{% endfor %}</tbody>
 <tfoot><tr><td></td><th>TOTAL</th><td></td><td class="num">{{ number(s.quantity) }}</td>{% for k, h in SHEET %}<td class="num">{{ '' if manual else number(s.states[k].quantity) }}</td>{% endfor %}<td class="num">{% if s.weight is not none %}{{ number(s.weight, 1) }}{% else %}—{% endif %}</td></tr></tfoot>
 </table>
-<p class="control-note">HAB.: habilitado · PROC.: en proceso · PEND.: pendiente · LISTO: fabricado · GALV.: galvanizado · COMP.: completo / despachado.</p>
-{% if manual %}<div class="avance-sign"><div>Responsable de planta</div><div>Producción oficina</div></div>{% endif %}
+<div class="avance-abbr" aria-label="Abreviaturas de los estados"><b>ESTADOS</b>{% for k, h in SHEET %}<div><strong>{{ h }}</strong><span>{{ ABBR[k] }}</span></div>{% endfor %}</div>
 {{ footer() }}
 </section></main></body></html>

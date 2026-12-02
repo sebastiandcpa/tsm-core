@@ -66,3 +66,30 @@ describe('Avance · informe general de avance (TSM-PR-FOR-01)', () => {
     expect(screen.queryByRole('button', { name: /Generar reporte/ })).toBeNull()
   })
 })
+
+describe('Avance · último guardado', () => {
+  it('muestra la hora del avance del día publicado y del borrador abierto', async () => {
+    const saved = { ...progress, last_saved: {
+      published: { at: '2026-12-01T21:05:00Z', date: '2026-12-01', kind: 'save', user: 'Sebastian' },
+      draft: { at: '2026-12-02T16:16:00Z', date: '2026-12-02' },
+    } }
+    vi.stubGlobal('fetch', vi.fn(async () => json({ data: saved })))
+    renderAvance([])
+
+    const status = (await screen.findByRole('list', { name: 'Último guardado del avance' })).textContent!.replace(/\s+/g, ' ')
+    expect(status).toContain('Avance del día 01/12/2026 guardado a las 16:05 por Sebastian')
+    expect(status).toContain('Borrador del 02/12/2026 guardado a las 11:16 · aún sin cerrar la jornada')
+  })
+
+  it('indica el día en que se guardó si no coincide con el del avance', async () => {
+    const late = { ...progress, last_saved: {
+      published: { at: '2026-12-02T13:10:00Z', date: '2026-12-01', kind: 'save' }, draft: null,
+    } }
+    vi.stubGlobal('fetch', vi.fn(async () => json({ data: late })))
+    renderAvance([])
+
+    const status = (await screen.findByRole('list', { name: 'Último guardado del avance' })).textContent!.replace(/\s+/g, ' ')
+    expect(status).toContain('Avance del día 01/12/2026 guardado el 02/12/2026 a las 08:10')
+    expect(status).not.toContain('Borrador')
+  })
+})

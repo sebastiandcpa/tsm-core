@@ -29,10 +29,16 @@ export interface ProgressSummary {
   groups: Record<string, ProgressMeasure>; fabrication_finished_quantity: number
 }
 export interface ProgressSnapshot { rows: ProgressRow[]; client: string; packing_version: number }
+/** Último guardado del lote: el avance publicado que se ve y, si hay, el borrador abierto de la jornada. */
+export interface ProgressLastSaved {
+  published: { at: string; date: string; kind: string; user?: string } | null
+  draft: { at: string; date: string } | null
+}
 export interface PackingProgress extends ProgressSnapshot {
   version: number; initialized: boolean; exists_at_date: boolean; current_packing_version: number
   order: string; packing_name: string; site: string; as_of: string | null; summary: ProgressSummary
   structures?: number | null
+  last_saved?: ProgressLastSaved
   reconciliation: Array<{ id: string; code: string; before: Record<string, unknown> | null; after: Record<string, unknown> | null }>
   history: Array<{ id: number; version: number; kind: string; date: string; registered_at: string; user: string; observation: string; before: ProgressSnapshot | null; after: ProgressSnapshot }>
 }
@@ -52,6 +58,7 @@ export interface SharedPackingProgress {
   days: Array<{ date: string; entries: number; changes: Array<{ id: string; code: string; location: string; delta: Counts }> }>
   label?: string; packing_version?: number; can_edit?: boolean
   client?: string; structures?: number | null
+  last_saved?: ProgressLastSaved
 }
 
 export interface OrderProgressAccess {

@@ -441,6 +441,15 @@ html .ot-workspace.ot-detail .ot-summary-reader .ot-rows > div { padding: 7px 10
 .ot-progress__cut:hover,
 .ot-progress__search:hover { background-color: var(--ot-selected); border-color: var(--ot-accent); }
 
+/* Último guardado del avance: lo publicado y el borrador abierto de la jornada. */
+.ot-progress__saved { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 0; padding: 7px 0; border-bottom: 1px solid var(--ot-rule); list-style: none; font-size: .8125rem; }
+.ot-progress__saved li { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; min-width: 0; }
+.ot-progress__saved strong { font-weight: 650; }
+.ot-progress__saved span { color: var(--tsm-fg-subtle); }
+.ot-progress__saved-mark { flex: none; width: 9px; height: 9px; border-radius: 50%; }
+.ot-progress__saved-mark--published { background: var(--ot-progress-complete); }
+.ot-progress__saved-mark--draft { border: 2px solid var(--ot-progress-ready); }
+
 .ot-progress__layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(235px, 30%);

@@ -4,13 +4,14 @@ import { AnimatedNumber } from '../../../shared/ui/AnimatedNumber'
 import { Modal } from '../../../shared/ui/Modal'
 import { Icon } from '../../../shared/ui/Icon'
 import { useCan } from '../../../shared/session'
+import { BUSINESS_TIME_ZONE, businessDayKey } from '../../../shared/businessTime'
 import { preparePhotoReportDocument } from '../../reports/photoReportDocument'
 import { ApiErrorState, EmptyState, SkeletonTable } from '../../../shared/ui/PageState'
 import { OrderProgressAccessPanel } from '../../production/components/OrderProgressAccessPanel'
 import { formatProgressNumber as format } from '../../production/components/PackingProgressBars'
 import {
   downloadProgressReport, getPackingProgress, plantDate, progressDocument, stateLabels,
-  type PackingProgress, type PieceState, type ProgressSummary, type SharedProgressRow,
+  type PackingProgress, type PieceState, type ProgressLastSaved, type ProgressSummary, type SharedProgressRow,
 } from '../../production/packingProgress'
 import type { WorkspaceLot } from '../types'
 
@@ -31,6 +32,35 @@ const stateLegend: Array<[PieceState, string]> = [
   ['complete', 'Elementos que regresaron del galvanizado o terminados sin requerir ese proceso.'],
 ]
 const sections = { MASTILES: 'Mástiles', EEMM_CERCO: 'EEMM y cerco', OTROS: 'Otros elementos' } as const
+const savedClock = new Intl.DateTimeFormat('es-PE', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: BUSINESS_TIME_ZONE })
+const dayLabel = (day: string) => day.split('-').reverse().join('/')
+
+/** «a las 16:05», o «el 02/12/2026 a las 08:10» si se guardó otro día que el del avance. */
+function savedMoment(at: string, workDate: string) {
+  const day = businessDayKey(at)
+  if (!day) return ''
+  const time = `a las ${savedClock.format(new Date(at))}`
+  return day === workDate ? time : `el ${dayLabel(day)} ${time}`
+}
+
+/** Cuándo se guardó por última vez el avance del lote (publicado y borrador), para la OT y su enlace. */
+export function ProgressSaveStatus({ saved }: { saved?: ProgressLastSaved | null }) {
+  const published = saved?.published
+  const draft = saved?.draft
+  if (!published && !draft) return null
+  return <ul className="ot-progress__saved" aria-label="Último guardado del avance">
+    {published && <li>
+      <i className="ot-progress__saved-mark ot-progress__saved-mark--published" aria-hidden="true" />
+      <strong>{published.kind === 'reconcile' ? 'Revisión del packing list' : 'Avance del día'} {dayLabel(published.date)}</strong>
+      {' '}<span>guardado {savedMoment(published.at, published.date)}{published.user ? ` por ${published.user}` : ''}</span>
+    </li>}
+    {draft && <li>
+      <i className="ot-progress__saved-mark ot-progress__saved-mark--draft" aria-hidden="true" />
+      <strong>Borrador del {dayLabel(draft.date)}</strong>
+      {' '}<span>guardado {savedMoment(draft.at, draft.date)} · aún sin cerrar la jornada</span>
+    </li>}
+  </ul>
+}
 
 function searchText(value: string) {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es')
@@ -253,6 +283,7 @@ export function OrderPackingProgress({ orderId, lots, productionAction, review }
       {exportError && <p className="field__hint" role="alert">{exportError}</p>}
       {!data?.exists_at_date && review}
     </div>
+    {data && <ProgressSaveStatus saved={data.last_saved} />}
     {!lot ? <EmptyState icon="table" title="Sin packing lists" message="Esta OT todavía no tiene un packing list registrado." action={productionAction} />
       : current?.error ? <ApiErrorState error={current.error} retry={() => setRetry(value => value + 1)} />
         : !data ? <SkeletonTable rows={5} />

@@ -19,7 +19,7 @@ import { DocumentLightbox, type LightboxDocument } from '../orders/components/Do
 import type { OrderSummary, WorkspacePhoto } from '../orders/types'
 import { OrderDetailHeader, OrderDetailIndicators, OrderDetailPhoto, OrderDetailPhotoViewer, OrderDetailReview, OrderDetailTabs, orderDetailTabs, type OrderDetailSection } from '../orders/components/OrderDetailChrome'
 import { OrderMotionIcon } from '../orders/components/OrderMotionIcon'
-import { OrderPackingSheet } from '../orders/components/OrderPackingProgress'
+import { OrderPackingSheet, ProgressSaveStatus } from '../orders/components/OrderPackingProgress'
 import { reportClock } from './components/SharedProgressReport'
 import {
   orderSharedPagePath, plantDate, readSharedOrderCover, readSharedOrderDetail, readSharedOrderProgress,
@@ -222,6 +222,7 @@ function SharedDetail({ invitation, name, detail, data, date, onDate, onPacking,
       {date && <button type="button" className="button button--secondary" onClick={() => onDate('')}>Ver avance actual</button>}</>}
       {!data.progress?.exists_at_date && review}
     </div>
+    <ProgressSaveStatus saved={data.progress?.last_saved} />
     {!data.progress ? <p>Esta OT todavía no tiene un packing list con avance confirmado.</p> : data.progress.exists_at_date
       ? <OrderPackingSheet key={data.selected_id} name={data.progress.packing_name} rows={data.progress.rows}
         summary={data.progress.summary} structures={data.progress.structures} review={review} />
