@@ -1,0 +1,3 @@
+# Falsos positivos revisados. Formato: <commit>:<archivo>:<regla>:<línea>
+# Vector de prueba público del RFC 6238 (clave "12345678901234567890" en base32); no es una credencial.
+a572fec0305b8117d851ff40a8ffb1692e628e0e:backend/tests/test_auth_mfa.py:generic-api-key:39

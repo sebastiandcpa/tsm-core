@@ -1,4 +1,5 @@
 """Segundo factor TOTP al entrar (TSM-SEC-004)."""
+import base64
 from datetime import datetime, timezone
 
 import pytest
@@ -36,7 +37,8 @@ def _code(secret, offset=0):
 
 def test_totp_matches_rfc_6238_reference_vector():
     # RFC 6238, apéndice B: clave ASCII "12345678901234567890", T=59 s.
-    secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'
+    # Se codifica aquí y no como literal: es un vector público, no una credencial.
+    secret = base64.b32encode(b'12345678901234567890').decode()
     assert mfa_service.code_at(secret, 59 // 30) == '287082'
     assert mfa_service.code_at(secret, 1111111109 // 30) == '081804'
 
