@@ -1,5 +1,5 @@
 import type { OrderSummary } from '../orders/types'
-import { getJson, guestOrderJson, postJson, shareJson } from '../../shared/api/client'
+import { getJson, guestOrderJson, postJson, putJson, shareJson } from '../../shared/api/client'
 
 export const stateLabels = { pending: 'Pendiente', enabled: 'Habilitado', process: 'En proceso', ready: 'Listo', galvanized: 'Galvanizado', complete: 'Completo' } as const
 export type PieceState = keyof typeof stateLabels
@@ -142,6 +142,24 @@ export function getPackingProgress(orderId: number, plId: number, asOf = '', sig
   return getJson<{ data: PackingProgress }>(`${progressPath(orderId, plId)}/avance${asOf ? `?as_of=${asOf}` : ''}`, signal)
 }
 const productionDayPath = (orderId: number) => `/api/v1/production/orders/${orderId}/jornada`
+/** Quién trabajó en un código ese día y en cuántas piezas (no es tareo ni mueve el avance). */
+export interface ParticipationPerson { personnel_id: number; name: string; active: boolean; quantity: number }
+export interface Participation { date: string; rows: Record<string, ParticipationPerson[]> }
+const participationPath = (orderId: number, lotId: number) =>
+  `/api/v1/production/orders/${orderId}/packing-lists/${lotId}/participaciones`
+export function getParticipation(orderId: number, lotId: number, date: string, signal?: AbortSignal) {
+  return getJson<{ data: Participation }>(`${participationPath(orderId, lotId)}?date=${encodeURIComponent(date)}`, signal)
+}
+export function saveParticipation(orderId: number, lotId: number, date: string, rowId: string,
+  people: Array<{ personnel_id: number; quantity: number }>) {
+  return putJson<{ data: { date: string; row_id: string; people: ParticipationPerson[] } }>(
+    participationPath(orderId, lotId), { date, row_id: rowId, people })
+}
+export function searchProductionPersonnel(search: string, signal?: AbortSignal) {
+  return getJson<{ data: Array<{ id: number; name: string }> }>(
+    `/api/v1/production/personnel?search=${encodeURIComponent(search)}`, signal)
+}
+
 export function getProductionDay(orderId: number, date: string, signal?: AbortSignal) {
   return getJson<{ data: ProductionDay }>(`${productionDayPath(orderId)}?date=${encodeURIComponent(date)}`, signal)
 }

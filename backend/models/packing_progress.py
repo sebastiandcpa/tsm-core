@@ -81,3 +81,30 @@ class ProductionDay(db.Model):
     updated_at = db.Column(db.DateTime, nullable=False)
     closed_at = db.Column(db.DateTime)
     closed_by = db.Column(db.Integer, db.ForeignKey('usuarios.id', ondelete='RESTRICT'))
+
+
+class ProgressParticipation(db.Model):
+    """Quién trabajó en un código del packing list un día y en cuántas piezas.
+
+    Varias personas pueden participar en el mismo código. No es tareo (no
+    registra horas) ni mueve el avance: sólo deja constancia de la
+    participación declarada. Corregir anula el registro anterior y crea otro,
+    de modo que el historial se conserva.
+    """
+    __tablename__ = 'participaciones_avance'
+    id = db.Column(db.Integer, primary_key=True)
+    pl_id = db.Column(db.Integer, db.ForeignKey('packing_lists.id', ondelete='RESTRICT'), nullable=False)
+    componente_id = db.Column(db.Integer, db.ForeignKey('componentes_ot.id', ondelete='RESTRICT'), nullable=False)
+    personal_id = db.Column(db.Integer, db.ForeignKey('personal_produccion.id', ondelete='RESTRICT'), nullable=False)
+    work_date = db.Column(db.Date, nullable=False)
+    quantity = db.Column(db.Integer, nullable=False)
+    registered_at = db.Column(db.DateTime, nullable=False, default=utc_now)
+    registered_by = db.Column(db.Integer, db.ForeignKey('usuarios.id', ondelete='RESTRICT'), nullable=False)
+    voided_at = db.Column(db.DateTime, nullable=True)
+    voided_by = db.Column(db.Integer, db.ForeignKey('usuarios.id', ondelete='RESTRICT'), nullable=True)
+    __table_args__ = (
+        db.CheckConstraint('quantity > 0', name='ck_participaciones_avance_quantity'),
+        db.Index('ix_participaciones_avance_pl_fecha', 'pl_id', 'work_date'),
+        db.Index('uq_participaciones_avance_vigente', 'componente_id', 'personal_id', 'work_date', unique=True,
+                 postgresql_where=db.text('voided_at IS NULL'), sqlite_where=db.text('voided_at IS NULL')),
+    )

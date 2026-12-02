@@ -61,6 +61,7 @@ PACKING_PROGRESS_REVISION = '20261125_0099'
 ORDER_PROGRESS_ACCESS_REVISION = '20261127_0101'
 PRODUCTION_DAYS_REVISION = '20261129_0102'
 MFA_REVISION = '20261202_0107'
+PARTICIPATION_REVISION = '20261203_0108'
 
 #: La revisión más antigua sobre la que esta versión del código puede servir.
 #: Por debajo, los modelos mapean sin condición columnas que la base no tiene
@@ -155,6 +156,7 @@ class SchemaCapabilities:
     supports_packing_progress: bool = False
     supports_production_days: bool = False
     supports_mfa: bool = False
+    supports_progress_participation: bool = False
 
 
 _capabilities_lock = Lock()
@@ -272,6 +274,7 @@ def _read_capabilities(engine):
         supports_packing_progress=_at_least(revision, PACKING_PROGRESS_REVISION),
         supports_production_days=_at_least(revision, PRODUCTION_DAYS_REVISION),
         supports_mfa=_at_least(revision, MFA_REVISION),
+        supports_progress_participation=_at_least(revision, PARTICIPATION_REVISION),
         supports_photo_movement=_at_least(revision, PHOTO_MOVEMENT_REVISION),
         supports_labor_sheets=_at_least(revision, LABOR_SHEETS_REVISION),
         supports_labor_history=_at_least(revision, LABOR_HISTORY_REVISION),

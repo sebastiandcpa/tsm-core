@@ -21,6 +21,8 @@ interface SheetTableProps<Row extends SharedProgressRow> {
   rowDisabled?: (row: Row) => boolean
   include?: (row: Row) => ReactNode
   action?: (row: Row) => ReactNode
+  /** Celda que se escribe directo (como en el celular): devuelve el campo o null para mostrar el número. */
+  entry?: (row: Row, state: PieceState) => ReactNode | null
   totals?: ProgressSummary
   /** Columna «Estado» (Parcial, Listo…). El informe de avance no la lleva. */
   showStatus?: boolean
@@ -29,7 +31,7 @@ interface SheetTableProps<Row extends SharedProgressRow> {
 }
 
 export function SharedProgressTable<Row extends SharedProgressRow>({
-  rows, structures, onEdit, disabled, rowDisabled, include, action, totals, showStatus = true, grouped = false,
+  rows, structures, onEdit, disabled, rowDisabled, include, action, entry, totals, showStatus = true, grouped = false,
 }: SheetTableProps<Row>) {
   if (!rows.length) return <p>No hay elementos que coincidan con la búsqueda.</p>
   const sheetColumns = allColumns.filter(column => showStatus || column !== 'status')
@@ -89,6 +91,8 @@ export function SharedProgressTable<Row extends SharedProgressRow>({
                 const value = row.counts[column]
                 const label = stateLabels[column] + ' ' + row.code
                 const className = value > 0 ? 'progress-sheet__cell progress-sheet__cell--' + column : 'progress-sheet__cell'
+                const field = entry && column !== 'pending' ? entry(row, column) : null
+                if (field) return <td key={column} className={className + ' production-mobile__entry'}>{field}</td>
                 return <td key={column} className={className}>
                   {onEdit && column !== 'pending' ? <input type="number" inputMode="numeric" aria-label={label}
                     aria-invalid={invalid} min={0} max={row.quantity} step={1} placeholder="–"

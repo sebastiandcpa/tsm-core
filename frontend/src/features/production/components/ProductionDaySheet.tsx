@@ -8,13 +8,12 @@ import {
   changeProductionDay, getPackingProgress, getProductionDay, movesToReach, plantDate, previewProductionMoves,
   productionTransitions, savePackingProgress, stateLabels, summarizeDraft, type PackingProgress, type PieceState,
   type ProductionDay, type ProductionMove, type ProgressRow,
-  changeLotCodeQuantity,
+  changeLotCodeQuantity, getParticipation, type ParticipationPerson,
 } from '../packingProgress'
-import type { ProductionOrderComponent, ProductionOrderWorkspace } from '../types'
+import { ParticipationDialog } from './ParticipationDialog'
+import type { ProductionOrderWorkspace } from '../types'
 import { archivePackingList, deletePackingList } from '../api'
-import { ExecutionModal } from './ExecutionModal'
 import { SharedProgressTable } from './SharedProgressTable'
-import type { ProductionExecutionTarget } from './OperationalMatrix'
 import { PackingProgressBars } from './PackingProgressBars'
 import '../packing-progress.css'
 import '../production-day.css'
@@ -30,7 +29,6 @@ const dateLabel = (value: string) => value.split('-').reverse().join('/')
 const lotLabel = (value: string) => value.replace(/^lote (\d+)$/i, 'Lote $1')
 
 type Edit = { id: string; from: PieceState; to: PieceState; quantity: string }
-type PersonSelection = { component: ProductionOrderComponent | undefined; code: string; trigger: HTMLButtonElement }
 
 function useCompact(query = '(max-width: 720px)') {
   const read = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(query).matches
@@ -60,18 +58,20 @@ interface Props {
   onChanged?: () => void
   /** Un lote se borró o archivó: recarga el espacio y, si se indica, selecciona otro lote. */
   onLotsChanged?: (selectedId?: number) => void
-  onExecutionChanged: () => void
+  /** Del flujo anterior por rutas; ya no se usa en la hoja diaria. */
+  onExecutionChanged?: () => void
 }
 
 export function ProductionDaySheet({
   workspace, canEdit, canRecord, refreshing, refreshKey, activityAction,
-  onSelect, onManage, onChanged, onLotsChanged, onExecutionChanged,
+  onSelect, onManage, onChanged, onLotsChanged,
 }: Props) {
   const order = workspace.order
   const lotId = workspace.selected_packing_list?.id
-  const canAssign = useCan('production.personnel.assign')
   // Corregir un lote ya creado (eliminar códigos, cambiar piezas, eliminar el lote) es sólo del administrador.
   const canCorrect = useCan('production.lot.correct')
+  // Personal por código (quién trabajó y en cuántas piezas): administrador y Producción Oficina.
+  const canAssign = useCan('production.personnel.assign')
   const [date, setDate] = useState(plantDate)
   const [day, setDay] = useState<ProductionDay | null>(null)
   const [response, setResponse] = useState<{ key: string; data: PackingProgress } | null>(null)
@@ -85,14 +85,12 @@ export function ProductionDaySheet({
   const [busy, setBusy] = useState(false)
   const [closeTrigger, setCloseTrigger] = useState<HTMLButtonElement | null>(null)
   const [discardTrigger, setDiscardTrigger] = useState<HTMLButtonElement | null>(null)
-  const [personSelection, setPersonSelection] = useState<PersonSelection | null>(null)
-  const [processId, setProcessId] = useState('')
-  const [execution, setExecution] = useState<{ target: ProductionExecutionTarget; trigger: HTMLButtonElement } | null>(null)
   const [removal, setRemoval] = useState<{ row: ProgressRow; trigger: HTMLButtonElement } | null>(null)
   const [quantityEdit, setQuantityEdit] = useState<{ row: ProgressRow; trigger: HTMLButtonElement; value: string; note: string } | null>(null)
   const compact = useCompact()
+  const [participation, setParticipation] = useState<{ key: string; rows: Record<string, ParticipationPerson[]> } | null>(null)
+  const [peopleEdit, setPeopleEdit] = useState<{ row: ProgressRow; trigger: HTMLElement } | null>(null)
   const [cellNotice, setCellNotice] = useState('')
-  const handleExecutionClose = useCallback(() => setExecution(null), [])
   const sheetRef = useRef<HTMLElement>(null)
   const [lotRemoval, setLotRemoval] = useState<{ lot: ProductionOrderWorkspace['packing_lists'][number]; trigger: HTMLElement } | null>(null)
   const [editTrigger, setEditTrigger] = useState<HTMLElement | null>(null)
@@ -129,16 +127,15 @@ export function ProductionDaySheet({
   const preview = useMemo(() => data && previewProductionMoves(data.rows, [...(saved?.moves ?? []), ...pending]), [data, saved, pending])
   const rows = (preview ?? data?.rows ?? []).filter(row => row.included)
   const summary = preview && (saved || pending.length > 0) ? summarizeDraft(rows) : data?.summary
-  const editable = Boolean(lotId && data && queryReady && canRecord && !historical && !busy && !refreshing
+  // Abierto para registrar; las celdas siguen escribibles mientras se guarda (lo escrito entra en cola).
+  const entryOpen = Boolean(lotId && data && queryReady && canRecord && !historical && !refreshing
     && !stale && preview && !data.reconciliation.length)
+  const editable = entryOpen && !busy
   const draftCount = Object.keys(currentDay?.drafts ?? {}).length
   const draftMoves = Object.values(currentDay?.drafts ?? {}).reduce((sum, item) => sum + item.moves.length, 0)
   const active = edit ? rows.find(row => row.id === edit.id) : undefined
   const term = search.trim().toLocaleLowerCase('es')
   const visible = rows.filter(row => [row.code, row.description, row.location].some(value => value.toLocaleLowerCase('es').includes(term)))
-  const components = useMemo(() => new Map(workspace.components.map(component => [String(component.id), component])), [workspace.components])
-  const processOptions = personSelection?.component?.processes.filter(process => process.progress_id != null) ?? []
-  const selectedProcess = processOptions.find(process => String(process.progress_id) === processId)
 
   useBeforeUnload(useCallback((event: BeforeUnloadEvent) => {
     if (!pending.length && !busy) return
@@ -165,6 +162,18 @@ export function ProductionDaySheet({
     return () => controller.abort()
   }, [order.id, lotId, queryReady, cutoff, packingKey])
 
+  // Personal registrado por código para el lote y el día elegidos. Si la base aún no lo admite, no se ofrece.
+  const participationKey = `${lotId}:${date}`
+  useEffect(() => {
+    if (!canAssign || !lotId) return
+    const controller = new AbortController()
+    getParticipation(order.id, lotId, date, controller.signal)
+      .then(({ data }) => { if (!controller.signal.aborted) setParticipation({ key: participationKey, rows: data.rows }) })
+      .catch(() => { if (!controller.signal.aborted) setParticipation(null) })
+    return () => controller.abort()
+  }, [canAssign, order.id, lotId, date, participationKey])
+  const peopleByRow = participation?.key === participationKey ? participation.rows : null
+
   function selectDate(value: string) {
     if (!value || pending.length || busy) return
     setDate(value)
@@ -186,8 +195,7 @@ export function ProductionDaySheet({
     if (!previewProductionMoves([active], [move])) return
     setEdit(null)
     setError(null)
-    // En el celular cada ítem se guarda en el borrador apenas se aplica.
-    if (compact) { void change('save', [move]); return }
+    // Cada ítem se guarda en el borrador apenas se aplica (celular y escritorio).
     setPending(previous => [...previous, move])
   }
 
@@ -197,13 +205,15 @@ export function ProductionDaySheet({
     if (action === 'close' && pending.length) return
     setError(null)
     setBusy(true)
+    // Lo que se escriba mientras se guarda queda pendiente para el siguiente guardado.
+    const sent = pending.length
     try {
       const { data: next } = await changeProductionDay(order.id, currentDay, action === 'save' && data
         ? { action, packing_id: lotId, base_version: data.version, packing_version: data.current_packing_version,
           moves: [...(saved?.moves ?? []), ...pending, ...extra] }
         : action === 'discard' ? { action, packing_id: lotId } : { action: 'close' })
       setDay(next)
-      setPending([])
+      setPending(previous => action === 'save' ? previous.slice(sent) : [])
       setEdit(null)
       if (action === 'close') {
         setCloseTrigger(null)
@@ -269,8 +279,24 @@ export function ProductionDaySheet({
     setEdit({ ...edit, quantity: String(Math.min(max, Math.max(1, value))) })
   }
 
-  // En el celular, quien registra avance (planta, oficina o admin) escribe en la celda y se guarda al salir.
-  const cellEntry = compact && canRecord
+  // Quien registra avance (planta, oficina o admin) escribe en la celda y se guarda al salir, en el celular y en el escritorio.
+  const cellEntry = canRecord
+
+  // Guardado automático del borrador: cada celda o ítem aplicado se envía en cuanto no hay otro guardado en curso.
+  useEffect(() => {
+    if (cellEntry && pending.length && editable && !error) void change('save')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cellEntry, pending, editable, error])
+
+  function cellInput(row: ProgressRow, state: PieceState) {
+    if (!cellEntry || !entryOpen || state === 'pending') return null
+    return <input key={`${row.id}:${state}:${row.counts[state]}`} type="number" inputMode="numeric" pattern="[0-9]*"
+      min={row.counts[state]} max={row.quantity} step={1} placeholder={sheetHints[state]} enterKeyHint="done"
+      aria-label={`${stateLabels[state]} ${row.code}`} defaultValue={row.counts[state] || ''}
+      onFocus={event => event.currentTarget.select()}
+      onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur() }}
+      onBlur={event => commitCell(row, state, event.currentTarget)} />
+  }
 
   function commitCell(row: ProgressRow, state: PieceState, input: HTMLInputElement) {
     const raw = input.value.trim()
@@ -284,7 +310,7 @@ export function ProductionDaySheet({
     setCellNotice('')
     if (!moves.length) return
     if (!previewProductionMoves([row], moves)) { setCellNotice(`${row.code}: ese avance no es válido.`); return }
-    void change('save', moves)
+    setPending(previous => [...previous, ...moves])
   }
 
   function chooseLot(id: number, trigger: HTMLElement) {
@@ -343,15 +369,21 @@ export function ProductionDaySheet({
     </form>
   }
 
+  function peopleButton(row: ProgressRow, compactLabel = true) {
+    if (!peopleByRow || !lotId) return null
+    const count = peopleByRow[row.id]?.length ?? 0
+    return <button type="button" className={`button button--secondary ${count || !compactLabel ? 'production-day__people-action' : 'production-day__icon-action'}`}
+      aria-label={`Personal de ${row.code}${count ? ` (${count})` : ''}`} title={count ? peopleByRow[row.id].map(person => `${person.name}: ${person.quantity}`).join('\n') : 'Personal que trabajó en el código'}
+      disabled={refreshing} onClick={event => { setEdit(null); setPeopleEdit({ row, trigger: event.currentTarget }) }}>
+      <Icon name="people" />{count ? <span>{count}</span> : !compactLabel && <span>Personal</span>}</button>
+  }
+
   function rowActions(row: ProgressRow) {
     return <div className="production-day__row-actions">
-      {editable && <button type="button" className="button button--secondary" aria-label={`Editar ${row.code}`}
+      {peopleButton(row)}
+      {editable && !cellEntry && <button type="button" className="button button--secondary" aria-label={`Editar ${row.code}`}
         disabled={!states.some(state => row.counts[state] > 0 && productionTransitions[state].length)}
         onClick={event => editRow(row, event.currentTarget)}><Icon name="edit" />Editar</button>}
-      {canAssign && canEdit && !historical && <button type="button" className="button button--secondary production-day__icon-action"
-        aria-label={`Asignar personal a ${row.code}`} title="Asignar personal" disabled={busy || refreshing} onClick={event => openPersonnel(row, event.currentTarget)}>
-        <Icon name="people" />Personal
-      </button>}
       {canCorrect && !historical && <button type="button" className="button button--secondary production-day__icon-action"
         aria-label={`Cambiar piezas de ${row.code}`} title={quantityHint || 'Cambiar piezas del código'} disabled={!canChangeQuantity}
         onClick={event => setQuantityEdit({ row, trigger: event.currentTarget, value: String(row.quantity), note: '' })}><Icon name="subtract" />Piezas</button>}
@@ -359,22 +391,6 @@ export function ProductionDaySheet({
         aria-label={`Eliminar ${row.code}`} title={removeHint || 'Eliminar código'} disabled={!canRemove}
         onClick={event => setRemoval({ row, trigger: event.currentTarget })}><Icon name="trash" />Eliminar</button>}
     </div>
-  }
-
-  function openPersonnel(row: ProgressRow, trigger: HTMLButtonElement) {
-    const component = components.get(row.id)
-    setPersonSelection({ component, trigger, code: row.code })
-    setProcessId(String(component?.processes.find(process => process.progress_id != null)?.progress_id ?? ''))
-  }
-
-  function openProcess() {
-    if (!lotId || !personSelection?.component || !selectedProcess?.progress_id) return
-    const component = personSelection.component
-    setExecution({ trigger: personSelection.trigger, target: {
-      orderId: order.id, packingListId: lotId, componentId: component.id, componentCode: component.code,
-      progressId: selectedProcess.progress_id, processCode: selectedProcess.code, processName: selectedProcess.name,
-    } })
-    setPersonSelection(null)
   }
 
   function manage(mode: Parameters<Props['onManage']>[0], trigger: HTMLButtonElement) {
@@ -457,7 +473,7 @@ export function ProductionDaySheet({
       : <>
         {summary && <div className="production-day__summary"><PackingProgressBars summary={summary} report compact allStates hideCoverage /></div>}
         <h2 className="production-day__table-title">Avance por código</h2>
-        {compact && cellEntry && editable && visible.length > 0 && <p className={`production-mobile__hint${cellNotice ? ' is-error' : ''}`}
+        {cellEntry && entryOpen && visible.length > 0 && <p className={`production-mobile__hint${cellNotice ? ' is-error' : ''}`}
           role={cellNotice ? 'alert' : 'status'}>{cellNotice || 'Toca una celda y escribe cuántas piezas hay en ese estado. Se guarda al salir de la celda.'}</p>}
         {visible.length && compact ? <div className="production-mobile" role="region" aria-label="Avance por código">
           <table className="production-mobile__table">
@@ -471,14 +487,9 @@ export function ProductionDaySheet({
                   <b>{row.code}</b><small>{row.description || row.location || '–'}</small></button>
                 : <span><b>{row.code}</b><small>{row.description || row.location || '–'}</small></span>}</th>
               <td>{row.quantity}</td>
-              {sheetStates.map(state => cellEntry && editable && state !== 'pending'
+              {sheetStates.map(state => cellInput(row, state)
                 ? <td key={state} className={`production-mobile__entry${row.counts[state] > 0 ? ` production-mobile__cell--${state}` : ''}`}>
-                  <input key={`${row.id}:${state}:${row.counts[state]}`} type="number" inputMode="numeric" pattern="[0-9]*"
-                    min={row.counts[state]} max={row.quantity} step={1} placeholder={sheetHints[state]} enterKeyHint="done"
-                    aria-label={`${stateLabels[state]} ${row.code}`} defaultValue={row.counts[state] || ''} disabled={busy}
-                    onFocus={event => event.currentTarget.select()}
-                    onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur() }}
-                    onBlur={event => commitCell(row, state, event.currentTarget)} />
+                  {cellInput(row, state)}
                 </td>
                 : <td key={state} className={row.counts[state] > 0 ? `production-mobile__cell--${state}` : undefined}
                   aria-label={`${stateLabels[state]} ${row.code}: ${row.counts[state]}`}>{row.counts[state]
@@ -491,7 +502,7 @@ export function ProductionDaySheet({
           </table>
         </div> : visible.length ? <div className="production-day__sheet">
           <SharedProgressTable rows={visible} structures={data.structures ?? undefined} totals={term ? undefined : summary ?? undefined}
-            showStatus={false} grouped action={rowActions} />
+            showStatus={false} grouped action={rowActions} entry={cellInput} />
         </div> : <p className="production-day__notice" role="status">No hay códigos que coincidan con la búsqueda.</p>}
       </>)}
 
@@ -533,18 +544,6 @@ export function ProductionDaySheet({
           }}>Confirmar</button></div>
       </div>
     </Modal>}
-    {personSelection && <Modal label={`Personal · ${personSelection.code}`} onClose={() => setPersonSelection(null)} returnFocus={personSelection.trigger}>
-      <div className="production-day__dialog">
-        <h3>Asignar personal · {personSelection.code}</h3>
-        {processOptions.length > 0 ? <label>Proceso<select value={processId} onChange={event => setProcessId(event.target.value)}>
-          {processOptions.map(process => <option value={String(process.progress_id)} key={process.progress_id}>{process.name}</option>)}
-        </select></label> : <p>Este código necesita un proceso activo. Configura la ruta de fabricación y vuelve a intentarlo.</p>}
-        <div><button type="button" className="button button--secondary" onClick={() => setPersonSelection(null)}>Cerrar</button>
-          {processOptions.length ? <button type="button" className="button button--primary" disabled={!selectedProcess} onClick={openProcess}>Continuar</button>
-            : workspace.capabilities.configure_route && <button type="button" className="button button--secondary" disabled={!!pending.length}
-              onClick={() => { onManage('route', personSelection.trigger); setPersonSelection(null) }}>Configurar ruta</button>}</div>
-      </div>
-    </Modal>}
     {active && edit && editable && <Modal label={`Registrar avance · ${active.code}`} onClose={() => setEdit(null)}
       returnFocus={editTrigger ?? undefined}>
       <div className={`production-day__dialog production-day__move-dialog${compact ? ' is-compact' : ''}`}>
@@ -552,9 +551,7 @@ export function ProductionDaySheet({
         <p>{[active.description, active.location, active.profile].filter(Boolean).join(' · ')} · {active.quantity} {active.quantity === 1 ? 'pieza' : 'piezas'}</p>
         {moveEditor(active)}
         {compact && canEdit && !historical && <div className="production-day__move-extra">
-          {canAssign && <button type="button" className="button button--secondary" aria-label={`Asignar personal a ${active.code}`}
-            disabled={busy || refreshing} onClick={event => { const row = active; setEdit(null); openPersonnel(row, event.currentTarget) }}>
-            <Icon name="people" />Personal</button>}
+          {peopleButton(active, false)}
           {canCorrect && <button type="button" className="button button--secondary" aria-label={`Cambiar piezas de ${active.code}`}
             title={quantityHint} disabled={!canChangeQuantity}
             onClick={event => { const row = active; setEdit(null); setQuantityEdit({ row, trigger: event.currentTarget, value: String(row.quantity), note: '' }) }}>
@@ -601,6 +598,15 @@ export function ProductionDaySheet({
         </form>
       </Modal>
     })()}
+    {peopleEdit && lotId && peopleByRow && <ParticipationDialog orderId={order.id} lotId={lotId} date={date} dateLabel={dateLabel(date)}
+      row={peopleEdit.row} people={peopleByRow[peopleEdit.row.id] ?? []} returnFocus={peopleEdit.trigger}
+      onClose={() => setPeopleEdit(null)}
+      onSaved={people => {
+        const rowId = peopleEdit.row.id
+        setParticipation(current => current && current.key === participationKey
+          ? { ...current, rows: { ...current.rows, [rowId]: people } } : current)
+        setPeopleEdit(null)
+      }} />}
     {removal && <Modal label={`Eliminar ${removal.row.code}`} onClose={() => setRemoval(null)} returnFocus={removal.trigger} busy={busy}>
       <div className="production-day__dialog">
         <h3>Eliminar {removal.row.code}</h3>
@@ -611,7 +617,5 @@ export function ProductionDaySheet({
             {busy ? 'Eliminando…' : 'Eliminar'}</button></div>
       </div>
     </Modal>}
-    {execution && <ExecutionModal target={execution.target} returnFocus={execution.trigger} assignOnOpen
-      onChanged={onExecutionChanged} onClose={handleExecutionClose} />}
   </section>
 }

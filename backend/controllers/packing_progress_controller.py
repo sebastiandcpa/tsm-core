@@ -11,6 +11,7 @@ from services import order_progress_access as order_access
 from services import packing_progress_service as progress
 from services import packing_progress_sharing as sharing
 from services import production_day
+from services import progress_participation as participation
 from utils.production_lifecycle_guard import production_write_guard
 
 ORDER_GUEST_COOKIE_PATH = '/api/v1/shared/order-progress'
@@ -52,6 +53,29 @@ def register_packing_progress_routes(bp, api_error, permission_required):
             return failure(error)
         except (IntegrityError, OperationalError):
             return failure(progress.ProgressError('Guardado simultáneo. Recarga la jornada y vuelve a intentar.', 409))
+
+    @bp.get('/production/orders/<int:order_id>/packing-lists/<int:pl_id>/participaciones')
+    @permission_required('production.order.view')
+    def read_participation(order_id, pl_id):
+        try:
+            response = jsonify(data=participation.read(order_id, pl_id, request.args.get('date')))
+            response.headers['Cache-Control'] = 'no-store'
+            return response
+        except progress.ProgressError as error:
+            return failure(error)
+
+    @bp.put('/production/orders/<int:order_id>/packing-lists/<int:pl_id>/participaciones')
+    @permission_required('production.personnel.assign')
+    @production_write_guard('order', 'order_id')
+    def save_participation(order_id, pl_id):
+        try:
+            result = participation.replace(order_id, pl_id, request.get_json(silent=True), current_user)
+            db.session.commit()
+            return jsonify(data=result)
+        except progress.ProgressError as error:
+            return failure(error)
+        except (IntegrityError, OperationalError):
+            return failure(progress.ProgressError('Otra persona guardó el personal de este código. Recarga y vuelve a intentar.', 409))
 
     @bp.get('/production/orders/<int:order_id>/packing-lists/<int:pl_id>/avance')
     @permission_required('production.order.view')

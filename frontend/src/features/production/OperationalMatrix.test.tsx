@@ -10,6 +10,7 @@ import { SessionProvider } from '../../shared/session'
 
 // Corregir un lote (eliminar códigos o lotes) es del administrador: production.lot.correct.
 const lotCorrector = { id: 1, display_name: 'Admin', roles: ['administrador_sistema'], permissions: ['production.lot.correct'] }
+const peopleManager = { ...lotCorrector, permissions: ['production.lot.correct', 'production.personnel.assign'] }
 import { plantDate, summarizeDraft, type PackingProgress, type ProductionDay, type ProgressRow } from './packingProgress'
 import type { ProductionOrderComponent, ProductionOrderWorkspace } from './types'
 
@@ -324,8 +325,9 @@ describe('OperationalMatrix row actions', () => {
 })
 
 describe('ProductionPanel · packing list', () => {
-  function stubWorkspace(canEdit: boolean, options: { record?: boolean; twoRows?: boolean } = {}) {
+  function stubWorkspace(canEdit: boolean, options: { record?: boolean; twoRows?: boolean; routed?: boolean; people?: boolean } = {}) {
     const payload = workspace(canEdit)
+    if (options.routed) payload.components = [component(101, 'M-6')]
     payload.capabilities.structure_batches = true
     payload.capabilities.record = options.record ?? canEdit
     payload.packing_lists.push({ id: 42, name: 'PL Secundario', site: null, order: 1, version: 1, component_count: 1 })
@@ -341,6 +343,13 @@ describe('ProductionPanel · packing list', () => {
         return json({ data })
       }
       if (url === '/api/v1/production/orders/77') return json({ data: payload })
+      if (options.people && url.startsWith('/api/v1/production/orders/77/packing-lists/41/participaciones?date=')) {
+        const date = new URLSearchParams(url.split('?')[1]).get('date')
+        return json({ data: { date, rows: { '101': [
+          { personnel_id: 1, name: 'Ana Torres', active: true, quantity: 10 },
+          { personnel_id: 2, name: 'Luis Pérez', active: true, quantity: 4 }] } } })
+      }
+      if (options.people && url.startsWith('/api/v1/production/personnel?search=')) return json({ data: [{ id: 3, name: 'Marta Díaz' }] })
       if (url === '/api/v1/production/orders/77?packing_list_id=42') {
         return json({ data: { ...payload, selected_packing_list: { ...selectedPackingList, id: 42, name: 'PL Secundario' } } })
       }
@@ -374,39 +383,88 @@ describe('ProductionPanel · packing list', () => {
     return fetchMock
   }
 
-  it('opens the state sheet directly even when the order has a published route', async () => {
+  it('shows who worked on each code and opens the personnel dialog from Registro', async () => {
+    stubWorkspace(true, { people: true })
+    const actor = userEvent.setup()
+    render(<SessionProvider user={peopleManager}><MemoryRouter><ProductionPanel orderId={77} /></MemoryRouter></SessionProvider>)
+
+    const button = await screen.findByRole('button', { name: 'Personal de M-6 (2)' })
+    expect(button.getAttribute('title')).toBe('Ana Torres: 10\nLuis Pérez: 4')
+    await actor.click(button)
+    const dialog = await screen.findByRole('dialog', { name: 'Personal · M-6' })
+    expect((within(dialog).getByRole('spinbutton', { name: 'Piezas de Luis Pérez' }) as HTMLInputElement).value).toBe('4')
+    expect(await within(dialog).findByRole('button', { name: /Marta Díaz/ })).toBeTruthy()
+  })
+
+  it('does not offer personnel when the database does not support it yet', async () => {
+    stubWorkspace(true)
+    render(<SessionProvider user={peopleManager}><MemoryRouter><ProductionPanel orderId={77} /></MemoryRouter></SessionProvider>)
+    await screen.findByRole('spinbutton', { name: 'En proceso M-6' })
+    expect(screen.queryByRole('button', { name: /^Personal de M-6/ })).toBeNull()
+  })
+
+  it('fills a state cell on desktop like the phone and saves the draft by itself', async () => {
     const fetchMock = stubWorkspace(true)
     const actor = userEvent.setup()
     render(<MemoryRouter><ProductionPanel orderId={77} /></MemoryRouter>)
 
-    await actor.click(await screen.findByRole('button', { name: 'Editar M-6' }))
-    const dialog = within(screen.getByRole('dialog', { name: 'Registrar avance · M-6' }))
-    const target = within(dialog.getByRole('group', { name: '¿Hacia qué estado?' }))
-    expect(target.getAllByRole('button').map(option => option.textContent)).toEqual(['Habilitado', 'En proceso'])
-    fireEvent.change(dialog.getByRole('spinbutton', { name: 'Cantidad' }), { target: { value: '8' } })
-    await actor.click(dialog.getByRole('button', { name: 'Aplicar' }))
-    expect(within(screen.getByRole('row', { name: /M-6/ })).getByText('2')).toBeTruthy()
+    // Sin botón «Editar» ni diálogo: se toca la celda y se escribe.
+    const process = await screen.findByRole('spinbutton', { name: 'En proceso M-6' }) as HTMLInputElement
+    expect(screen.queryByRole('button', { name: 'Editar M-6' })).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('spinbutton', { name: 'Pendiente M-6' })).toBeNull()
+    await actor.click(process)
+    await actor.keyboard('8{Enter}')
+    await waitFor(() => expect(fetchMock.mock.calls.some(([input, init]) =>
+      String(input) === '/api/v1/production/orders/77/jornada' && init?.method === 'POST')).toBe(true))
+    const [, init] = fetchMock.mock.calls.find(([input, request]) =>
+      String(input) === '/api/v1/production/orders/77/jornada' && request?.method === 'POST')!
+    expect(JSON.parse(String(init!.body)).moves).toEqual([{ id: '101', from: 'pending', to: 'process', quantity: 8 }])
+    expect((await screen.findByRole('spinbutton', { name: 'En proceso M-6' }) as HTMLInputElement).value).toBe('8')
     expect(within(screen.getByRole('region', { name: 'Distribución por cantidad' })).getByText('8')).toBeTruthy()
-    expect((screen.getByRole('button', { name: 'Guardar borrador' }) as HTMLButtonElement).disabled).toBe(false)
     expect(screen.queryByRole('button', { name: 'Procesos' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Registrar avance por lote' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Acciones del elemento M-6' })).toBeNull()
-    expect(fetchMock.mock.calls.map(([input]) => String(input))).toEqual([
-      '/api/v1/production/orders/77',
-      `/api/v1/production/orders/77/jornada?date=${plantDate()}`,
-      '/api/v1/production/orders/77/packing-lists/41/avance',
-    ])
+  })
+
+  it('keeps what is typed while a save is in flight and sends it next', async () => {
+    const fetchMock = stubWorkspace(true)
+    const actor = userEvent.setup()
+    render(<MemoryRouter><ProductionPanel orderId={77} /></MemoryRouter>)
+    await actor.click(await screen.findByRole('spinbutton', { name: 'Habilitado M-6' }))
+    await actor.keyboard('2')
+    // Pasa directo a otra celda: el primer guardado sale y el segundo valor espera su turno.
+    await actor.click(screen.getByRole('spinbutton', { name: 'Listo M-6' }))
+    await actor.keyboard('3{Enter}')
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([input, init]) =>
+      String(input) === '/api/v1/production/orders/77/jornada' && init?.method === 'POST')).toHaveLength(2))
+    const last = fetchMock.mock.calls.filter(([input, init]) =>
+      String(input) === '/api/v1/production/orders/77/jornada' && init?.method === 'POST').at(-1)!
+    const moves = JSON.parse(String(last[1]!.body)).moves
+    expect(moves[0]).toEqual({ id: '101', from: 'pending', to: 'enabled', quantity: 2 })
+    const intoReady = moves.filter((move: { to: string }) => move.to === 'ready')
+    expect(intoReady.reduce((total: number, move: { quantity: number }) => total + move.quantity, 0)).toBe(3)
   })
 
   it('lets the plant record the day without managing production', async () => {
     stubWorkspace(false, { record: true })
     render(<MemoryRouter><ProductionPanel orderId={77} /></MemoryRouter>)
-    expect(await screen.findByRole('button', { name: 'Editar M-6' })).toBeTruthy()
+    expect(await screen.findByRole('spinbutton', { name: 'Listo M-6' })).toBeTruthy()
     expect(screen.queryByText('Gestionar producción')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Eliminar M-6' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Asignar personal a M-6' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Guardar borrador' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Guardar avance del día' })).toBeTruthy()
+  })
+
+  it('no longer offers route-based Personal assignment in the daily sheet', async () => {
+    stubWorkspace(true, { twoRows: true, routed: true })
+    const assigner = { ...lotCorrector, permissions: ['production.lot.correct', 'production.personnel.assign'] }
+    render(<SessionProvider user={assigner}><MemoryRouter><ProductionPanel orderId={77} /></MemoryRouter></SessionProvider>)
+    expect(await screen.findByRole('button', { name: 'Eliminar M-6' })).toBeTruthy()
+    // Las rutas eran del flujo anterior: la hoja diaria ya no ofrece asignar personal por proceso.
+    expect(screen.queryByRole('button', { name: 'Asignar personal a M-6' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Cambiar piezas de M-6' })).toBeTruthy()
   })
 
   it('removes a code from the control so it stops counting in totals', async () => {
