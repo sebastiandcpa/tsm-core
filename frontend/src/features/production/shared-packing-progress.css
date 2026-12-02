@@ -122,6 +122,11 @@
 }
 .progress-sheet__cell input:focus-visible { outline: 2px solid #1d5ead; outline-offset: 1px; }
 .progress-sheet__cell input::placeholder { color: #5c7286; opacity: 1; }
+.progress-sheet__cell--pending { background: #fae3e1; color: #822826; font-weight: 700; }
+.progress-sheet__cell--enabled, .progress-sheet__cell--process { background: #e3effb; }
+.progress-sheet__cell--ready { background: #ffedb3; }
+.progress-sheet__cell--galvanized { background: #eee7fa; }
+.progress-sheet__cell--complete { background: #dff1e7; }
 .progress-sheet__cell[class*="progress-sheet__cell--"] input { background: #ffffff8c; }
 .progress-sheet__invalid :is(td, th) { box-shadow: inset 0 -2px #b4282e; }
 .progress-sheet__save { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 10px 0 2px; }
@@ -138,6 +143,12 @@
 .progress-sheet .packing-progress__bar span[data-label]::after {
   content: attr(data-label); color: #fff; font-size: .68rem; font-weight: 750; white-space: nowrap;
 }
+.progress-sheet .packing-progress__pending { background: #be3835; }
+.progress-sheet .packing-progress__fabrication { background: #1e5db5; }
+.progress-sheet .packing-progress__ready { background: #dbab29; }
+.progress-sheet .packing-progress__bar .packing-progress__ready[data-label]::after { color: #282104; }
+.progress-sheet .packing-progress__galvanized { background: #6e4eb0; }
+.progress-sheet .packing-progress__complete { background: #087d61; }
 .progress-sheet .packing-progress__keys { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px 10px; }
 .progress-sheet .packing-progress__keys > span {
   display: flex; align-items: center; flex-wrap: wrap; column-gap: 5px; line-height: 1.35; font-size: .78rem;

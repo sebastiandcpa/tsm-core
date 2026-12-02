@@ -156,6 +156,9 @@ html .app-shell:has(.production-day-page) { background: light-dark(#fff, var(--t
 .packing-progress__bars--compact h3 { margin: 0; font-size: clamp(1.0625rem, .65rem + .55vw, 1.375rem); }
 .packing-progress__bars--compact strong { font-size: clamp(1.125rem, .7rem + .65vw, 1.5rem); white-space: nowrap; }
 .packing-progress__bars--compact .packing-progress__bar { height: 12px; margin-block: 9px 8px; border-radius: 999px; background: var(--tsm-bg-track); }
+.packing-progress__bars--compact .packing-progress__pending { background-color: var(--day-pending); }
+.packing-progress__bars--compact .packing-progress__fabrication { background-color: var(--day-production); }
+.packing-progress__bars--compact .packing-progress__ready { background-color: var(--day-ready); }
 .packing-progress__bars--compact .packing-progress__keys { gap: 5px 16px; font-size: clamp(.875rem, .57rem + .49vw, 1.125rem); }
 .packing-progress__bars--compact .packing-progress__keys span { display: inline-flex; flex: 1 0 auto; gap: 8px; }
 .packing-progress__bars--compact .packing-progress__keys i { width: 12px; height: 12px; border-radius: 3px; }
@@ -339,7 +342,11 @@ html .app-shell:has(.production-day-page) { background: light-dark(#fff, var(--t
 .production-day__sheet .progress-sheet__numeric { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .production-day__sheet .progress-sheet__row-note { display: block; color: var(--day-muted); font-size: .8125rem; }
 .production-day__sheet .progress-sheet__cell { min-width: 58px; font-weight: 600; }
+.production-day__sheet .progress-sheet__cell--pending { background: light-dark(#fbe4e1, #4a2a2a); color: light-dark(#8a2622, #ffb4ab); font-weight: 750; }
 .production-day__sheet :is(.progress-sheet__cell--enabled, .progress-sheet__cell--process) { background: light-dark(#e2eefb, #1f3557); color: light-dark(#14417a, #a9c8ff); }
+.production-day__sheet .progress-sheet__cell--ready { background: light-dark(#fff0bf, #4a3d18); color: light-dark(#6d5200, #ffdc7a); }
+.production-day__sheet .progress-sheet__cell--galvanized { background: light-dark(#efe7fb, #352a4d); color: light-dark(#4f2b8f, #d3bcff); }
+.production-day__sheet .progress-sheet__cell--complete { background: light-dark(#dff2e7, #1f4030); color: light-dark(#14633b, #9be0b7); }
 .production-day__sheet .progress-sheet__table tfoot :is(th, td) {
   background: var(--sheet-total); font-weight: 750; text-align: center; border-top: 2px solid var(--sheet-head);
 }
