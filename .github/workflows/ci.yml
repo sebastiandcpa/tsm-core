@@ -398,6 +398,7 @@ jobs:
             -e APP_ENV=test \
             -e SECRET_KEY=container-ci-only-secret-key-with-more-than-32-characters \
             -e DATABASE_URL=postgresql://postgres:postgres@host.docker.internal:5432/tsm_container_test \
+            -e DB_SSLMODE=disable \
             tsm-core-api:ci python scripts/create_bootstrap_admin.py
       - uses: actions/setup-node@v4
         with:
