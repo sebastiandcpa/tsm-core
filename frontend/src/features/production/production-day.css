@@ -525,7 +525,8 @@ html .app-shell:has(.production-day-page) { background: light-dark(#fff, var(--t
     min-height: 28px; height: 28px; gap: 5px; padding: 0 9px; border-radius: 7px; font-size: .75rem; font-weight: 600;
   }
   .production-day__sheet .production-day__row-actions .button svg { width: 14px; height: 14px; }
-  .production-day__sheet .production-day__row-actions .production-day__icon-action { width: 28px; min-width: 28px; padding: 0; justify-content: center; font-size: 0; }
+  /* Sólo ícono: el texto queda en 0 px, así que sin separación (gap) para que el ícono quede centrado. */
+  .production-day__sheet .production-day__row-actions .production-day__icon-action { flex: none; width: 28px; min-width: 28px; gap: 0; padding: 0; justify-content: center; font-size: 0; }
   .production-day__sheet .production-day__row-actions .production-day__remove:not(:disabled):hover { border-color: var(--tsm-danger-border, #f1b4b4); background: var(--tsm-danger-bg, #fdeaea); color: var(--tsm-danger-fg, #bc2b2b); }
 }
 
