@@ -70,15 +70,16 @@ describe('Avance · informe general de avance (TSM-PR-FOR-01)', () => {
 describe('Avance · último guardado', () => {
   it('muestra la hora del avance del día publicado y del borrador abierto', async () => {
     const saved = { ...progress, last_saved: {
-      published: { at: '2026-12-01T21:05:00Z', date: '2026-12-01', kind: 'save', user: 'Sebastian' },
-      draft: { at: '2026-12-02T16:16:00Z', date: '2026-12-02' },
+      published: { at: '2026-12-01T21:05:00Z', date: '2026-12-01', kind: 'save', user: 'Sebastian',
+        change: { code: '1ET-5', from: 'enabled', to: 'process', quantity: 2, codes: 4 } },
+      draft: { at: '2026-12-02T16:16:00Z', date: '2026-12-02', change: { code: 'X0-01', from: 'enabled', to: 'process', quantity: 3, codes: 1 } },
     } }
     vi.stubGlobal('fetch', vi.fn(async () => json({ data: saved })))
     renderAvance([])
 
     const status = (await screen.findByRole('list', { name: 'Último guardado del avance' })).textContent!.replace(/\s+/g, ' ')
-    expect(status).toContain('Avance del día 01/12/2026 guardado a las 16:05 por Sebastian')
-    expect(status).toContain('Borrador del 02/12/2026 guardado a las 11:16 · aún sin cerrar la jornada')
+    expect(status).toContain('Avance del día 01/12/2026 guardado a las 16:05 por Sebastian · último cambio: 1ET-5 de Habilitado a En proceso (2 und.) y 3 códigos más')
+    expect(status).toContain('Borrador del 02/12/2026 guardado a las 11:16 · último cambio: X0-01 de Habilitado a En proceso (3 und.) · aún sin cerrar la jornada')
   })
 
   it('indica el día en que se guardó si no coincide con el del avance', async () => {

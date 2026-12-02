@@ -11,7 +11,7 @@ import { OrderProgressAccessPanel } from '../../production/components/OrderProgr
 import { formatProgressNumber as format } from '../../production/components/PackingProgressBars'
 import {
   downloadProgressReport, getPackingProgress, plantDate, progressDocument, stateLabels,
-  type PackingProgress, type PieceState, type ProgressLastSaved, type ProgressSummary, type SharedProgressRow,
+  type PackingProgress, type PieceState, type ProgressChange, type ProgressLastSaved, type ProgressSummary, type SharedProgressRow,
 } from '../../production/packingProgress'
 import type { WorkspaceLot } from '../types'
 
@@ -43,7 +43,14 @@ function savedMoment(at: string, workDate: string) {
   return day === workDate ? time : `el ${dayLabel(day)} ${time}`
 }
 
-/** Cuándo se guardó por última vez el avance del lote (publicado y borrador), para la OT y su enlace. */
+/** «último cambio: 1ET-5 de Habilitado a En proceso (2 und.) y 3 códigos más». */
+function changeText(change?: ProgressChange | null) {
+  if (!change) return ''
+  const more = change.codes > 1 ? ` y ${change.codes - 1} ${change.codes === 2 ? 'código más' : 'códigos más'}` : ''
+  return ` · último cambio: ${change.code} de ${stateLabels[change.from] ?? change.from} a ${stateLabels[change.to] ?? change.to} (${format(change.quantity, 0)} und.)${more}`
+}
+
+/** Cuándo se guardó por última vez el avance del lote (publicado y borrador) y qué cambió, para la OT y su enlace. */
 export function ProgressSaveStatus({ saved }: { saved?: ProgressLastSaved | null }) {
   const published = saved?.published
   const draft = saved?.draft
@@ -52,12 +59,12 @@ export function ProgressSaveStatus({ saved }: { saved?: ProgressLastSaved | null
     {published && <li>
       <i className="ot-progress__saved-mark ot-progress__saved-mark--published" aria-hidden="true" />
       <strong>{published.kind === 'reconcile' ? 'Revisión del packing list' : 'Avance del día'} {dayLabel(published.date)}</strong>
-      {' '}<span>guardado {savedMoment(published.at, published.date)}{published.user ? ` por ${published.user}` : ''}</span>
+      {' '}<span>guardado {savedMoment(published.at, published.date)}{published.user ? ` por ${published.user}` : ''}{changeText(published.change)}</span>
     </li>}
     {draft && <li>
       <i className="ot-progress__saved-mark ot-progress__saved-mark--draft" aria-hidden="true" />
       <strong>Borrador del {dayLabel(draft.date)}</strong>
-      {' '}<span>guardado {savedMoment(draft.at, draft.date)} · aún sin cerrar la jornada</span>
+      {' '}<span>guardado {savedMoment(draft.at, draft.date)}{changeText(draft.change)} · aún sin cerrar la jornada</span>
     </li>}
   </ul>
 }

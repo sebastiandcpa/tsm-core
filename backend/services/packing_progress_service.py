@@ -188,14 +188,50 @@ def _stamp(moment):
     return moment.isoformat() + 'Z'
 
 
-def last_saved(order_id, pl_id, shown_event, *, include_draft=True):
+def _event_change(event):
+    """El cambio que registró un evento: el código que más piezas movió, de qué estado a cuál.
+
+    Sin estado previo (distribución inicial) las piezas parten de Pendiente. Devuelve también
+    cuántos códigos cambiaron, para decir «y N más».
+    """
+    before = {row['id']: row['counts'] for row in ((event.before or {}).get('rows') or [])}
+    changed = []
+    for row in (event.after or {}).get('rows') or []:
+        old = before.get(row['id']) or {state: (row.get('quantity') or 0) if state == 'pending' else 0 for state in STATES}
+        delta = {state: (row['counts'].get(state) or 0) - (old.get(state) or 0) for state in STATES}
+        if any(delta.values()):
+            source = min(STATES, key=lambda state: delta[state])
+            target = max(STATES, key=lambda state: delta[state])
+            moved = delta[target]
+            if moved > 0 and delta[source] < 0:
+                changed.append(dict(code=row['code'], **{'from': source, 'to': target, 'quantity': moved}))
+    if not changed:
+        return None
+    main = max(changed, key=lambda item: item['quantity'])
+    return dict(main, codes=len(changed))
+
+
+def _draft_change(draft, rows):
+    """El último movimiento del borrador, con el código de la fila."""
+    moves = draft.get('moves') or []
+    if not moves or not isinstance(moves[-1], dict):
+        return None
+    move = moves[-1]
+    code = next((row['code'] for row in rows if row['id'] == move.get('id')), move.get('id'))
+    return dict(code=code, **{'from': move.get('from'), 'to': move.get('to'), 'quantity': move.get('quantity')},
+                codes=len({item.get('id') for item in moves if isinstance(item, dict)}))
+
+
+def last_saved(order_id, pl_id, shown_event, *, include_draft=True, rows=()):
     """Cuándo se guardó por última vez el avance del lote: lo publicado y, si hay, el borrador abierto.
 
     ``shown_event`` es el evento que produjo lo que se está viendo (el último, o el del corte).
-    El borrador es de la jornada de la OT; se informa sólo su fecha y hora, nunca su contenido.
+    Cada uno lleva su último cambio (código y estados). El borrador es de la jornada de la OT;
+    el enlace compartido sólo muestra su fecha y hora.
     """
     published = dict(at=_stamp(shown_event.registered_at), date=shown_event.effective_date.isoformat(),
-                     kind=shown_event.kind, user=shown_event.actor_name) if shown_event else None
+                     kind=shown_event.kind, user=shown_event.actor_name,
+                     change=_event_change(shown_event)) if shown_event else None
     draft = None
     if include_draft and get_schema_capabilities().supports_production_days:
         key = str(pl_id)
@@ -204,7 +240,7 @@ def last_saved(order_id, pl_id, shown_event, *, include_draft=True):
         if journal is not None:
             saved_at = journal.drafts[key].get('saved_at')
             draft = dict(at=saved_at if isinstance(saved_at, str) else _stamp(journal.updated_at),
-                         date=journal.work_date.isoformat())
+                         date=journal.work_date.isoformat(), change=_draft_change(journal.drafts[key], rows))
     return dict(published=published, draft=draft)
 
 
@@ -235,7 +271,8 @@ def read(order_id, pl_id, as_of=None, *, include_source=True):
         structures=units if type(units) is int and 1 <= units <= 100000 else None,
         order=order.ot, packing_name=packing.nombre, site=packing.site or '',
         reconciliation=changes, summary=summarize(data['rows']),
-        last_saved=last_saved(order.item, pl_id, shown_event, include_draft=not as_of),
+        last_saved=last_saved(order.item, pl_id, shown_event, include_draft=not as_of,
+                              rows=(control.rows if control else source)),
         history=[dict(id=e.id, version=e.version, kind=e.kind, date=e.effective_date.isoformat(),
             registered_at=e.registered_at.isoformat(), user=e.actor_name, observation=e.observation,
             before=e.before, after=e.after) for e in events])

@@ -30,9 +30,11 @@ export interface ProgressSummary {
 }
 export interface ProgressSnapshot { rows: ProgressRow[]; client: string; packing_version: number }
 /** Último guardado del lote: el avance publicado que se ve y, si hay, el borrador abierto de la jornada. */
+/** El código que más piezas movió en ese guardado; ``codes`` cuenta todos los que cambiaron. */
+export interface ProgressChange { code: string; from: PieceState; to: PieceState; quantity: number; codes: number }
 export interface ProgressLastSaved {
-  published: { at: string; date: string; kind: string; user?: string } | null
-  draft: { at: string; date: string } | null
+  published: { at: string; date: string; kind: string; user?: string; change?: ProgressChange | null } | null
+  draft: { at: string; date: string; change?: ProgressChange | null } | null
 }
 export interface PackingProgress extends ProgressSnapshot {
   version: number; initialized: boolean; exists_at_date: boolean; current_packing_version: number
