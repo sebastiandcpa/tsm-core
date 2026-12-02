@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { PhotoLightbox, resetPhotoPreviewCacheForTests } from './components/PhotoLightbox'
+import { PhotoLightbox } from './components/PhotoLightbox'
 import type { WorkspacePhoto } from './types'
 import { ICON_PATHS } from '../../shared/ui/icon-paths'
 
@@ -39,54 +39,48 @@ function renderLightbox(overrides: Partial<Parameters<typeof PhotoLightbox>[0]> 
 
 afterEach(() => {
   cleanup()
-  resetPhotoPreviewCacheForTests()
   vi.unstubAllGlobals()
 })
 
 describe('inline photo viewer', () => {
-  it('loads a 1024 preview before revealing the original', () => {
+  it('shows the loading cascade, not a small preview, until the large photo is ready', () => {
+    const requested: string[] = []
+    class MockImage {
+      decoding = ''
+      set src(value: string) { requested.push(value) }
+    }
+    vi.stubGlobal('Image', MockImage)
     renderLightbox()
 
     const dialog = screen.getByRole('dialog', { name: 'izaje.jpg' })
-    const preview = dialog.querySelector<HTMLImageElement>('.photo-lightbox__preview')
     const full = dialog.querySelector<HTMLImageElement>('.photo-lightbox__full')
-
-    expect(preview?.getAttribute('src')).toBe('/seguimiento/fotos/91/miniatura?s=1024')
+    expect(dialog.querySelector('.photo-lightbox__preview')).toBeNull()
+    expect(dialog.querySelectorAll('img')).toHaveLength(1)
     expect(full?.getAttribute('src')).toBe('/seguimiento/fotos/91/imagen')
     expect(full?.className).not.toContain('is-ready')
     const waiting = screen.getByRole('status', { name: 'Preparando fotografía' })
     expect(waiting.className).toContain('cascade-loader')
     expect(waiting.querySelectorAll('i')).toHaveLength(3)
     expect(waiting.closest('.photo-lightbox__loading')?.textContent).toContain('Cargando fotografía')
-
-    fireEvent.load(preview as HTMLImageElement)
-    expect(preview?.className).toContain('is-ready')
-    expect(screen.queryByRole('status', { name: 'Preparando fotografía' })).toBeNull()
+    // Ni miniaturas ni originales de las fotos vecinas se piden por adelantado.
+    expect(requested).toEqual([])
 
     fireEvent.load(full as HTMLImageElement)
     expect(dialog.querySelector('.photo-lightbox__full')?.className).toContain('is-ready')
+    expect(screen.queryByRole('status', { name: 'Preparando fotografía' })).toBeNull()
+    expect(document.querySelectorAll('.cascade-loader')).toHaveLength(0)
   })
 
-  it('preloads only bounded neighbor previews and never neighbor originals', () => {
-    const preloaded: string[] = []
-    class MockImage {
-      decoding = ''
-      set src(value: string) { preloaded.push(value) }
-    }
-    vi.stubGlobal('Image', MockImage)
-    const extended = [
-      ...photos,
-      { ...photos[0], id: 93, name: 'soldadura.jpg', image_url: '/seguimiento/fotos/93/imagen', thumbnail_url: '/seguimiento/fotos/93/miniatura' },
-      { ...photos[0], id: 94, name: 'acabado.jpg', image_url: '/seguimiento/fotos/94/imagen', thumbnail_url: '/seguimiento/fotos/94/miniatura' },
-    ]
+  it('goes back to the loading cascade when moving to another photo', async () => {
+    const actor = userEvent.setup()
+    renderLightbox()
+    fireEvent.load(screen.getByAltText('izaje.jpg'))
+    expect(screen.queryByRole('status', { name: 'Preparando fotografía' })).toBeNull()
 
-    renderLightbox({ photos: extended })
-
-    expect(preloaded).toEqual([
-      '/seguimiento/fotos/94/miniatura?s=1024',
-      '/seguimiento/fotos/92/miniatura?s=1024',
-    ])
-    expect(preloaded.some((url) => url.endsWith('/imagen'))).toBe(false)
+    await actor.click(screen.getByRole('button', { name: 'Fotografía siguiente' }))
+    expect(screen.getByRole('status', { name: 'Preparando fotografía' })).toBeTruthy()
+    fireEvent.load(screen.getByAltText('armado.jpg'))
+    expect(screen.queryByRole('status', { name: 'Preparando fotografía' })).toBeNull()
   })
 
   it('stays inside the application and offers the original for download', () => {
@@ -231,20 +225,5 @@ describe('lightbox media stage', () => {
 
     expect(css).toContain('max-height: min(72vh, 700px)')
     expect(css).not.toContain('max-height: calc(100dvh - 98px)')
-  })
-
-  it('removes every loading cue as soon as a readable preview is visible', () => {
-    renderLightbox()
-    const dialog = screen.getByRole('dialog', { name: 'izaje.jpg' })
-    const preview = dialog.querySelector<HTMLImageElement>('.photo-lightbox__preview')
-
-    fireEvent.load(preview as HTMLImageElement)
-    expect(screen.queryByRole('status', { name: 'Preparando fotografía' })).toBeNull()
-    expect(screen.queryByRole('status', { name: 'Cargando la fotografía original' })).toBeNull()
-    expect(document.querySelectorAll('.cascade-loader')).toHaveLength(0)
-    expect(document.querySelector('.photo-lightbox__refining')).toBeNull()
-
-    fireEvent.load(screen.getByAltText('izaje.jpg'))
-    expect(screen.queryByRole('status', { name: 'Cargando la fotografía original' })).toBeNull()
   })
 })

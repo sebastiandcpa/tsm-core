@@ -17,52 +17,17 @@ function formatCaptured(photo: WorkspacePhoto) {
   return new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeStyle: 'short' }).format(date)
 }
 
-const previewCache = new Set<string>()
-const PREVIEW_CACHE_LIMIT = 24
-
-export function lightboxPreviewUrl(photo: WorkspacePhoto) {
-  if (!photo.thumbnail_url) return null
-  if (/([?&])s=\d+/.test(photo.thumbnail_url)) {
-    return photo.thumbnail_url.replace(/([?&])s=\d+/, '$1s=1024')
-  }
-  const separator = photo.thumbnail_url.includes('?') ? '&' : '?'
-  return `${photo.thumbnail_url}${separator}s=1024`
-}
-
-function rememberPreview(url: string | null) {
-  if (!url || previewCache.has(url)) return false
-  previewCache.add(url)
-  if (previewCache.size > PREVIEW_CACHE_LIMIT) {
-    previewCache.delete(previewCache.values().next().value as string)
-  }
-  return true
-}
-
-function preloadPreview(url: string | null) {
-  if (!rememberPreview(url) || !url || typeof Image === 'undefined') return
-  const image = new Image()
-  image.decoding = 'async'
-  image.src = url
-}
-
-export function resetPhotoPreviewCacheForTests() {
-  previewCache.clear()
-}
-
 export function PhotoLightbox({
   photos,
   startId,
   returnFocus,
   onClose,
-  previewOf = lightboxPreviewUrl,
   onShow,
 }: {
   photos: WorkspacePhoto[]
   startId: WorkspacePhoto['id']
   returnFocus?: HTMLElement | null
   onClose: () => void
-  /** Where the quick preview comes from (the shared link hands over blob URLs). */
-  previewOf?: (photo: WorkspacePhoto) => string | null
   /** Told which photograph is on screen, so a caller can fetch its original. */
   onShow?: (photo: WorkspacePhoto) => void
 }) {
@@ -72,27 +37,18 @@ export function PhotoLightbox({
   const [index, setIndex] = useState(startIndex)
   const [fullLoaded, setFullLoaded] = useState(false)
   const [fullFailed, setFullFailed] = useState(false)
-  const [previewLoaded, setPreviewLoaded] = useState(false)
-  const [previewFailed, setPreviewFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
 
   const photo = photos[index]
   const total = photos.length
-  const preview = photo ? previewOf(photo) : null
 
   const go = useCallback((step: number) => {
     if (total < 2) return
     setFullLoaded(false)
     setFullFailed(false)
-    setPreviewLoaded(false)
-    setPreviewFailed(false)
     setAttempt(0)
     setIndex((current) => (current + step + total) % total)
   }, [total])
-
-  useEffect(() => {
-    rememberPreview(preview)
-  }, [preview])
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow
@@ -131,14 +87,6 @@ export function PhotoLightbox({
       returnFocus?.focus({ preventScroll: true })
     }
   }, [go, onClose, returnFocus])
-
-  useEffect(() => {
-    if (total < 2) return
-    const previous = photos[(index - 1 + total) % total]
-    const next = photos[(index + 1) % total]
-    if (previous) preloadPreview(previewOf(previous))
-    if (next && previous && next.id !== previous.id) preloadPreview(previewOf(next))
-  }, [index, photos, total, previewOf])
 
   const shownId = photo?.id
   useEffect(() => {
@@ -195,22 +143,12 @@ export function PhotoLightbox({
         ><Icon name="chevronLeft" /></button>}
 
         <div className="photo-lightbox__frame">
-          {!fullLoaded && !previewLoaded && !fullFailed && (
+          {/* Sin vista intermedia: la cascada de carga hasta que la foto grande esté lista. */}
+          {!fullLoaded && !fullFailed && (
             <div className="photo-lightbox__loading">
               <span aria-hidden="true">Cargando fotografía</span>
               <MediaWave label="Preparando fotografía" className="photo-lightbox__wave" />
             </div>
-          )}
-          {preview && !fullLoaded && !previewFailed && (
-            <img
-              className={`photo-lightbox__preview ${previewLoaded ? 'is-ready' : ''}`}
-              src={preview}
-              alt=""
-              aria-hidden="true"
-              decoding="async"
-              onLoad={() => setPreviewLoaded(true)}
-              onError={() => setPreviewFailed(true)}
-            />
           )}
           {!fullFailed && photo.image_url && (
             <img

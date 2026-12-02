@@ -410,7 +410,6 @@ function SharedPhotos({ invitation, photos }: { invitation: string; photos: Shar
     effective_date: photo.date, capture_date: photo.capture_date, updated_at: photo.updated_at,
     date_source: photo.date_source, uploaded_by: photo.uploaded_by,
   })), [photos, full])
-  const previewOf = useCallback((photo: WorkspacePhoto) => thumbs[Number(photo.id)] ?? null, [thumbs])
   const onShow = useCallback((photo: WorkspacePhoto) => load(Number(photo.id), 'image'), [load])
 
   const days = groupByBusinessDay(photos, photo => photo.date)
@@ -436,7 +435,7 @@ function SharedPhotos({ invitation, photos }: { invitation: string; photos: Shar
       })}</div>
     </details>)}
     {open && <PhotoLightbox photos={viewerPhotos} startId={open.id} returnFocus={open.trigger}
-      previewOf={previewOf} onShow={onShow} onClose={() => setOpen(null)} />}
+      onShow={onShow} onClose={() => setOpen(null)} />}
   </div>
 }
 
