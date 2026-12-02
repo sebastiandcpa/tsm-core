@@ -19,6 +19,7 @@ def test_draft_is_private_and_close_publishes_each_lot(app, ids, login, migrated
     assert session.get(route).json['data']['drafts'][str(ids['packing_list'])]['moves'] == valid_moves
     assert not session.get(path(ids)).json['data']['exists_at_date']
     assert session.post(route, json={**base, 'moves': valid_moves}).status_code == 409
+    grant(app, ids, keys=('administrador_sistema',))  # archivar un lote es del administrador
     assert session.delete(f"/api/produccion/packing_lists/{ids['packing_list']}").status_code == 409
 
     created = session.post('/api/produccion/packing_lists', json={'ot_id': ids['ot'], 'nombre': 'Lote nuevo', 'site': 'Taller'})

@@ -177,8 +177,8 @@ def test_tracking_and_production_expose_the_new_photo_workflow(app, client, logi
     assert report.status_code == 400  # Authorized; requires a real selection.
     assert report.get_json()['error']['code'] == 'MISSING_SELECTION'
 
-    login('viewer')
-    assert client.get(f"/api/seguimiento/{ids['ot']}").status_code == 200
+    login('viewer')  # produccion_planta: desde 20261201_0105 no entra al seguimiento de la OT
+    assert client.get(f"/api/seguimiento/{ids['ot']}").status_code == 403
     assert client.post(f"/api/v1/production/orders/{ids['ot']}/photo-report", json={'selected_images': []}).status_code == 403
 
 

@@ -77,7 +77,8 @@ def test_packing_list_create_succeeds_without_a_csrf_token(app, client, ids, log
 
 
 def test_packing_list_rename_and_archive_without_a_csrf_token(app, client, ids, login):
-    _assign(app, ids, 'produccion_oficina')
+    # Archivar un lote es del administrador (production.lot.correct).
+    _assign(app, ids, 'administrador_sistema')
     session = login('admin')
     created = session.post('/api/produccion/packing_lists', json={
         'ot_id': ids['ot'], 'nombre': 'PL renombrable',
@@ -253,7 +254,7 @@ def test_archiving_renumbers_without_colliding_with_archived_orders(
     renumbering was computed only from the survivors, so it collided with the
     order just assigned to the archived row and the request failed with 500.
     """
-    _assign(app, ids, 'produccion_oficina')
+    _assign(app, ids, 'administrador_sistema')  # archivar es del administrador
     session = login('admin')
 
     created = []

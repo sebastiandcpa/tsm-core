@@ -131,7 +131,6 @@ def test_terminal_ot_blocks_legacy_and_new_production_writes(app, client, login,
     requests = [
         ('post', '/api/produccion/packing_lists', {'ot_id': ids['ot'], 'nombre': 'Otro'}),
         ('put', f'/api/produccion/packing_lists/{ids["packing_list"]}', {'nombre': 'Otro'}),
-        ('delete', f'/api/produccion/packing_lists/{ids["packing_list"]}', {}),
         ('post', '/api/produccion/packing_lists/reordenar', {'orden': [ids['packing_list']]}),
         ('post', '/api/produccion/importar', {'pl_id': ids['packing_list']}),
         ('post', '/api/produccion/actualizar_celda', {'id': ids['component'], 'campo': 'hab_real', 'valor': 4, 'expected_version': 1}),
@@ -142,6 +141,10 @@ def test_terminal_ot_blocks_legacy_and_new_production_writes(app, client, login,
     for method, url, data in requests:
         response = getattr(client, method)(url, json=data)
         assert response.status_code == 409, (url, response.get_json())
+    # Archivar un lote es del administrador; también lo frena una OT terminada.
+    login('admin')
+    archived = client.delete(f'/api/produccion/packing_lists/{ids["packing_list"]}')
+    assert archived.status_code == 409, archived.get_json()
     with app.app_context():
         assert db.session.get(CatalogoOTV5, ids['ot']).estado_operacional == state
 
