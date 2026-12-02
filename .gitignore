@@ -80,3 +80,10 @@ backend/scripts/attendance_agent_state.json
 
 # Volcados de base de datos: llevan datos reales.
 backups/
+
+# Perfil de navegador de QA y salidas de consola pegadas por error (TSM-REPO-001)
+.impeccable/review/chrome-qa-profile/
+
+# Resultados de Playwright (TSM-QA-002)
+frontend/test-results/
+frontend/playwright-report/
