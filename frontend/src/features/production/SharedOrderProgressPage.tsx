@@ -17,7 +17,7 @@ import { PhotoLightbox } from '../orders/components/PhotoLightbox'
 import { NO_THUMBNAIL, ReportCards } from '../orders/components/ReportCards'
 import { DocumentLightbox, type LightboxDocument } from '../orders/components/DocumentLightbox'
 import type { OrderSummary, WorkspacePhoto } from '../orders/types'
-import { OrderDetailHeader, OrderDetailIndicators, OrderDetailPhoto, OrderDetailPhotoViewer, OrderDetailReview, OrderDetailTabs, orderDetailTabs, type OrderDetailSection } from '../orders/components/OrderDetailChrome'
+import { OrderDetailHeader, OrderDetailIndicators, OrderDetailPhoto, OrderDetailPhotoViewer, OrderDetailReview, OrderDetailTabs, generalProgress, orderDetailTabs, type OrderDetailSection } from '../orders/components/OrderDetailChrome'
 import { OrderMotionIcon } from '../orders/components/OrderMotionIcon'
 import { OrderPackingSheet, ProgressSaveStatus } from '../orders/components/OrderPackingProgress'
 import { reportClock } from './components/SharedProgressReport'
@@ -203,7 +203,8 @@ function SharedDetail({ invitation, name, detail, data, date, onDate, onPacking,
     return () => { controller.abort(); if (url) URL.revokeObjectURL(url); setCoverUrl('') }
   }, [invitation, detail.cover?.version])
 
-  const indicators = { progress: detail.progress, lots: detail.lots, completed: detail.completed,
+  const general = generalProgress(detail.progress, detail.packing)
+  const indicators = { progress: general.progress, byWeight: general.byWeight, lots: detail.lots, completed: detail.completed,
     total: detail.total, personnel: detail.personnel.length }
   const review = <OrderDetailReview statistics={<OrderDetailIndicators {...indicators} packing={detail.packing} />}
     history={<SharedEvents events={detail.history} empty="Sin cambios registrados." />}

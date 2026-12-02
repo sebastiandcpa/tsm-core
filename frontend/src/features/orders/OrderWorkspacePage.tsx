@@ -13,7 +13,7 @@ import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { CoverEditor, DEFAULT_HEADER_COVER, type HeaderCover } from './components/OrderEditorialHeader'
 import { OrderPackingProgress, OrderShareAction } from './components/OrderPackingProgress'
 import { OrderMotionIcon } from './components/OrderMotionIcon'
-import { OrderDetailHeader, OrderDetailIndicators, OrderDetailPhoto, OrderDetailPhotoViewer, OrderDetailReview, OrderDetailTabs, orderDetailTabs, type OrderDetailSection } from './components/OrderDetailChrome'
+import { OrderDetailHeader, OrderDetailIndicators, OrderDetailPhoto, OrderDetailPhotoViewer, OrderDetailReview, OrderDetailTabs, generalProgress, orderDetailTabs, type OrderDetailSection } from './components/OrderDetailChrome'
 import { saveOrderHeaderPhoto } from './api'
 import { OrderHistoryList } from './components/OrderHistoryList'
 import { OrderIncidentList } from './components/OrderIncidentList'
@@ -888,10 +888,11 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
     </div>
   </>
 
+  const general = generalProgress(tracking.overall_progress, tracking.packing_metrics)
   const headerData: OrderHeaderPresentation = {
     simpleSummary: order.production_mode === 'SIMPLE' ? order.simple_summary : null,
     number: order.number, status: order.status || 'Sin estado', client: order.client || 'Sin cliente',
-    description: order.description || 'Sin descripción registrada', progress: tracking.overall_progress,
+    description: order.description || 'Sin descripción registrada', progress: general.progress,
     completed: tracking.completed_count, total: tracking.component_count,
     lots: lotsError ? null : tracking.lot_count, personnel: personnelError ? null : tracking.personnel.length,
     productionStart: productionStart ? kpiDate(productionStart) : null, actions: headerActions,
@@ -922,7 +923,7 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
     getOrderWorkspace(numericOrderId).then(workspace => setData(current => current ? { ...current, tracking: { ...current.tracking, audit_events: workspace.tracking.audit_events } } : current)).catch(() => {})
   }
 
-  const indicators = { progress: headerData.progress, lots: headerData.lots, personnel: headerData.personnel,
+  const indicators = { progress: headerData.progress, byWeight: general.byWeight, lots: headerData.lots, personnel: headerData.personnel,
     completed: headerData.simpleSummary?.done ?? headerData.completed, total: headerData.simpleSummary?.total ?? headerData.total,
     simple: order.production_mode === 'SIMPLE' }
   const review = <OrderDetailReview statistics={<OrderDetailIndicators {...indicators} packing={tracking.packing_metrics} />} history={renderHistory()} />

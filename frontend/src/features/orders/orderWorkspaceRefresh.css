@@ -305,6 +305,7 @@ html .ot-workspace.ot-detail .ot-summary-reader .ot-rows > div { padding: 7px 10
 .ot-workspace__indicators > div:nth-child(n+5) { padding-top: 7px; border-top: 1px solid var(--tsm-border); }
 .ot-workspace__indicators dt { color: var(--tsm-fg-subtle); }
 .ot-workspace__indicators dd { margin: 3px 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ot-workspace__indicator-basis { color: var(--tsm-fg-subtle); font-size: 11px; font-weight: 500; }
 .ot-workspace__indicators .progress-cell { min-width: 0; margin-top: 4px; }
 .ot-workspace__indicators .progress-track { height: 4px; }
 

@@ -24,6 +24,12 @@ export interface PackingHeaderMetrics {
   weight: number | null
 }
 
+/** Avance general de la OT: el peso listo del packing list cuando existe; la cantidad queda como apoyo.
+ * Sin avance por peso (sin packing list o sin pesos) se usa el avance de producción de siempre. */
+export function generalProgress(progress: number, packing?: PackingHeaderMetrics | null) {
+  return packing?.weight != null ? { progress: packing.weight, byWeight: true } : { progress, byWeight: false }
+}
+
 export function OrderDetailHeader({ number, status, description, client, actions, photo, children, notice }: {
   number: string; status: string | null; description: string; client: string
   actions?: ReactNode; photo?: ReactNode; children?: ReactNode; notice?: string
@@ -91,15 +97,18 @@ export function OrderDetailPhotoViewer({ src, description, trigger, onClose }: {
   </Modal>
 }
 
-export function OrderDetailIndicators({ progress, lots, completed, total, personnel, packing, simple }: {
-  progress: number; lots: number | null; completed: number; total: number; personnel: number | null
+export function OrderDetailIndicators({ progress, byWeight, lots, completed, total, personnel, packing, simple }: {
+  progress: number; byWeight?: boolean; lots: number | null; completed: number; total: number; personnel: number | null
   packing?: PackingHeaderMetrics | null; simple?: boolean
 }) {
   const shown = useAnimatedNumber(progress)
+  // Si el avance general ya es el peso listo, no se repite: queda la cantidad como dato de apoyo.
+  const support = packing ? (byWeight ? [['Piezas listas', packing.quantity]] as const
+    : [['Piezas listas', packing.quantity], ['Peso listo', packing.weight]] as const) : []
   return <dl className={`ot-workspace__indicators${simple ? ' ot-workspace__indicators--simple' : ''}`} aria-label="Indicadores de la OT">
-    <div><dt>Avance general</dt><dd>{shown.toFixed(1)}%</dd>
+    <div><dt>Avance general</dt><dd>{shown.toFixed(1)}%{byWeight && <small className="ot-workspace__indicator-basis"> por peso</small>}</dd>
       <ProgressBar value={progress} visualValue={shown} label="Avance general" showLabel={false} /></div>
-    {!simple && packing && ([['Piezas listas', packing.quantity], ['Peso listo', packing.weight]] as const).map(([label, value]) => <div key={label}>
+    {!simple && support.map(([label, value]) => <div key={label}>
         <dt>{label}</dt><dd>{value == null ? '—' : <><AnimatedNumber value={value} format={number => number.toFixed(1)} />%</>}</dd>
         {value != null ? <ProgressBar value={value} label={label} showLabel={false} />
           : <div className="progress-cell" aria-hidden="true"><div className="progress-track" /></div>}

@@ -1047,11 +1047,14 @@ describe('compact OT summary', () => {
     }
     expect([...strip.querySelectorAll('dt')].map(item => item.textContent)).toEqual(['Avance general', 'Lotes', 'Elementos completos', 'Personal asignado'])
     expect(document.querySelector('.ot-workspace__title')?.textContent).toContain('En Proceso')
-    expect(strip.textContent).toContain('62.5%')
+    // El avance general es el peso listo del packing list (35 %), no el avance de producción (62,5 %).
+    expect(strip.textContent).toContain('35.0% por peso')
+    expect(strip.textContent).not.toContain('62.5%')
     expect(strip.querySelectorAll('.progress-track')).toHaveLength(1)
     expect(document.querySelector('.ot-workspace__header')?.contains(strip)).toBe(true)
     await userEvent.click(screen.getByRole('button', { name: 'Estadísticas' }))
     expect(within(screen.getByRole('dialog', { name: 'Estadísticas' })).getByRole('progressbar', { name: 'Piezas listas' }).getAttribute('aria-valuenow')).toBe('25.7')
+    expect(within(screen.getByRole('dialog', { name: 'Estadísticas' })).queryByRole('progressbar', { name: 'Peso listo' })).toBeNull()
   })
 
   it('gives the process section the shared heading instead of browser defaults', () => {
