@@ -268,6 +268,9 @@ def test_produccion_planta_no_entra_al_tareo(app, client, ids, login):
     login('editor')
     assert client.get('/api/v1/production/labor/roster').status_code == 403
     assert client.post('/api/v1/production/labor', json=_values(context, ids['ot'])).status_code == 403
+    # Lo que sí abre: la lista de Producción, para llenar el avance. Órdenes, no.
+    assert client.get('/api/v1/production/tracking').status_code == 200
+    assert client.get('/api/v1/orders').status_code == 403
 
 def test_las_horas_sin_ot_van_a_un_centro_de_costo(app, ids):
     context = _plant_setup(app)

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ProductionPage } from './ProductionPage'
+import { SessionProvider } from '../../shared/session'
 import type { ProductionTrackingData } from './types'
 
 const data: ProductionTrackingData = {
@@ -57,4 +58,17 @@ it('permite restablecer una búsqueda sin resultados y recuperar las OT', async 
   await actor.click(screen.getByRole('button', { name: 'Restablecer filtros' }))
   expect(await screen.findByRole('link', { name: '2026-0010' })).toBeTruthy()
   await waitFor(() => expect((screen.getByRole('textbox', { name: 'Buscar en Seguimiento' }) as HTMLInputElement).value).toBe(''))
+})
+
+it('Producción Planta ve sólo las OT para llenar: sin resumen, informes generales ni alertas', async () => {
+  const withAlert = { ...data, alerts: [{ level: 'danger', title: 'OT fuera de fecha', detail: 'Revisar' }] }
+  vi.stubGlobal('fetch', vi.fn(async () => json({ data: withAlert })))
+  const plant = { id: 9, display_name: 'Planta', roles: ['produccion_planta'],
+    permissions: ['production.view', 'production.tracking.view', 'production.order.view', 'production.progress.record'] }
+  render(<SessionProvider user={plant}><MemoryRouter><ProductionPage /></MemoryRouter></SessionProvider>)
+  expect(await screen.findByRole('link', { name: '2026-0010' })).toBeTruthy()
+  expect(screen.queryByRole('region', { name: 'Resumen de producción' })).toBeNull()
+  expect(screen.queryByText('OTs en proceso')).toBeNull()
+  expect(screen.queryByRole('link', { name: 'Informes generales' })).toBeNull()
+  expect(screen.queryByText('Alertas activas')).toBeNull()
 })

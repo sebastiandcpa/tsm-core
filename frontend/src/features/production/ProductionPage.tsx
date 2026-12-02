@@ -40,6 +40,11 @@ const ATTENTION_FILTERS = [
 
 export function ProductionPage() {
   const canGenerateReports = useCan('reports.generate')
+  // Producción Planta (llena el avance sin gestionar producción) ve sólo las OT para editar:
+  // sin el resumen, los informes generales ni las alertas, para que no se confunda.
+  const canRecord = useCan('production.progress.record')
+  const canManage = useCan('production.edit')
+  const plantView = canRecord && !canManage
   const [data, setData] = useState(emptyData)
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
@@ -64,7 +69,7 @@ export function ProductionPage() {
     event.preventDefault(); setSearch(searchInput.trim())
   }
 
-  const hasInsights = !loading && !error && data.alerts.length > 0
+  const hasInsights = !plantView && !loading && !error && data.alerts.length > 0
 
   return (
     <section className="page tracking-page" aria-label="Seguimiento general de producción" aria-busy={loading || undefined}>
@@ -73,10 +78,10 @@ export function ProductionPage() {
           <h1 className="page-title">Producción</h1>
           <p className="page-subtitle">{moduleDescription('/production')}</p>
         </div>
-        {canGenerateReports ? <Link className="button button--secondary" to="/production/informes-generales">Informes generales</Link> : <span className="page-header__note"><Icon name="production" /> Seguimiento de planta</span>}
+        {plantView ? null : canGenerateReports ? <Link className="button button--secondary" to="/production/informes-generales">Informes generales</Link> : <span className="page-header__note"><Icon name="production" /> Seguimiento de planta</span>}
       </header>
 
-      {loading ? <SkeletonSummary label="Cargando resumen de producción" /> : !error && <section className="summary-strip" aria-label="Resumen de producción">
+      {plantView ? null : loading ? <SkeletonSummary label="Cargando resumen de producción" /> : !error && <section className="summary-strip" aria-label="Resumen de producción">
         <div className="summary-cell summary-cell--dark">
           <span>OTs en proceso</span>
           <strong>{data.summary.active_orders}</strong>

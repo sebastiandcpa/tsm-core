@@ -949,7 +949,8 @@ def _order_has_structure_templates(order_id):
 
 
 @api_v1_bp.get('/production/tracking')
-@api_permission_required('production.summary.view')
+# La lista de Producción: también la abre la planta (production.tracking.view), que llena el avance.
+@api_permission_required('production.summary.view', 'production.tracking.view')
 def production_tracking_resource():
     search = str(request.args.get('search') or '').strip()
     if len(search) > 100:
