@@ -1,10 +1,9 @@
-﻿from datetime import datetime, timezone
 
 from db_config import db
+from utils.clock import utc_now_naive
 
 
-def utc_now():
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+utc_now = utc_now_naive
 
 
 class DocumentoSeguimiento(db.Model):

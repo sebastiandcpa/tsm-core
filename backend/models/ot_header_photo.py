@@ -1,10 +1,10 @@
 """Administrative OT cover, independent of the frozen catalog and photo gallery."""
 
-from datetime import datetime, timezone
 
 from sqlalchemy.orm import deferred
 
 from db_config import db
+from utils.clock import utc_now_aware
 
 
 class OTHeaderPhoto(db.Model):
@@ -29,4 +29,4 @@ class OTHeaderPhoto(db.Model):
     version = db.Column(db.Integer, nullable=False, default=1)
     updated_by_id = db.Column(db.Integer, db.ForeignKey('usuarios.id', ondelete='SET NULL'))
     updated_by = db.Column(db.String(160))
-    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now_aware)

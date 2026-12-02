@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import timezone
 
 from sqlalchemy import event
 
@@ -9,10 +9,10 @@ from services.production_metrics import (
     DEFAULT_PROCESS_WEIGHTS,
     process_settings,
 )
+from utils.clock import utc_now_naive
 
 
-def utc_now():
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+utc_now = utc_now_naive
 
 class CatalogoOT(db.Model):
     __tablename__ = 'catalogo_ot'

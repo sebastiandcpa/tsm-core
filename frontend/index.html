@@ -30,6 +30,15 @@
           document.head.appendChild(element);
         }
         meta('theme-color', landingView ? '#f3f0e8' : '#182832');
+        // TSM-FE-002: la sesión se consulta mientras baja el JavaScript, no
+        // después; App.tsx la toma una sola vez y, si falla, pregunta de nuevo.
+        var sharedView = /^\/(avance-compartido|avance-ot|detalle-ot|o)(\/|$)/.test(location.pathname);
+        if (!landingView && !sharedView && window.fetch) {
+          try {
+            window.__tsmSession = fetch('/api/v1/auth/me', { credentials: 'include', headers: { Accept: 'application/json' } });
+            window.__tsmSession.catch(function () {});
+          } catch (error) { window.__tsmSession = undefined; }
+        }
         if (!landingView) {
           document.title = 'Acceso | TSM Core';
           document.querySelectorAll('[data-public-meta]').forEach(function (element) { element.remove(); });

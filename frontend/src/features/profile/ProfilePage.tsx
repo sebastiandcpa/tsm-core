@@ -11,6 +11,7 @@ import { Modal } from '../../shared/ui/Modal'
 import { tabStop, useTablistKeys } from '../../shared/ui/useTablistKeys'
 import { MyReports, useMyReports } from '../support/MyReports'
 import { getProfile, updatePassword, updateProfile, type ProfileData } from './api'
+import { MfaPanel } from './MfaPanel'
 import './profile.css'
 
 const ROLE_LABELS: Record<string, string> = {
@@ -32,7 +33,7 @@ type ProfileTab = 'general' | 'security' | 'preferences' | 'access' | 'support'
 
 const TABS: { id: ProfileTab; label: string; hint: string; icon: IconName }[] = [
   { id: 'general', label: 'Cuenta', hint: 'Nombre, usuario y roles', icon: 'profile' },
-  { id: 'security', label: 'Contraseña', hint: 'Acceso a tu cuenta', icon: 'access' },
+  { id: 'security', label: 'Contraseña', hint: 'Contraseña y verificación en dos pasos', icon: 'access' },
   { id: 'preferences', label: 'Preferencias', hint: 'Tema y menú', icon: 'preferences' },
   { id: 'access', label: 'Tus módulos', hint: 'El acceso de tu rol', icon: 'apps' },
   { id: 'support', label: 'Ayuda y reportes', hint: 'Tus reportes y sus respuestas', icon: 'help' },
@@ -236,7 +237,7 @@ export function ProfilePage() {
   const activeSection = TABS.find((entry) => entry.id === tab)!
   const descriptions: Record<ProfileTab, string> = {
     general: 'Cómo apareces en la app y con qué usuario entras.',
-    security: 'Actualiza tu contraseña de acceso.',
+    security: 'Contraseña y verificación en dos pasos.',
     preferences: 'Elige cómo se ve la app en este navegador.',
     access: 'Todos los módulos, con el acceso que tiene tu rol en cada área.',
     support: 'Lo que enviaste y las respuestas que recibiste.',
@@ -459,6 +460,7 @@ export function ProfilePage() {
                 </footer>
               </form>
             </section>
+            <MfaPanel />
             </div>}
       </div>
       </div>

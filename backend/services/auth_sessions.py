@@ -8,17 +8,16 @@ reset. Cookie lifetime and renewal remain owned by Flask's session interface.
 import hashlib
 import hmac
 import secrets
-from datetime import datetime, timezone
 
 from flask import current_app, session
 from sqlalchemy import update
 
 from db_config import db
 from models.auth_security import AuthSession
+from utils.clock import utc_now_aware
 
 
-def utc_now():
-    return datetime.now(timezone.utc)
+utc_now = utc_now_aware
 
 NONCE_KEY = '_auth_nonce'
 CREDENTIAL_KEY = '_auth_credential'

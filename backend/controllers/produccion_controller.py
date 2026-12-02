@@ -1003,15 +1003,25 @@ def _version_headers(response, packing_list):
 
 @produccion_bp.get('/api/produccion/personal')
 @login_required
+@permission_required('production.personnel.assign')
 def listar_personal_produccion():
     personnel = (
         PersonalProduccion.query.filter_by(activo=True)
         .order_by(func.lower(PersonalProduccion.nombre).asc())
         .all()
     )
+    # El DNI es un dato personal: sólo lo recibe quien administra el personal,
+    # igual que en /api/v1. Asignar personal a un proceso no lo necesita.
+    include_identity = current_user.has_permission('users.manage')
+    listing = []
+    for person in personnel:
+        item = person.to_dict()
+        if not include_identity:
+            item.pop('documento_identidad', None)
+        listing.append(item)
     return jsonify({
         'success': True,
-        'personal': [person.to_dict() for person in personnel],
+        'personal': listing,
     })
 
 
@@ -1527,6 +1537,7 @@ def eliminar_pl(pl_id):
 
 @produccion_bp.get('/api/produccion/rutas')
 @login_required
+@permission_required('production.view')
 def listar_rutas_produccion():
     routes = (
         RutaProduccion.query.filter_by(activo=True)
@@ -1789,6 +1800,75 @@ def importar_nueva_packing_list():
     return _importar_excel(create=True)
 
 
+def _resolve_import_route_code(import_metadata, validated_components, *, progress_only):
+    """Fija ``import_metadata['ruta_codigo']`` según los elementos importados.
+
+    Sin ruta elegida y con una sola ruta entre los elementos de fabricación,
+    la adopta; con varias, devuelve el mensaje de error. Un avance sin ruta la
+    vacía. Devuelve ``None`` cuando no hay error.
+    """
+    component_route_codes = {
+        component['ruta_codigo']
+        for component in validated_components
+        if component['categoria'] == 'FABRICACION'
+        and component['ruta_codigo']
+    }
+    if progress_only:
+        import_metadata['ruta_codigo'] = ''
+    elif not import_metadata['ruta_codigo'] and len(component_route_codes) == 1:
+        import_metadata['ruta_codigo'] = next(iter(component_route_codes))
+    elif not import_metadata['ruta_codigo'] and len(component_route_codes) > 1:
+        return (
+            'La lista contiene más de una ruta. Selecciona una ruta '
+            'única antes de reemplazar los elementos.'
+        )
+    return None
+
+
+def _load_import_route(work_order, import_metadata, *, progress_only, production_day_import):
+    """Devuelve ``(ruta, pasos, error)`` para la importación.
+
+    Sin ruta elegida, adopta la ruta manual publicada de la propia OT. Una
+    ruta inexistente, de otra OT o sin procesos devuelve el mensaje de error.
+    """
+    manual_routes_supported = bool(getattr(
+        get_schema_capabilities(), 'supports_manual_ot_routes', False
+    ))
+    if (production_day_import or not progress_only) and not import_metadata['ruta_codigo'] and manual_routes_supported:
+        owned_route = RutaProduccionOT.query.filter_by(
+            ot_id=work_order.item,
+            activo=True,
+        ).one_or_none()
+        if owned_route is not None and RutaVersion.query.filter_by(
+            ruta_id=owned_route.id,
+            estado='PUBLICADA',
+            es_actual=True,
+        ).first() is not None:
+            import_metadata['ruta_codigo'] = owned_route.codigo
+    if not import_metadata['ruta_codigo']:
+        return None, [], None
+    route = RutaProduccion.query.filter_by(
+        codigo=import_metadata['ruta_codigo'],
+        activo=True,
+    ).one_or_none()
+    if route is None:
+        return None, [], 'La ruta de fabricación seleccionada no existe.'
+    route_owner = (
+        db.session.get(RutaProduccionOT, route.id)
+        if manual_routes_supported else None
+    )
+    if (
+        route_owner is not None
+        and route_owner.ot_id is not None
+        and route_owner.ot_id != work_order.item
+    ):
+        return None, [], 'La ruta manual pertenece a otra OT.'
+    route_steps = _route_steps(route)
+    if not route_steps:
+        return None, [], 'La ruta seleccionada no contiene procesos.'
+    return route, route_steps, None
+
+
 def _importar_excel(*, create=False):
     try:
         data = _get_json_object()
@@ -1878,76 +1958,19 @@ def _importar_excel(*, create=False):
                 f'{detected_ot}.'
             )
 
-        component_route_codes = {
-            component['ruta_codigo']
-            for component in validated_components
-            if component['categoria'] == 'FABRICACION'
-            and component['ruta_codigo']
-        }
-        if progress_only:
-            import_metadata['ruta_codigo'] = ''
-        elif (
-                not import_metadata['ruta_codigo']
-                and len(component_route_codes) == 1
-        ):
-            import_metadata['ruta_codigo'] = next(iter(component_route_codes))
-        elif (
-                not import_metadata['ruta_codigo']
-                and len(component_route_codes) > 1
-        ):
-            return jsonify({
-                'success': False,
-                'error': (
-                    'La lista contiene más de una ruta. Selecciona una ruta '
-                    'única antes de reemplazar los elementos.'
-                ),
-            }), 400
-
-        route = None
-        route_steps = []
-        manual_routes_supported = bool(getattr(
-            get_schema_capabilities(), 'supports_manual_ot_routes', False
-        ))
-        if (production_day_import or not progress_only) and not import_metadata['ruta_codigo'] and manual_routes_supported:
-            owned_route = RutaProduccionOT.query.filter_by(
-                ot_id=work_order.item,
-                activo=True,
-            ).one_or_none()
-            if owned_route is not None and RutaVersion.query.filter_by(
-                ruta_id=owned_route.id,
-                estado='PUBLICADA',
-                es_actual=True,
-            ).first() is not None:
-                import_metadata['ruta_codigo'] = owned_route.codigo
-        if import_metadata['ruta_codigo']:
-            route = RutaProduccion.query.filter_by(
-                codigo=import_metadata['ruta_codigo'],
-                activo=True,
-            ).one_or_none()
-            if route is None:
-                return jsonify({
-                    'success': False,
-                    'error': 'La ruta de fabricación seleccionada no existe.',
-                }), 400
-            route_owner = (
-                db.session.get(RutaProduccionOT, route.id)
-                if manual_routes_supported else None
-            )
-            if (
-                route_owner is not None
-                and route_owner.ot_id is not None
-                and route_owner.ot_id != work_order.item
-            ):
-                return jsonify({
-                    'success': False,
-                    'error': 'La ruta manual pertenece a otra OT.',
-                }), 400
-            route_steps = _route_steps(route)
-            if not route_steps:
-                return jsonify({
-                    'success': False,
-                    'error': 'La ruta seleccionada no contiene procesos.',
-                }), 400
+        route_error = _resolve_import_route_code(
+            import_metadata, validated_components, progress_only=progress_only,
+        )
+        if route_error:
+            return jsonify({'success': False, 'error': route_error}), 400
+        route, route_steps, route_error = _load_import_route(
+            work_order,
+            import_metadata,
+            progress_only=progress_only,
+            production_day_import=production_day_import,
+        )
+        if route_error:
+            return jsonify({'success': False, 'error': route_error}), 400
 
         fabrication_count = sum(
             component['categoria'] == 'FABRICACION'
@@ -2301,6 +2324,7 @@ def _serialize_component_execution(component_id):
 
 @produccion_bp.get('/api/produccion/componentes/<int:component_id>/ejecucion')
 @login_required
+@permission_required('production.view')
 def obtener_ejecucion_componente(component_id):
     capabilities = get_schema_capabilities()
     if not capabilities.supports_v5_production_execution:
@@ -2462,6 +2486,7 @@ def guardar_ejecucion_retrospectiva(progress_id):
 
 @produccion_bp.get('/api/produccion/componentes/<int:pl_id>')
 @login_required
+@permission_required('production.view')
 def obtener_componentes(pl_id):
     try:
         packing_list = db.session.get(PackingList, pl_id)
@@ -2947,6 +2972,7 @@ def eliminar_mensaje(msg_id):
 
 @produccion_bp.get('/api/produccion/buscar_codigo/<string:codigo>')
 @login_required
+@permission_required('production.view')
 def buscar_por_codigo(codigo):
     try:
         normalized_code = codigo.strip().lower()

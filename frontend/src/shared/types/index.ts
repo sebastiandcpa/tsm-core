@@ -19,6 +19,10 @@ export interface CurrentUser {
 export interface AuthContext {
   authenticated: boolean
   credential_change_required?: boolean
+  /** La contraseña fue correcta; falta el código del segundo factor. */
+  mfa_required?: boolean
+  /** Administrador sin segundo factor con MFA_REQUIRED_FOR_ADMINS activo. */
+  mfa_enrollment_required?: boolean
   user: CurrentUser | null
 }
 

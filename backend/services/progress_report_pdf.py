@@ -8,7 +8,6 @@ con la razón social y «página X de Y». Todo sale del control de avance: no s
 """
 import base64
 import io
-from datetime import date
 
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER
@@ -17,6 +16,7 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas as pdf_canvas
 from reportlab.platypus import BaseDocTemplate, Flowable, Frame, PageBreak, PageTemplate, Paragraph, Spacer, Table, TableStyle
+from utils.plant_time import plant_day
 
 DOCUMENT_CODE = 'TSM-PR-FOR-01'
 DOCUMENT_VERSION = '01'
@@ -292,7 +292,7 @@ def build_progress_report_pdf(data, *, order_number, client, logo_base64=None, r
     summary = data['summary']
     rows = [row for row in data['rows'] if row.get('included')]
     scope = str(data.get('packing_name') or '').strip()
-    when = (report_date or date.today()).strftime('%d/%m/%Y') if not isinstance(report_date, str) else report_date
+    when = (report_date or plant_day()).strftime('%d/%m/%Y') if not isinstance(report_date, str) else report_date
     info = dict(logo=_logo_reader(logo_base64), reference=f'OT {order_number} · {scope} · {when}')
     buffer = io.BytesIO()
     doc = BaseDocTemplate(buffer, pagesize=A4, leftMargin=MARGIN, rightMargin=MARGIN, topMargin=12 + HEADER_H + 10, bottomMargin=40,

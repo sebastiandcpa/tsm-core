@@ -111,3 +111,29 @@ class AuthUserPresence(db.Model):
         server_default='true',
     )
     signed_out_at = db.Column(db.DateTime(timezone=True), nullable=True)
+
+
+class AuthMfaFactor(db.Model):
+    """Segundo factor TOTP (RFC 6238) de una cuenta (TSM-SEC-004).
+
+    Un factor por usuario. Mientras ``confirmed_at`` es nulo el factor está en
+    alta y no se exige al entrar. ``last_used_step`` impide reutilizar el mismo
+    código; ``failed_attempts``/``locked_until`` frenan la adivinación del
+    código en el servidor (la cookie de sesión podría reenviarse).
+    """
+
+    __tablename__ = 'auth_mfa_factors'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(
+        db.Integer,
+        db.ForeignKey('usuarios.id', ondelete='CASCADE'),
+        nullable=False,
+        unique=True,
+    )
+    secret = db.Column(db.String(64), nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False)
+    confirmed_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    last_used_step = db.Column(db.BigInteger, nullable=True)
+    failed_attempts = db.Column(db.Integer, nullable=False, default=0, server_default='0')
+    locked_until = db.Column(db.DateTime(timezone=True), nullable=True)

@@ -156,55 +156,17 @@ html .app-shell:has(.production-day-page) { background: light-dark(#fff, var(--t
 .packing-progress__bars--compact h3 { margin: 0; font-size: clamp(1.0625rem, .65rem + .55vw, 1.375rem); }
 .packing-progress__bars--compact strong { font-size: clamp(1.125rem, .7rem + .65vw, 1.5rem); white-space: nowrap; }
 .packing-progress__bars--compact .packing-progress__bar { height: 12px; margin-block: 9px 8px; border-radius: 999px; background: var(--tsm-bg-track); }
-.packing-progress__bars--compact .packing-progress__pending { background-color: var(--day-pending); }
-.packing-progress__bars--compact .packing-progress__fabrication { background-color: var(--day-production); }
-.packing-progress__bars--compact .packing-progress__ready { background-color: var(--day-ready); }
 .packing-progress__bars--compact .packing-progress__keys { gap: 5px 16px; font-size: clamp(.875rem, .57rem + .49vw, 1.125rem); }
 .packing-progress__bars--compact .packing-progress__keys span { display: inline-flex; flex: 1 0 auto; gap: 8px; }
 .packing-progress__bars--compact .packing-progress__keys i { width: 12px; height: 12px; border-radius: 3px; }
 .packing-progress__bars--compact .packing-progress__keys small { font-size: inherit; font-weight: 600; }
 .production-day .packing-progress__coverage { margin: 0 0 7px; padding: 0; border: 0; background: transparent; color: var(--tsm-fg-subtle); }
-
-.production-day__scroll { overflow-x: auto; min-width: 0; margin-bottom: 14px; }
-.production-day__table { width: 100%; min-width: 940px; border-collapse: separate; border-spacing: 0; font-size: .9375rem; }
-.production-day__table[data-extra-states] { min-width: 1140px; }
-.production-day__table :is(th, td) { padding: 4px 12px; border-bottom: 1px solid var(--day-rule); }
-.production-day__table thead th { padding-block: 8px; white-space: nowrap; background: light-dark(#e0e8fa, #293750); }
-.production-day__table thead th:first-child { border-start-start-radius: 8px; }
-.production-day__table thead th:last-child { border-start-end-radius: 8px; }
-.production-day__table tr > :nth-child(-n+3) { text-align: start; }
-.production-day__table tr > :nth-child(n+4) { text-align: center; }
-.production-day__table tbody th { color: var(--day-accent); white-space: nowrap; font-weight: 750; }
-.production-day__table tbody .is-editing { background: var(--day-selected); }
-.production-day__editor-row { background: var(--day-editor); }
-.production-day__table tbody tr:not(.is-editing, .production-day__editor-row):hover {
-  background: color-mix(in srgb, var(--day-editor) 52%, transparent);
-}
 .production-day__row-actions { white-space: nowrap; }
 .production-day__row-actions .button { min-height: 32px; padding: 3px 11px; border-radius: 7px; font-size: .875rem; }
 .production-day__row-actions .button + .button { margin-inline-start: 9px; }
 .production-day__row-actions .button svg { width: 17px; height: 17px; }
-.production-day__table .is-editing .production-day__row-actions .button { min-width: 9rem; }
 .production-day__quantity { display: inline-block; min-width: 42px; border-radius: 7px; padding: 2px 6px; font-weight: 750; }
-.production-day__quantity--pending { background: light-dark(#ffebba, #584520); }
-.production-day__quantity--enabled, .production-day__quantity--process { background: light-dark(#d5e4ff, #314d79); color: var(--day-accent); }
-.production-day__quantity--ready, .production-day__quantity--complete { background: light-dark(#c1f9dc, #1d4c40); }
-.production-day__quantity--galvanized { background: var(--tsm-bg-selected); }
-.production-day__editor {
-  display: grid;
-  grid-template-columns: minmax(116px, .65fr) minmax(130px, .99fr) minmax(144px, 1.1fr) minmax(88px, .63fr) minmax(162px, 1.98fr);
-  align-items: end;
-  gap: 3px clamp(12px, 2.5vw, 42px);
-  padding: 3px 12px 5px clamp(16px, 5.6vw, 94px);
-}
-.production-day__editor > strong { padding-block-end: 7px; font-size: 1.125rem; }
-.production-day__editor label, .production-day__dialog label { display: grid; gap: 3px; min-width: 0; font-size: .875rem; font-weight: 600; }
-.production-day__editor :is(input, select), .production-day__edit-actions .button { min-height: 38px; font-size: var(--day-control-font); }
-.production-day__editor :is(input, select) { min-width: 0; font-weight: 500; }
-.production-day__editor input[type=number] { width: 100%; }
-.production-day__editor small { grid-column: 3 / 5; color: var(--day-muted); font-size: .875rem; }
-.production-day__edit-actions { display: flex; gap: 8px; }
-.production-day__edit-actions .button[type=submit] { min-width: clamp(86px, 9vw, 150px); }
+.production-day__dialog label { display: grid; gap: 3px; min-width: 0; font-size: .875rem; font-weight: 600; }
 .production-day :is(.is-editing .production-day__row-actions .button, .production-day__edit-actions .button[type=submit], .production-day__save):not(:disabled) {
   color: var(--day-accent);
   border-color: var(--day-accent);
@@ -240,19 +202,7 @@ html .app-shell:has(.production-day-page) { background: light-dark(#fff, var(--t
   .production-day__toolbar > input[type=date] { width: 12rem; }
   .production-day__toolbar h2 { font-size: clamp(1.625rem, 1.1rem + .8vw, 1.9375rem); margin-inline-end: clamp(6px, 1.55vw, 26px); }
   .production-day__table-title { font-size: clamp(1.5rem, 1.06rem + .7vw, 1.75rem); }
-  .production-day__table { font-size: var(--day-control-font); }
-  .production-day__table :is(th, td) { padding-inline: clamp(12px, 1.1vw, 18px); }
-  .production-day__table:not([data-extra-states]) thead th:nth-child(1) { width: 9.5%; }
-  .production-day__table:not([data-extra-states]) thead th:nth-child(2) { width: 14.2%; }
-  .production-day__table:not([data-extra-states]) thead th:nth-child(3) { width: 10.2%; }
-  .production-day__table:not([data-extra-states]) thead th:nth-child(4) { width: 10.3%; }
-  .production-day__table:not([data-extra-states]) thead th:nth-child(5) { width: 9.7%; }
-  .production-day__table:not([data-extra-states]) thead th:nth-child(6) { width: 11.3%; }
-  .production-day__table:not([data-extra-states]) thead th:nth-child(7) { width: 9%; }
-  .production-day__table:not([data-extra-states]) thead th:nth-child(8) { width: 9%; }
   .production-day__row-actions .button { font-size: clamp(.875rem, .6rem + .35vw, 1rem); }
-  .production-day__table .is-editing .production-day__row-actions .button { min-width: min(13.5rem, 13vw); }
-  .production-day__editor > strong { font-size: 1.25rem; }
   .production-day__footer-actions { column-gap: 18px; }
   .production-day__footer-actions .button { min-height: 51px; }
   .production-day__footer-actions :is(.production-day__save, .production-day__close) { min-width: clamp(11rem, 13vw, 14rem); }
@@ -278,40 +228,6 @@ html .app-shell:has(.production-day-page) { background: light-dark(#fff, var(--t
 
 /* Celular: el personal de planta llena el avance desde aquí. Tarjetas por código,
    botones grandes y el guardado siempre visible al pie. */
-.production-cards { display: grid; gap: 10px; margin: 0; padding: 0 0 8px; list-style: none; }
-.production-card {
-  display: grid;
-  gap: 8px;
-  padding: 14px;
-  border: 1px solid var(--day-rule);
-  border-radius: 14px;
-  background: var(--day-surface);
-}
-.production-card.is-editing { border-color: var(--day-accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--day-accent) 22%, transparent); }
-.production-card__head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-.production-card__code { color: var(--day-accent); font-size: 1.25rem; font-weight: 750; letter-spacing: -.01em; }
-.production-card__total { color: var(--day-muted); font-size: .9375rem; white-space: nowrap; }
-.production-card__total b { color: var(--day-ink); font-size: 1.125rem; }
-.production-card__desc { margin: 0; color: var(--day-ink); font-size: 1rem; line-height: 1.35; }
-.production-card__desc span { color: var(--day-muted); }
-.production-card__bar { display: flex; gap: 2px; height: 8px; overflow: hidden; border-radius: 999px; background: var(--day-rule); }
-.production-card__segment { display: block; min-width: 4px; }
-.production-card__segment--pending { background: var(--day-pending); }
-.production-card__segment--enabled, .production-card__segment--process { background: var(--day-production); }
-.production-card__segment--ready, .production-card__segment--complete { background: var(--day-ready); }
-.production-card__segment--galvanized { background: #8b5cf6; }
-.production-card__states { display: flex; flex-wrap: wrap; gap: 6px; }
-.production-card__state {
-  display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px;
-  border-radius: 999px; background: var(--day-editor); font-size: .875rem; font-weight: 600;
-}
-.production-card__state b { font-size: 1rem; }
-.production-card__actions { display: flex; gap: 8px; }
-.production-card__actions .button { min-height: 48px; border-radius: 10px; font-size: 1rem; }
-.production-card__record { flex: 1; justify-content: center; gap: 8px; }
-.production-card__record:not(:disabled) { border-color: var(--day-accent); background: var(--day-accent); color: var(--day-primary-ink); }
-.production-card__icon { width: 48px; flex: none; justify-content: center; padding: 0; }
-.production-card__icon svg { width: 20px; height: 20px; }
 
 .production-card__editor { display: grid; gap: 12px; padding-top: 10px; border-top: 1px solid var(--day-rule); }
 .production-card__editor fieldset { display: grid; gap: 7px; min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -423,11 +339,7 @@ html .app-shell:has(.production-day-page) { background: light-dark(#fff, var(--t
 .production-day__sheet .progress-sheet__numeric { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .production-day__sheet .progress-sheet__row-note { display: block; color: var(--day-muted); font-size: .8125rem; }
 .production-day__sheet .progress-sheet__cell { min-width: 58px; font-weight: 600; }
-.production-day__sheet .progress-sheet__cell--pending { background: light-dark(#fbe4e1, #4a2a2a); color: light-dark(#8a2622, #ffb4ab); font-weight: 750; }
 .production-day__sheet :is(.progress-sheet__cell--enabled, .progress-sheet__cell--process) { background: light-dark(#e2eefb, #1f3557); color: light-dark(#14417a, #a9c8ff); }
-.production-day__sheet .progress-sheet__cell--ready { background: light-dark(#fff0bf, #4a3d18); color: light-dark(#6d5200, #ffdc7a); }
-.production-day__sheet .progress-sheet__cell--galvanized { background: light-dark(#efe7fb, #352a4d); color: light-dark(#4f2b8f, #d3bcff); }
-.production-day__sheet .progress-sheet__cell--complete { background: light-dark(#dff2e7, #1f4030); color: light-dark(#14633b, #9be0b7); }
 .production-day__sheet .progress-sheet__table tfoot :is(th, td) {
   background: var(--sheet-total); font-weight: 750; text-align: center; border-top: 2px solid var(--sheet-head);
 }
@@ -468,8 +380,6 @@ html .app-shell:has(.production-day-page) { background: light-dark(#fff, var(--t
   .production-day__toolbar > :is(input[type=date], select, .production-day__manage > summary), .production-day__search input { min-height: 44px; }
   .production-day__summary .packing-progress__bars--compact h3 { font-size: .9375rem; }
   .production-day__table-title { font-size: 1.0625rem; margin-block: 10px 6px; }
-  .production-card__code { font-size: 1.125rem; }
-  .production-card__desc { font-size: .9375rem; }
 }
 @media (max-width: 720px) {
   .production-day__toolbar { grid-template-columns: minmax(0, 1fr); }
@@ -499,44 +409,6 @@ html .app-shell:has(.production-day-page) { background: light-dark(#fff, var(--t
 }
 
 /* Tarjeta de celular con el estilo del informe: banda azul, datos y grilla de estados. */
-.production-card {
-  --sheet-head: light-dark(#0b2d57, #1d3557);
-  --sheet-grid: light-dark(#c3d0de, #3b4b62);
-  gap: 0; padding: 0; overflow: hidden; border-color: var(--sheet-grid); border-radius: 10px;
-}
-.production-card__head {
-  display: flex; align-items: center; gap: 10px; padding: 9px 12px;
-  background: var(--sheet-head); color: #fff;
-}
-.production-card__index {
-  display: grid; flex: none; min-width: 26px; height: 26px; place-items: center; padding-inline: 4px;
-  border-radius: 6px; background: rgb(255 255 255 / .16); font-size: .8125rem; font-weight: 700;
-}
-.production-card .production-card__code { flex: 1; color: #fff; font-size: 1.0625rem; }
-.production-card .production-card__total { color: rgb(255 255 255 / .85); font-size: .8125rem; }
-.production-card .production-card__total b { color: #fff; font-size: 1rem; }
-.production-card__facts { display: grid; margin: 0; border-bottom: 1px solid var(--sheet-grid); }
-.production-card__facts > div { display: grid; grid-template-columns: 108px minmax(0, 1fr); border-top: 1px solid var(--sheet-grid); }
-.production-card__facts > div:first-child { border-top: 0; }
-.production-card__facts dt {
-  padding: 6px 10px; background: light-dark(#e6eef6, #24324a); color: light-dark(#0b2d57, #c8d6ef);
-  font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em;
-}
-.production-card__facts dd { margin: 0; padding: 6px 10px; font-size: .9375rem; overflow-wrap: anywhere; }
-.production-card__grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.production-card__cell { display: grid; text-align: center; border-left: 1px solid var(--sheet-grid); }
-.production-card__cell:first-child { border-left: 0; }
-.production-card__cell > span {
-  padding: 5px 2px; background: var(--sheet-head); color: #fff; font-size: .6875rem; font-weight: 700; letter-spacing: .02em;
-}
-.production-card__cell > b { padding: 9px 2px; font-size: 1.0625rem; font-variant-numeric: tabular-nums; }
-.production-card__cell--pending > b { background: light-dark(#fbe4e1, #4a2a2a); color: light-dark(#8a2622, #ffb4ab); }
-.production-card__cell--enabled > b, .production-card__cell--process > b { background: light-dark(#e2eefb, #1f3557); color: light-dark(#14417a, #a9c8ff); }
-.production-card__cell--ready > b { background: light-dark(#fff0bf, #4a3d18); color: light-dark(#6d5200, #ffdc7a); }
-.production-card__cell--galvanized > b { background: light-dark(#efe7fb, #352a4d); color: light-dark(#4f2b8f, #d3bcff); }
-.production-card__cell--complete > b { background: light-dark(#dff2e7, #1f4030); color: light-dark(#14633b, #9be0b7); }
-.production-card .production-card__actions { padding: 10px 12px 12px; border-top: 1px solid var(--sheet-grid); }
-.production-card .production-card__editor { padding: 12px; border-top: 1px solid var(--sheet-grid); }
 
 /* Celular: hoja compacta tipo Excel. Muchas filas a la vista; se toca el código para registrar. */
 .production-mobile {
@@ -648,7 +520,6 @@ html .app-shell:has(.production-day-page) { background: light-dark(#fff, var(--t
   .production-day__sheet .production-day__row-actions .button svg { width: 14px; height: 14px; }
   .production-day__sheet .production-day__row-actions .production-day__icon-action { width: 28px; min-width: 28px; padding: 0; justify-content: center; font-size: 0; }
   .production-day__sheet .production-day__row-actions .production-day__remove:not(:disabled):hover { border-color: var(--tsm-danger-border, #f1b4b4); background: var(--tsm-danger-bg, #fdeaea); color: var(--tsm-danger-fg, #bc2b2b); }
-  .production-day__table .is-editing .production-day__row-actions .button { min-width: 0; }
 }
 
 /* Celda del celular al escribir: una sola línea de foco (sin el halo general de los campos). */

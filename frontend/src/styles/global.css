@@ -3,9 +3,6 @@
 
 .surface { background: var(--tsm-surface); border: 1px solid var(--tsm-line-panel); border-radius: var(--tsm-radius-workspace-panel); box-shadow: var(--tsm-shadow-panel); }
 
-.eyebrow { color: var(--color-muted) !important; font-size: var(--tsm-type-caption); font-weight: 600; letter-spacing: .01em; text-transform: none; }
-
-
 .page-stack {
   display: grid;
   width: 100%;

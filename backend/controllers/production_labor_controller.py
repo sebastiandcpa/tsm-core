@@ -1,6 +1,5 @@
 """API adapter for validated production tareo and labor configuration."""
 
-import datetime
 import re
 import unicodedata
 
@@ -26,6 +25,7 @@ from services.personnel_directory import (
     position_reference_map, position_references,
 )
 from services.labor_reconciliation import daily_differences
+from utils.clock import utc_now_aware
 from services.labor_operations import intervals_available
 from services.photo_inbox import available as photo_inbox_available, enqueue_person, reconcile_person
 from services.production_labor_intervals import register_interval, change_interval, daily_intervals, remove_unallocated
@@ -787,9 +787,7 @@ def register_labor_routes(bp, api_error, permission_required):
         except ProductionLaborError as exc:
             return api_error('INVALID_LABOR', str(exc), 400)
         try:
-            differences = daily_differences(work_date, now=datetime.datetime.now(
-                datetime.timezone.utc,
-            ))
+            differences = daily_differences(work_date, now=utc_now_aware())
         except Exception as exc:
             db.session.rollback()
             if _is_missing_schema(exc):

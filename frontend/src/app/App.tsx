@@ -15,10 +15,10 @@ const HOME_PATH = '/'
 
 const LOGIN_PATH = '/login'
 
-function PublicEntry({ initialMode }: { initialMode?: 'change-password' }) {
+function PublicEntry({ initialMode }: { initialMode?: 'change-password' | 'mfa-setup' }) {
   const location = useLocation()
   const navigate = useNavigate()
-  const forced = initialMode === 'change-password'
+  const forced = initialMode !== undefined
   const showLanding = !forced && !isAppHost() && location.pathname === HOME_PATH
   useEffect(() => {
     if (showLanding) return
@@ -67,6 +67,9 @@ export default function App() {
   if (!auth.authenticated || !auth.user) return <PublicEntry />
   if (auth.credential_change_required) return (
     <PublicEntry initialMode="change-password" />
+  )
+  if (auth.mfa_enrollment_required) return (
+    <PublicEntry initialMode="mfa-setup" />
   )
   return (
     <Suspense fallback={<div className="standalone-state"><LoadingState label="Abriendo el espacio de trabajo" /></div>}>

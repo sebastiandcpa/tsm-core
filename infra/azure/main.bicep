@@ -1,5 +1,10 @@
 // TSM Core — Azure Container Apps infrastructure (TEMPLATE, NOT DEPLOYED)
 //
+// NOTE (2026-12-01): TSM Core IS in production on Azure, but those resources
+// were created by hand, not from this file. The real deployment is described
+// in docs/operations/CURRENT_DEPLOYMENT.md. "Not deployed" below refers to
+// this template only.
+//
 // Status: INTENDED/FUTURE. This template has never been run against a real
 // Azure subscription. It models the design documented in
 // docs/operations/AZURE_CONTAINER_APPS.md — read that document first.

@@ -35,7 +35,8 @@ class _FrozenClock(datetime):
 
 @pytest.fixture()
 def clock(monkeypatch):
-    monkeypatch.setattr(plant_time, 'datetime', _FrozenClock)
+    # El único reloj vive en utils/clock.py (TSM-DB-001).
+    monkeypatch.setattr('utils.clock.datetime', _FrozenClock)
 
     def set_instant(instant):
         _FrozenClock.instant = instant

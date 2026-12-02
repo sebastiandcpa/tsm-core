@@ -141,3 +141,34 @@ def test_component_completion_date_can_be_saved_and_validated(
     )
     assert response.status_code == 400
     assert 'AAAA-MM-DD' in response.get_json()['error']
+
+
+def test_personnel_listing_requires_assignment_and_hides_identity_document(
+        app,
+        client,
+        login,
+):
+    with app.app_context():
+        db.session.add(PersonalProduccion(
+            nombre='Persona Con Documento',
+            nombre_clave='persona con documento',
+            documento_identidad='00000000',
+            activo=True,
+        ))
+        db.session.commit()
+
+    login('viewer')
+    assert client.get('/api/produccion/personal').status_code == 403
+
+    login('editor')
+    office = client.get('/api/produccion/personal')
+    assert office.status_code == 200
+    assert [item['nombre'] for item in office.get_json()['personal']] == [
+        'Persona Con Documento'
+    ]
+    assert 'documento_identidad' not in office.get_json()['personal'][0]
+
+    login('admin')
+    admin = client.get('/api/produccion/personal')
+    assert admin.status_code == 200
+    assert admin.get_json()['personal'][0]['documento_identidad'] == '00000000'

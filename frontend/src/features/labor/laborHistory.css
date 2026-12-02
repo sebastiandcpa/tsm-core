@@ -101,7 +101,6 @@
 .labor-history__confirm > button { flex-shrink: 0; }
 .labor-page .labor-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 12px 0; border-block: 1px solid var(--tsm-border); }
 .labor-page .labor-tools .button { gap: 8px; min-height: 40px; font-size: 13px; }
-.labor-tools__label { font-size: 12px; color: var(--tsm-fg-subtle); margin-right: 8px; }
 @media (max-width: 800px) {
   .labor-history { gap: 20px; }
   .labor-history__intake { grid-template-columns: 1fr; }
@@ -139,5 +138,4 @@
   .labor-history select { font-size: 16px; min-height: 48px; }
   .labor-history .button { min-height: 44px; }
   .labor-history__totals dd { font-size: 26px; }
-  .labor-tools__label { flex-basis: 100%; }
 }

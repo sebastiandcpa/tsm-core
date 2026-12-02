@@ -3,7 +3,8 @@ import io
 import os
 import re
 import traceback
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, timedelta, timezone
+from functools import wraps
 from pathlib import Path
 from flask import Blueprint, current_app, jsonify, redirect, request, send_file, url_for
 from flask_login import current_user, login_required
@@ -36,6 +37,7 @@ from services.work_order_service import (
     create_work_order, lock_work_order_by_code,
     validate_work_order_payload,
 )
+from utils.clock import utc_now_naive
 gestion_ot_bp = Blueprint('gestion_ot_bp', __name__, template_folder='../templates')
 LIMA_TIMEZONE = timezone(timedelta(hours=(- 5)), name='America/Lima')
 #: Fotografías publicables en el seguimiento de una OT. Sin límite: una OT
@@ -61,8 +63,26 @@ def _validate_ot_payload(data):
         raise ValueError('El cuerpo JSON es obligatorio y debe ser un objeto.')
     return validate_work_order_payload(data, mode=data.get('modo'))
 
+def _ot_write_permission_required(view):
+    """Rechaza a quien no crea ni edita OT antes de leer el cuerpo o la OT.
+
+    El permiso exacto depende de ``modo`` y se comprueba después de validar;
+    este filtro evita que un usuario sin ninguno de los dos obtenga errores
+    de validación o el estado de una OT existente.
+    """
+    @wraps(view)
+    def guarded(*args, **kwargs):
+        if not (
+            current_user.has_permission('ot.create')
+            or current_user.has_permission('ot.edit')
+        ):
+            return _validation_error('No tienes permiso para guardar esta OT.', 403)
+        return view(*args, **kwargs)
+    return guarded
+
 @gestion_ot_bp.route('/catalogo-ot/guardar', methods=['POST'])
 @login_required
+@_ot_write_permission_required
 @production_write_guard('order_code', 'ot')
 def guardar_ot():
     """Legacy mutation endpoint; the domain rules live in work_order_service."""
@@ -119,7 +139,7 @@ def eliminar_ot(id):
                 db.session.rollback()
                 return (jsonify({'success': False, 'error': 'Otra persona modificó esta OT. Actualiza la página antes de archivarla.', 'current_version': ot_eliminar.version}), 409)
             ot_eliminar.archivado = True
-            ot_eliminar.fecha_archivado = datetime.now(timezone.utc).replace(tzinfo=None)
+            ot_eliminar.fecha_archivado = utc_now_naive()
             ot_eliminar.archivado_por_id = current_user.id
             ot_eliminar.incrementar_version()
             db.session.commit()

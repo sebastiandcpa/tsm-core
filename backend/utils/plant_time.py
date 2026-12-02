@@ -19,7 +19,8 @@ porque sólo llama a :func:`plant_day`.
 """
 
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta, timezone
+from utils.clock import utc_now_aware
 
 
 def _configured_offset_hours():
@@ -40,7 +41,7 @@ def plant_day(instant=None):
     UTC, como los deja ``utc_now``— y sin argumento devuelve el día de hoy en
     la planta.
     """
-    moment = instant if instant is not None else datetime.now(timezone.utc)
+    moment = instant if instant is not None else utc_now_aware()
     if moment.tzinfo is not None:
         moment = moment.astimezone(timezone.utc).replace(tzinfo=None)
     return (moment + PLANT_UTC_OFFSET).date()

@@ -87,8 +87,6 @@ html body .attendance-page .attendance-masthead .attendance-when {
 html body .attendance-page .attendance-masthead .attendance-when__clock { grid-row: 1; color: var(--tsm-fg-default); font-size: 22px; font-weight: 700; letter-spacing: -.02em; line-height: 1; font-variant-numeric: tabular-nums; }
 html body .attendance-page .attendance-masthead .attendance-when__date { display: inline-flex; align-items: center; gap: 5px; color: var(--tsm-fg-subtle); font-size: 12px; font-weight: 500; text-transform: none; white-space: nowrap; }
 html body .attendance-page .attendance-masthead .attendance-when__date::first-letter { text-transform: uppercase; }
-.attendance-when__icon { display: inline-grid; color: var(--tsm-brand-solid); }
-.attendance-when__icon .ot-motion-icon { width: 13px; height: 13px; }
 
 html body .attendance-page .attendance-masthead .attendance-device-chip {
   display: inline-flex;
@@ -344,9 +342,6 @@ html body .attendance-page .attendance-summary--ring {
 .attendance-ring figcaption span { color: var(--tsm-fg-subtle); font-size: 13px; font-weight: 600; }
 .attendance-ring figcaption small { color: var(--att-in); font-size: 12px; font-weight: 650; }
 .attendance-ring__body { display: grid; gap: 12px; min-width: 0; }
-.attendance-ring__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-.attendance-ring__head h2 { margin: 0; color: var(--tsm-fg-default); font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
-.attendance-ring__legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
 html body .attendance-page .attendance-summary--ring .summary-cell {
   grid-template-columns: auto minmax(0, 1fr) auto;
   grid-template-areas: 'icon label value' 'icon hint hint';
@@ -655,7 +650,6 @@ html body .attendance-page .attendance-calendar__legend .is-today { border: 0; b
   html body .attendance-page .attendance-summary .attendance-metric__icon { width: 30px; height: 30px; }
   .attendance-ring { width: 150px; height: 150px; }
   .attendance-ring figcaption strong { font-size: 34px; }
-  .attendance-ring__legend { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Anula las reglas antiguas de «último resumen» (pensadas para la tarjeta de horas). */
@@ -710,8 +704,6 @@ html body .attendance-page .attendance-summary--ring .attendance-ring figcaption
 html body .attendance-page .attendance-summary--ring .attendance-ring figcaption span { font-size: 12px; }
 html body .attendance-page .attendance-summary--ring .attendance-ring figcaption small { font-size: 11.5px; }
 html body .attendance-page .attendance-summary--ring .attendance-ring__body { gap: 6px; }
-html body .attendance-page .attendance-summary--ring .attendance-ring__head h2 { font-size: 15px; }
-html body .attendance-page .attendance-summary--ring .attendance-ring__legend { grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 2px 8px; }
 html body .attendance-page .attendance-summary--ring .summary-cell { padding: 6px 10px 6px 6px; }
 html body .attendance-page .attendance-summary--ring .attendance-metric__label { font-size: 12.5px; }
 html body .attendance-page .attendance-summary--ring .summary-cell > strong { font-size: 17px; }
@@ -732,7 +724,6 @@ html body .attendance-page .attendance-calendar__figures > div { border: 0; }
 
 @media (max-width: 600px) {
   html body .attendance-page .attendance-summary--ring { grid-template-columns: minmax(0, 1fr); }
-  html body .attendance-page .attendance-summary--ring .attendance-ring__legend { grid-template-columns: minmax(0, 1fr); }
   html body .attendance-page .attendance-summary .summary-cell { flex: 1 1 auto; }
   html body .attendance-page .attendance-insights { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -821,7 +812,6 @@ html body .attendance-page .attendance-insights {
 }
 html body .attendance-page .attendance-insights { padding: 8px; }
 html body .attendance-page .attendance-summary--ring { padding: 16px 20px; }
-html body .attendance-page .attendance-summary--ring .attendance-ring__legend { grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); }
 html body .attendance-page .attendance-summary--ring .attendance-metric--hours { grid-template-areas: 'icon label label' 'icon value value' 'icon hint hint'; }
 html body .attendance-page .attendance-summary--ring .attendance-metric--hours > strong { text-align: left; }
 
@@ -874,7 +864,6 @@ html body .attendance-page .attendance-side .attendance-refresh-icon:hover:not(:
 html body .attendance-page .attendance-side .attendance-refresh-icon:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 2px; }
 
 /* Anillo: la leyenda ocupa todo el ancho disponible (sin hueco a la derecha). */
-html body .attendance-page .attendance-summary--ring .attendance-ring__legend { grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); }
 html body .attendance-page .attendance-summary--ring .attendance-metric__label { white-space: normal; }
 html body .attendance-page .attendance-summary--ring .summary-cell > small { white-space: normal; }
 
@@ -931,9 +920,7 @@ html body .attendance-page .attendance-summary--ring .attendance-ring circle { s
 html body .attendance-page .attendance-summary--ring .attendance-ring figcaption strong { font-size: 22px; }
 html body .attendance-page .attendance-summary--ring .attendance-ring figcaption span { font-size: 10.5px; }
 html body .attendance-page .attendance-summary--ring .attendance-ring figcaption small { font-size: 10px; }
-html body .attendance-page .attendance-summary--ring .attendance-ring__head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 html body .attendance-page .attendance-summary--ring .summary-cell > small { display: none; }
-html body .attendance-page .attendance-summary--ring .attendance-ring__legend { gap: 6px; }
 html body .attendance-page .attendance-summary--ring .summary-cell { padding: 6px 12px 6px 6px; }
 
 @media (max-width: 900px) {
@@ -1119,7 +1106,6 @@ html body .attendance-drawer__column--bars .attendance-drawer__shift { margin: 4
   html body .attendance-drawer { padding-top: calc(var(--tsm-navbar-height, 56px) + 8px); }
   html body .attendance-drawer__panel { max-height: calc(100dvh - var(--tsm-navbar-height, 56px) - 18px); }
 }
-
 
 /* Ficha más delgada: columna de datos angosta y más espacio para las barras. */
 html body .attendance-drawer__panel { width: min(900px, 100%); }

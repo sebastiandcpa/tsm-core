@@ -1,0 +1,21 @@
+/* Segundo factor (TSM-SEC-004): alta y código. Sobrio, con los tokens del sistema. */
+.mfa-enroll { display: grid; gap: 14px; }
+.mfa-enroll__lead { margin: 0; color: var(--tsm-fg-subtle); line-height: 1.5; }
+.mfa-enroll__steps { margin: 0; padding-left: 20px; display: grid; gap: 10px; color: var(--tsm-fg-default); line-height: 1.5; }
+.mfa-enroll__secret {
+  display: block;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--tsm-border);
+  border-radius: 6px;
+  background: var(--tsm-bg-surface-subtle);
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 15px;
+  letter-spacing: 0.08em;
+  word-break: break-all;
+  user-select: all;
+}
+.mfa-enroll__code { font-variant-numeric: tabular-nums; letter-spacing: 0.3em; }
+.mfa-enroll__error { margin: 0; color: var(--tsm-danger-fg); }
+.mfa-enroll button { justify-self: start; }
+.mfa-enroll .field { max-width: 320px; }

@@ -4,9 +4,9 @@ import os
 import time
 import uuid
 import traceback
-from datetime import datetime, timezone
 
 from flask import g, has_request_context, request
+from utils.clock import utc_now_aware
 from sqlalchemy.exc import DBAPIError
 
 
@@ -46,7 +46,7 @@ class JsonFormatter(logging.Formatter):
 
     def format(self, record):
         payload = {
-            'timestamp': datetime.now(timezone.utc).isoformat(),
+            'timestamp': utc_now_aware().isoformat(),
             'level': record.levelname,
             'logger': record.name,
             'message': record.getMessage(),

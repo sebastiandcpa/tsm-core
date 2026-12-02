@@ -1,5 +1,4 @@
 """General production documents, independent from single-OT reports."""
-from datetime import datetime, timezone
 
 from flask import current_app, jsonify, request
 from flask_login import current_user
@@ -9,6 +8,7 @@ from extensions import limiter
 from services.general_production_report import (
     general_report_source, validate_general_report, build_general_report_html,
 )
+from utils.clock import utc_now_aware
 
 
 def register_general_report_routes(bp, api_error, permission_required):
@@ -95,7 +95,7 @@ def register_general_report_routes(bp, api_error, permission_required):
                 'image_count': len(selected), 'example': report['example'],
             })
             return jsonify({'data': {'html_report': html, 'image_count': len(selected),
-                'generated_at': datetime.now(timezone.utc).isoformat(timespec='seconds')}})
+                'generated_at': utc_now_aware().isoformat(timespec='seconds')}})
         except ValueError as error:
             return api_error('INVALID_REPORT_IMAGE', str(error), 400)
         except Exception:

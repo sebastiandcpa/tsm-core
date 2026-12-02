@@ -111,20 +111,6 @@ html body .ot-share__url input:focus { box-shadow: none; outline: 0; }
 .ot-share__revoke:hover:not(:disabled) { border-color: transparent; background: color-mix(in srgb, var(--tsm-danger-fg, #bc2b2b) 8%, transparent); color: var(--tsm-danger-fg, #bc2b2b); }
 
 /* Registro de ingresos: pie discreto, se despliega. */
-.ot-share__audit { border-top: 1px solid var(--share-line); }
-.ot-share__audit summary {
-  display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 20px; cursor: pointer;
-  color: var(--tsm-fg-subtle); font-size: 13px; font-weight: 650; list-style: none; transition: color 140ms ease-out, background-color 140ms ease-out;
-}
-.ot-share__audit summary::-webkit-details-marker { display: none; }
-.ot-share__audit summary:hover { background: var(--tsm-bg-hover); color: var(--tsm-fg-default); }
-.ot-share__audit summary:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: -2px; }
-.ot-share__audit summary .ot-motion-icon { color: var(--tsm-brand-solid); }
-.ot-share__chevron { margin-left: auto; transition: transform 200ms ease-out; }
-.ot-share__audit[open] .ot-share__chevron { transform: rotate(180deg); }
-.ot-share__audit-body { display: grid; justify-items: start; gap: 10px; padding: 2px 20px 18px; }
-.ot-share__audit-table { width: 100%; overflow-x: auto; border: 1px solid var(--tsm-border); border-radius: 10px; }
-.ot-share__audit-table td { overflow-wrap: anywhere; }
 .ot-share__empty { margin: 0; color: var(--tsm-fg-subtle); font-size: 13px; }
 
 /* Fuera del modal (pantalla de avance compartido) el panel lleva su propio marco. */
@@ -140,8 +126,6 @@ html body .ot-share__url input:focus { box-shadow: none; outline: 0; }
   html body .ot-share__url input { flex-basis: 100%; padding: 0 6px; }
   .ot-share__copy { flex: 1; justify-content: center; }
   .ot-share__revoke { margin-left: 0; }
-  .ot-share__audit summary { padding: 0 16px; }
-  .ot-share__audit-body { padding: 2px 16px 16px; }
 }
 
 /* El modal no crece más que la pantalla: la cabecera queda fija y el resto baja con scroll. */

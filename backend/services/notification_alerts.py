@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta, timezone
 from threading import Lock
 
 from flask import current_app
@@ -26,6 +26,7 @@ from models.notificacion import NotificacionAlertaVista, OTAvisoVencimiento, utc
 from services import notification_catalog as catalog
 from services import notification_service as notifications
 from utils.plant_time import plant_day
+from utils.clock import utc_now_aware
 
 
 SEVERITY_RANK = {'critical': 0, 'warning': 1, 'info': 2}
@@ -236,7 +237,7 @@ def labor_differences():
 
     def compute():
         work_date = plant_day() - timedelta(days=1)
-        result = daily_differences(work_date, now=datetime.now(timezone.utc))
+        result = daily_differences(work_date, now=utc_now_aware())
         # Sólo conteos: ni nombres, ni horas, ni costos.
         return {
             'date': result['fecha'],

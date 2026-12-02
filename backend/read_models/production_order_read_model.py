@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import OrderedDict
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from sqlalchemy import func, select
@@ -48,9 +49,17 @@ def _number(value):
 
 
 def _percent(completed, quantity):
+    """Avance en porcentaje con un decimal, calculado en ``Decimal``.
+
+    Antes se dividía en ``float`` y se redondeaba con ``round``, que redondea
+    al par y arrastra el error binario: el mismo avance podía mostrarse con
+    una décima distinta que en el resto de pantallas (TSM-MES-001).
+    """
     if completed is None or not quantity:
         return None
-    return round(max(0.0, min(float(completed) / float(quantity), 1.0)) * 100, 1)
+    ratio = Decimal(str(completed)) / Decimal(str(quantity))
+    ratio = max(Decimal(0), min(ratio, Decimal(1)))
+    return float((ratio * 100).quantize(Decimal('0.1'), rounding=ROUND_HALF_UP))
 
 
 def _legacy_route_weights(component):

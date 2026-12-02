@@ -7,7 +7,7 @@ transaction; callers own the final commit/rollback boundary.
 
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from contextvars import ContextVar
 from functools import wraps
@@ -36,6 +36,7 @@ from models.produccion import (
     ProcesoProduccionV5,
     SesionPersonalProceso,
 )
+from utils.clock import utc_now_aware
 
 
 class ProductionExecutionError(ValueError):
@@ -96,8 +97,7 @@ def execution_command(target, *, returns_session=False):
     return decorate
 
 
-def _utc_now():
-    return datetime.now(timezone.utc)
+_utc_now = utc_now_aware
 
 
 def _stamp_started(progress, instant=None):

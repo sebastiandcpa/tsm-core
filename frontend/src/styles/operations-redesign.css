@@ -11,8 +11,7 @@ html :is(.dashboard-page, .orders-page) > .module-header .page-subtitle { font-s
 html .dashboard-page .dashboard-kpi-grid { border-radius: 8px; box-shadow: none; }
 html .dashboard-page .dashboard-kpi { padding: 16px; }
 html .dashboard-page .dashboard-kpi > strong { margin-block: 4px; }
-html .dashboard-page .dashboard-panel .panel-header h2,
-html .dashboard-page .dashboard-now__head h2 { font-size: 16px; font-weight: 700; }
+html .dashboard-page .dashboard-panel .panel-header h2 { font-size: 16px; font-weight: 700; }
 
 html .orders-page .orders-panel { border: 1px solid var(--tsm-border); border-radius: 8px; box-shadow: none; }
 html .orders-page .orders-catalog-header { padding: 16px; background: var(--tsm-bg-surface); }

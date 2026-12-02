@@ -4,17 +4,20 @@ import logoLight from '../../assets/tsm-core-logo-light.png'
 import { ApiClientError } from '../../shared/api/client'
 import { Icon } from '../../shared/ui/Icon'
 import { landingHref } from '../../shared/hosts'
-import { changeRequiredPassword, loginUser, requestPasswordReset } from './api'
+import { changeRequiredPassword, loginUser, requestPasswordReset, verifyMfaCode } from './api'
+import { MfaEnrollment, normalizeMfaCode } from './MfaEnrollment'
 import { LoginArtwork } from './LoginArtwork'
 import './login.css'
 
+type LoginMode = 'login' | 'reset' | 'change-password' | 'mfa' | 'mfa-setup'
+
 interface LoginPageProps {
   onLoginSuccess: () => void
-  initialMode?: 'login' | 'change-password'
+  initialMode?: 'login' | 'change-password' | 'mfa-setup'
 }
 
 type Feedback = { tone: 'error' | 'success' | 'info'; message: string } | null
-type InvalidField = 'username' | 'password' | 'new-password' | 'password-confirmation' | 'reset-username' | null
+type InvalidField = 'username' | 'password' | 'new-password' | 'password-confirmation' | 'reset-username' | 'mfa-code' | null
 
 const FEEDBACK_ID = 'login-feedback-message'
 const RESET_FEEDBACK_ID = 'login-reset-feedback-message'
@@ -105,6 +108,12 @@ function PasswordInput({ id, label, value, onChange, disabled, autoComplete, inp
   </div>
 }
 
+const HEADINGS: Partial<Record<LoginMode, { title: string; subtitle: string }>> = {
+  'change-password': { title: 'Crea una nueva contraseña', subtitle: 'Debe tener entre 8 y 128 caracteres' },
+  mfa: { title: 'Verificación en dos pasos', subtitle: 'Abre tu aplicación autenticadora' },
+  'mfa-setup': { title: 'Activa la verificación en dos pasos', subtitle: 'Protege tu cuenta de administrador' },
+}
+
 const WEEKDAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 
@@ -155,14 +164,17 @@ function SubmitButton({ phase, label, pendingLabel, successLabel, blocked = fals
 }
 
 export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPageProps) {
-  const [mode, setMode] = useState<'login' | 'reset' | 'change-password'>(initialMode)
+  const [mode, setMode] = useState<LoginMode>(initialMode)
+  const [mfaCode, setMfaCode] = useState('')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [passwordConfirmation, setPasswordConfirmation] = useState('')
   const [feedback, setFeedback] = useState<Feedback>(
     initialMode === 'change-password'
       ? { tone: 'info', message: 'Por seguridad, reemplaza la contraseña temporal antes de continuar.' }
-      : null,
+      : initialMode === 'mfa-setup'
+        ? { tone: 'info', message: 'Los administradores deben activar la verificación en dos pasos antes de continuar.' }
+        : null,
   )
   const [invalidField, setInvalidField] = useState<InvalidField>(null)
   const [isLoading, setIsLoading] = useState(false)
@@ -237,7 +249,14 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
     setPhase('pending')
     try {
       const auth = await loginUser(username, password)
-      if (auth.authenticated && auth.credential_change_required) {
+      if (!auth.authenticated && auth.mfa_required) {
+        setPassword('')
+        setMfaCode('')
+        setMode('mfa')
+        setFeedback({ tone: 'info', message: 'Escribe el código de 6 dígitos de tu aplicación autenticadora.' })
+        setPhase('idle')
+        setIsLoading(false)
+      } else if (auth.authenticated && auth.credential_change_required) {
         setPassword('')
         setMode('change-password')
         setFeedback({ tone: 'info', message: 'Por seguridad, reemplaza la contraseña temporal antes de continuar.' })
@@ -271,6 +290,42 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
       setPhase('idle')
       setIsLoading(false)
       window.setTimeout(() => passwordInputRef.current?.focus(), 0)
+    }
+  }
+
+  const handleMfaVerify = async (event: FormEvent) => {
+    event.preventDefault()
+    if (mfaCode.length !== 6) {
+      rejectField('mfa-code', 'Escribe los 6 dígitos que muestra la aplicación.')
+      return
+    }
+    setInvalidField(null)
+    setFeedback(null)
+    setIsLoading(true)
+    setPhase('pending')
+    try {
+      const auth = await verifyMfaCode(mfaCode)
+      if (auth.authenticated && auth.credential_change_required) {
+        setMode('change-password')
+        setFeedback({ tone: 'info', message: 'Por seguridad, reemplaza la contraseña temporal antes de continuar.' })
+        setPhase('idle')
+        setIsLoading(false)
+        return
+      }
+      setPhase('success')
+      await wait(SUCCESS_HOLD_MS)
+      onLoginSuccess()
+    } catch (reason) {
+      const expired = reason instanceof ApiClientError && (reason.code === 'MFA_SESSION_EXPIRED' || reason.code === 'MFA_LOCKED')
+      if (expired) setMode('login')
+      setMfaCode('')
+      setFeedback({
+        tone: 'error',
+        message: reason instanceof ApiClientError ? reason.message : 'No pudimos verificar el código. Inténtalo nuevamente.',
+      })
+      setPhase('idle')
+      setIsLoading(false)
+      if (!expired) window.setTimeout(() => document.getElementById('mfa-code')?.focus(), 0)
     }
   }
 
@@ -360,11 +415,45 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
 
         <div className="login-card">
         <header className="login-header">
-          {showLogin ? <ShiftGreeting /> : <h1 id="login-title">Crea una nueva contraseña</h1>}
-          <p>{showLogin ? 'Ingresa a tu espacio de trabajo' : 'Debe tener entre 8 y 128 caracteres'}</p>
+          {showLogin ? <ShiftGreeting /> : <h1 id="login-title">{HEADINGS[mode]?.title}</h1>}
+          <p>{showLogin ? 'Ingresa a tu espacio de trabajo' : HEADINGS[mode]?.subtitle}</p>
         </header>
 
-        {showLogin ? <form className="login-form" onSubmit={handleLogin} aria-busy={isLoading} noValidate>
+        {mode === 'mfa' ? <form className="login-form" onSubmit={handleMfaVerify} aria-busy={isLoading} noValidate>
+          <div className="login-field">
+            <label htmlFor="mfa-code">Código de verificación</label>
+            <div className="login-input-wrap">
+              <input
+                id="mfa-code"
+                className="mfa-enroll__code"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={mfaCode}
+                onChange={(event) => { setMfaCode(normalizeMfaCode(event.target.value)); setInvalidField(null) }}
+                disabled={isLoading}
+                autoFocus
+                aria-invalid={invalidField === 'mfa-code' || undefined}
+                aria-describedby={invalidField === 'mfa-code' ? FEEDBACK_ID : undefined}
+                required
+              />
+            </div>
+          </div>
+          <SubmitButton phase={phase} label="Verificar" pendingLabel="Verificando código" successLabel="Acceso aprobado" />
+          <span className="sr-only" role="status">
+            {phase === 'pending' ? 'Verificando código' : phase === 'success' ? 'Acceso aprobado' : ''}
+          </span>
+          <button
+            type="button"
+            className="login-reset-link"
+            onClick={() => { setMode('login'); setFeedback(null); setMfaCode('') }}
+            disabled={isLoading}
+          >
+            Volver a usuario y contraseña
+          </button>
+        </form> : mode === 'mfa-setup' ? <div className="login-form">
+          <MfaEnrollment onEnabled={onLoginSuccess} fieldClassName="login-field" buttonClassName="login-submit is-idle" />
+        </div> : showLogin ? <form className="login-form" onSubmit={handleLogin} aria-busy={isLoading} noValidate>
           <div className="login-field">
             <label htmlFor="username">Usuario</label>
             <div className="login-input-wrap">

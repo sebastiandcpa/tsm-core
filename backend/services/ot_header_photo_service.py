@@ -5,7 +5,6 @@ import binascii
 import io
 import re
 import warnings
-from datetime import datetime, timezone
 
 from PIL import Image, UnidentifiedImageError
 
@@ -14,6 +13,7 @@ from models.ot_header_photo import OTHeaderPhoto
 from models.produccion import BitacoraOT
 from services.work_order_service import lock_work_order_by_id
 from utils.schema_capabilities import get_schema_capabilities
+from utils.clock import utc_now_aware
 
 MAX_BYTES = 2 * 1024 * 1024
 MAX_PIXELS = 20_000_000
@@ -165,7 +165,7 @@ def save_cover(order_id, actor, body):
     cover.kind, cover.x, cover.y, cover.zoom = kind, x, y, zoom
     cover.version = version + 1
     cover.updated_by_id, cover.updated_by = actor.id, actor.nombre
-    cover.updated_at = datetime.now(timezone.utc)
+    cover.updated_at = utc_now_aware()
     action = 'Publicó una foto de referencia de Drive y su encuadre.' if candidate else {'photo': 'Actualizó la foto y el encuadre de referencia.', 'none': 'Quitó la foto de referencia.'}[kind]
     db.session.add(BitacoraOT(ot_id=order_id, usuario_id=actor.id, usuario_nombre=actor.nombre, mensaje=action, tipo='audit'))
     db.session.flush()

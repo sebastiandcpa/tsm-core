@@ -31,3 +31,14 @@ dependencies = [
     "pypdf==6.21.4",
     "reportlab==4.4.4",
 ]
+
+# Cobertura informativa (TSM-QA-002): se mide en CI y se publica como
+# artefacto, sin umbral. Mide el código de la aplicación, no las pruebas ni
+# las migraciones o los scripts de operación.
+[tool.coverage.run]
+source = ["."]
+omit = ["tests/*", "migrations/*", "scripts/*"]
+relative_files = true
+
+[tool.coverage.report]
+skip_empty = true

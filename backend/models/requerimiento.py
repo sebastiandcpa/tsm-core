@@ -7,15 +7,13 @@ tablas paralelas habrían duplicado búsqueda, paginación, permisos y estado
 general para ganar únicamente dos columnas nullable.
 """
 
-from datetime import datetime, timezone
 
 from db_config import db
 from utils.cost_centers import area_of
+from utils.clock import utc_now_naive
 
 
-def utc_now():
-    """UTC sin zona, igual que el resto de columnas de tiempo del proyecto."""
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+utc_now = utc_now_naive
 
 
 #: Tipos de requerimiento.

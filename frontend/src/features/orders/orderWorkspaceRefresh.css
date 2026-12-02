@@ -233,7 +233,6 @@ html .ot-workspace.ot-detail .ot-detail__workspace > .ot-detail__panel--progress
 .ot-tracking-section .workspace-upload__filename { min-width: 0; }
 .ot-tracking-section .ot-chapter > summary { padding: 8px 12px; }
 .ot-detail .ot-tracking-section .workspace-photo-day .workspace-photo-grid { padding: 8px 12px; }
-.ot-detail .ot-tracking-section .workspace-document { padding: 8px 12px; }
 .ot-workspace :is(.ot-tracking-section, .ot-personnel-chapter) .page-state:not(.page-state--error, .page-state--loading) {
   min-height: 104px;
   padding: 16px;
@@ -367,9 +366,6 @@ html .ot-workspace.ot-detail .ot-summary-reader .ot-rows > div { padding: 7px 10
 .ot-workspace__guest-identity strong { display: block; max-width: min(145px, 40vw); overflow-wrap: anywhere; }
 .ot-workspace__guest-identity small { display: block; color: var(--tsm-fg-subtle); font-size: .75rem; }
 .ot-workspace__guest-avatar { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 6px; background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); font-weight: 700; }
-.ot-workspace__published h2,
-.ot-workspace__published h3 { margin-block: 0 7px; font-size: 1rem; }
-.ot-workspace__published > p { margin-block: 6px 12px; }
 .ot-workspace__published-list { display: grid; list-style: none; margin: 0 0 12px; padding: 0; }
 .ot-workspace__published-list :is(li, div) {
   display: flex;
@@ -550,7 +546,6 @@ html .ot-workspace.ot-detail .ot-summary-reader .ot-rows > div { padding: 7px 10
 .ot-progress__share-dialog .packing-sharing__fields,
 .ot-progress__share-dialog .packing-sharing__issued { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
 .ot-progress__share-dialog .packing-sharing__issued { margin-block: 12px; }
-.ot-progress__share-dialog .packing-sharing__audit { overflow: auto; }
 .ot-workspace__photo-viewer { overflow: auto; max-height: 68dvh; margin: 0; }
 .ot-workspace__photo-viewer img { display: block; max-width: none; }
 .ot-workspace__photo-viewer[data-zoomed=false] img { max-height: 68dvh; object-fit: contain; }
@@ -577,10 +572,6 @@ html .ot-workspace.ot-detail .ot-summary-reader .ot-rows > div { padding: 7px 10
   }
   .ot-tracking-section .workspace-upload { width: auto; justify-content: flex-start; }
   .ot-tracking-section .workspace-photo-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 144px), 1fr)); }
-  .ot-detail .ot-tracking-section .workspace-document { grid-template-columns: 32px minmax(0, 1fr); gap: 8px; }
-  .ot-tracking-section .workspace-document .ot-file-index { display: none; }
-  .ot-tracking-section .workspace-document .ot-file-format { min-height: 36px; }
-  .ot-detail .ot-tracking-section .workspace-document__actions { grid-column: 1 / -1; }
 }
 
 /* Avance: descargar el informe TSM-PR-FOR-01 (completo o para llenar a mano). */

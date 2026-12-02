@@ -1,4 +1,7 @@
-FROM node:24-slim AS frontend-build
+# Imágenes base fijadas por digest (TSM-SEC-008): la misma etiqueta puede
+# apuntar a otra imagen al día siguiente. Dependabot (ecosistema docker)
+# propone el digest nuevo cada semana y la CI lo prueba antes de publicar.
+FROM node:24-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS frontend-build
 
 WORKDIR /app/frontend
 
@@ -8,7 +11,7 @@ RUN npm ci
 COPY frontend/ ./
 RUN npm run build
 
-FROM python:3.12-slim
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 
 # One worker is the default. Multiple workers/replicas require shared Redis
 # rate limits and an explicit database pool budget; runtime readiness checks

@@ -4,6 +4,14 @@ Only process-level hooks live here; every tunable stays on the command line
 so the existing environment variables keep working.
 """
 
+from gunicorn.http import wsgi as _gunicorn_wsgi
+
+# Gunicorn anuncia «Server: gunicorn» en cada respuesta. No es un secreto,
+# pero no le sirve a nadie más que a quien busca versiones vulnerables
+# (TSM-SEC-009). ``Response`` lee este nombre del módulo al crear cada
+# respuesta, y este archivo se carga en el maestro antes de crear los workers.
+_gunicorn_wsgi.SERVER = 'tsm-core'
+
 
 def post_worker_init(worker):
     """Start the photo queue consumer inside each web worker.

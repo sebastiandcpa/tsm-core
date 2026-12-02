@@ -26,3 +26,20 @@ restauración trimestrales.
 | Logs del agente de asistencia (`backend/scripts/attendance_agent*.log`, en la PC del agente) | Rotación antes de cada arranque al pasar 10 MB, 3 generaciones (`supervise_attendance_agent.py`) | Rotación por tamaño, no por días. A ~25 KB/día, 10 MB son más de un año. |
 | Historial de auditoría (`eventos_auditoria`) | Sin borrado; protegido contra edición (`docs/operations/AUDIT_HISTORY.md`) | Coherente con «5 años»: la limpieza futura será un procedimiento excepcional documentado. |
 | Imágenes publicadas (registro de contenedores) | Sin limpieza automática | Política propuesta en `docs/operations/IMAGE_RELEASES.md`, pendiente de autorización. |
+
+## Purga de datos de seguridad y acceso (TSM-DB-002)
+
+`backend/scripts/purge_expired_security_data.py` aplica los plazos de
+`backend/services/data_retention.py`. Esos plazos son una **propuesta pendiente
+de aprobación**:
+
+| Tabla | Se borra | Se conserva siempre |
+| --- | --- | --- |
+| `auth_security_events` (IP y agente de usuario) | Más de 12 meses | El último `LOGIN_SUCCESS` de cada usuario («último acceso») |
+| `auth_sessions` | Revocadas hace más de 30 días | Sesiones no revocadas |
+| `auth_password_reset_requests` | Resueltas hace más de 12 meses | Las pendientes |
+| `order_progress_sessions` (visitas por enlace) | Terminadas o vencidas hace más de 12 meses | — |
+
+El script **simula por defecto** y sólo borra con `--commit`. No se ha
+ejecutado contra la base real: antes hay que aprobar los plazos y tener un
+respaldo reciente. Puede programarse después como Container Apps Job mensual.

@@ -255,4 +255,74 @@ describe('LoginPage', () => {
     expect(screen.getByLabelText('Nueva contraseña').getAttribute('autocomplete')).toBe('new-password')
     expect(screen.getByLabelText('Confirmar contraseña')).toBeTruthy()
   })
+
+  it('pide el código del segundo factor cuando la contraseña basta pero falta el teléfono', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(200, { data: { authenticated: false, mfa_required: true, user: null } }))
+      .mockResolvedValueOnce(jsonResponse(401, { error: { code: 'INVALID_MFA_CODE', message: 'El código no es válido o ya se usó.' } }))
+      .mockResolvedValueOnce(jsonResponse(200, {
+        data: { authenticated: true, credential_change_required: false, user: { id: 1, display_name: 'Ana', roles: [], permissions: [] } },
+      }))
+    vi.stubGlobal('fetch', fetchMock)
+    const onLoginSuccess = vi.fn()
+    const user = userEvent.setup()
+    render(<LoginPage onLoginSuccess={onLoginSuccess} />)
+    await user.type(screen.getByLabelText('Usuario'), 'admin')
+    await user.type(screen.getByLabelText('Contraseña'), 'secret')
+    await user.click(screen.getByRole('button', { name: 'Ingresar' }))
+
+    expect(await screen.findByRole('heading', { name: 'Verificación en dos pasos' })).toBeTruthy()
+    const code = screen.getByLabelText('Código de verificación') as HTMLInputElement
+    expect(code.getAttribute('autocomplete')).toBe('one-time-code')
+    await user.type(code, '12 34 56')
+    expect(code.value).toBe('123456')
+    await user.click(screen.getByRole('button', { name: 'Verificar' }))
+
+    expect(await screen.findByText('El código no es válido o ya se usó.')).toBeTruthy()
+    expect(code.value).toBe('')
+    expect(onLoginSuccess).not.toHaveBeenCalled()
+
+    await user.type(code, '654321')
+    await user.click(screen.getByRole('button', { name: 'Verificar' }))
+    await waitFor(() => expect(onLoginSuccess).toHaveBeenCalledTimes(1), { timeout: 2000 })
+    expect(JSON.parse(fetchMock.mock.calls[2][1].body)).toEqual({ code: '654321' })
+    expect(fetchMock.mock.calls[2][0]).toContain('/api/v1/auth/mfa/verify')
+  })
+
+  it('vuelve a la contraseña si el ingreso con código venció', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(jsonResponse(200, { data: { authenticated: false, mfa_required: true, user: null } }))
+      .mockResolvedValueOnce(jsonResponse(401, { error: { code: 'MFA_SESSION_EXPIRED', message: 'El ingreso venció. Escribe de nuevo tu usuario y contraseña.' } })))
+    const user = userEvent.setup()
+    render(<LoginPage onLoginSuccess={vi.fn()} />)
+    await user.type(screen.getByLabelText('Usuario'), 'admin')
+    await user.type(screen.getByLabelText('Contraseña'), 'secret')
+    await user.click(screen.getByRole('button', { name: 'Ingresar' }))
+    await user.type(await screen.findByLabelText('Código de verificación'), '123456')
+    await user.click(screen.getByRole('button', { name: 'Verificar' }))
+
+    expect(await screen.findByText('El ingreso venció. Escribe de nuevo tu usuario y contraseña.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Ingresar' })).toBeTruthy()
+  })
+
+  it('obliga al administrador a dar de alta el segundo factor y entra al confirmarlo', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(200, { data: { secret: 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', otpauth_uri: 'otpauth://totp/TSM%20Core%3Aadmin?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP' } }))
+      .mockResolvedValueOnce(jsonResponse(200, { data: { enabled: true } }))
+    vi.stubGlobal('fetch', fetchMock)
+    const onLoginSuccess = vi.fn()
+    const user = userEvent.setup()
+    render(<LoginPage onLoginSuccess={onLoginSuccess} initialMode="mfa-setup" />)
+
+    expect(screen.getByRole('heading', { name: 'Activa la verificación en dos pasos' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Volver al inicio' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Generar clave' }))
+    expect((await screen.findByLabelText('Clave del segundo factor')).textContent).toBe('JBSW Y3DP EHPK 3PXP JBSW Y3DP EHPK 3PXP')
+    expect(screen.getByRole('link', { name: 'ábrela desde este teléfono' }).getAttribute('href')).toContain('otpauth://totp/')
+    await user.type(screen.getByLabelText('Código de la aplicación'), '123456')
+    await user.click(screen.getByRole('button', { name: 'Activar segundo factor' }))
+
+    await waitFor(() => expect(onLoginSuccess).toHaveBeenCalledTimes(1))
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ code: '123456' })
+  })
 })

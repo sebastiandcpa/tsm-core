@@ -11,8 +11,7 @@ html .page-stack { gap: var(--tsm-page-gap); }
 
 html .page-header { min-height: 44px; align-items: flex-end; }
 
-html .page-eyebrow,
-html .eyebrow {
+html .page-eyebrow {
   margin-bottom: 3px;
   color: var(--tsm-fg-subtle) !important;
   font-size: var(--tsm-type-caption);
@@ -161,8 +160,7 @@ html .field > label,
 html .field > span,
 html .field-label,
 html .meta-label,
-html .panel-heading p,
-html .production-panel__route-meta span {
+html .panel-heading p {
   font-size: var(--tsm-type-caption);
   font-weight: 600;
   letter-spacing: .01em;
@@ -212,12 +210,10 @@ html select optgroup { font-weight: 700; }
 
 html .toolbar-select:hover:not(:focus-within),
 html .dashboard-filter-bar label:hover:not(:focus-within),
-html .dashboard-filter-control:hover:not(:focus-within),
 html .dashboard-period-select:hover select:not(:disabled) { border-color: var(--tsm-border-selected); }
 
 html .toolbar-select:has(svg) select,
-html .toolbar-select:has(.icon) select,
-html .tracking-filter-select select {
+html .toolbar-select:has(.icon) select {
   padding-right: 4px;
   background-image: none;
 }
@@ -435,7 +431,6 @@ html[data-theme="dark"] .data-table__sub { font-weight: 500; letter-spacing: .00
   html .toolbar-search:has(.orders-search__clear) input { padding-right: 44px; }
   html .profile-password-input input { padding-right: 56px; }
   html .order-note__panel textarea { font-size: 16px; }
-  html .ot-detail__section-picker select { min-height: 44px; font-size: 16px; }
   html .field input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
   html .field select,
   html .field textarea { min-height: 44px; font-size: 16px; }
@@ -446,7 +441,6 @@ html[data-theme="dark"] .data-table__sub { font-weight: 500; letter-spacing: .00
 }
 
 .summary-skeleton { position: relative; }
-
 
 html .data-table thead th { font-weight: 700; }
 html .orders-table tbody tr:nth-child(even) > :is(th, td) { background: var(--tsm-bg-surface); }
@@ -543,7 +537,6 @@ html .row-action-menu__panel svg { width: 14px; height: 14px; }
   html .row-action-menu__trigger { width: 44px; height: 44px; }
   html .row-action-menu__panel :is(.button, button, a) { min-height: 44px; }
 }
-
 
 html .data-table tbody tr:has(.status-badge) > :first-child { box-shadow: inset 4px 0 0 var(--tsm-row-status, transparent); }
 html .data-table tbody tr:has(.status-badge--idle) { --tsm-row-status: var(--tsm-border-strong); }

@@ -11,6 +11,8 @@ import { useCan } from '../../shared/session'
 import './reports.css'
 import { orderReportsPath, productionOrderPath } from '../orders/orderRef'
 
+export const REPORT_ROWS_STEP = 50
+
 const PLANNED_REPORTS = [
   ['Avance por OT', 'Avance físico y de almacén, por periodo y cliente.'],
   ['Producción por proceso', 'Kg avanzados por proceso y por turno.'],
@@ -29,6 +31,9 @@ const AVAILABLE_REPORTS = [
 export function ReportsPage() {
   const [orders, setOrders] = useState<ReportOrder[]>([])
   const [query, setQuery] = useState('')
+  // TSM-FE-004: la búsqueda recorre todas las OT, pero la tabla dibuja de a
+  // REPORT_ROWS_STEP filas para no armar miles de filas de una vez.
+  const [visibleCount, setVisibleCount] = useState(REPORT_ROWS_STEP)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
@@ -112,7 +117,7 @@ export function ReportsPage() {
               <input
                 type="search"
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={(event) => { setQuery(event.target.value); setVisibleCount(REPORT_ROWS_STEP) }}
                 placeholder="Buscar por OT, cliente o descripción"
                 aria-label="Buscar órdenes"
               />
@@ -149,7 +154,7 @@ export function ReportsPage() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((order) => (
+                {rows.slice(0, visibleCount).map((order) => (
                   <tr key={order.id}>
                     <th scope="row" className="reports-col-ot">
                       <Link className="data-table__ref" to={productionOrderPath(order.number)} title={`Abrir OT ${order.number}`}>
@@ -178,6 +183,14 @@ export function ReportsPage() {
                 ))}
               </tbody>
             </table>
+            {rows.length > visibleCount && (
+              <footer className="reports-more">
+                <span className="is-muted">Mostrando {visibleCount} de {rows.length}</span>
+                <button type="button" className="button button--secondary" onClick={() => setVisibleCount((count) => count + REPORT_ROWS_STEP)}>
+                  Mostrar {Math.min(REPORT_ROWS_STEP, rows.length - visibleCount)} más
+                </button>
+              </footer>
+            )}
           </div>
         )}
       </section>

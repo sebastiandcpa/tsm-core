@@ -73,7 +73,7 @@ def test_failed_attempt_increments_persistent_counter(client, app):
         assert state.last_failed_at is not None
 
 
-def test_third_failure_creates_temporary_lock(client, app):
+def test_third_failure_locks_the_address_not_the_whole_account(client, app):
     responses = [_login(client, 'viewer', 'wrong-password') for _ in range(3)]
 
     assert [response.status_code for response in responses] == [401, 401, 429]
@@ -81,7 +81,52 @@ def test_third_failure_creates_temporary_lock(client, app):
     with app.app_context():
         state = AuthLoginState.query.filter_by(normalized_username='viewer').one()
         assert state.failed_attempts == 3
+        # Tres fallos de cualquiera ya no bloquean la cuenta entera (TSM-SEC-003).
+        assert state.locked_until is None
+
+
+def test_a_third_party_cannot_lock_the_owner_out_from_another_address(client):
+    attacker = {'REMOTE_ADDR': '203.0.113.7'}
+    for _ in range(3):
+        client.post('/api/v1/auth/login', json={
+            'username': 'viewer', 'password': 'wrong-password',
+        }, environ_base=attacker)
+    still_locked = client.post('/api/v1/auth/login', json={
+        'username': 'viewer', 'password': 'valid-password',
+    }, environ_base=attacker)
+
+    owner = _login(client, 'viewer', 'valid-password')
+
+    assert still_locked.status_code == 429
+    assert owner.status_code == 200
+
+
+def test_many_addresses_lock_the_account_except_where_the_owner_signs_in(
+        client, app, monkeypatch,
+):
+    from extensions import limiter
+    from services import auth_security_service
+
+    monkeypatch.setattr(limiter, 'enabled', False)
+    assert _login(client, 'viewer', 'valid-password').status_code == 200
+    client.post('/api/v1/auth/logout', headers={'Origin': 'http://localhost'})
+
+    for index in range(auth_security_service.ACCOUNT_LOCK_THRESHOLD):
+        client.post('/api/v1/auth/login', json={
+            'username': 'viewer', 'password': 'wrong-password',
+        }, environ_base={'REMOTE_ADDR': f'198.51.100.{index // 2 + 1}'})
+
+    with app.app_context():
+        state = AuthLoginState.query.filter_by(normalized_username='viewer').one()
         assert state.locked_until is not None
+    stranger = client.post('/api/v1/auth/login', json={
+        'username': 'viewer', 'password': 'valid-password',
+    }, environ_base={'REMOTE_ADDR': '192.0.2.200'})
+    owner = _login(client, 'viewer', 'valid-password')
+
+    assert stranger.status_code == 429
+    assert stranger.get_json()['error']['code'] == 'LOGIN_LOCKED'
+    assert owner.status_code == 200
 
 
 def test_locked_login_rejects_correct_password(client):
@@ -111,8 +156,10 @@ def test_expired_lock_allows_login_and_clears_state(client, app):
     for _ in range(3):
         _login(client, 'viewer', 'wrong-password')
     with app.app_context():
-        state = AuthLoginState.query.filter_by(normalized_username='viewer').one()
-        state.locked_until = state.locked_until - timedelta(minutes=16)
+        # El bloqueo de la dirección se deriva del registro de seguridad:
+        # envejecer los fallos equivale a dejar pasar los 15 minutos.
+        for event in AuthSecurityEvent.query.filter_by(normalized_username='viewer'):
+            event.created_at = event.created_at - timedelta(minutes=16)
         db.session.commit()
 
     response = _login(client, 'viewer', 'valid-password')

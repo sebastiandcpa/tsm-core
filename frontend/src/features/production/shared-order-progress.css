@@ -117,7 +117,6 @@
 .ot-guest-photo-day > summary > small { color: var(--tsm-fg-subtle); }
 .ot-guest-photo-day > summary svg { width: 16px; height: 16px; }
 .ot-guest-photo-day[open] > summary svg:last-child { transform: rotate(180deg); }
-.ot-guest-photo-day > .ot-guest-files { margin: 0 12px 12px; }
 .ot-guest-empty {
   display: flex;
   justify-content: center;
@@ -134,7 +133,7 @@
 
 .ot-guest-empty > svg { flex: none; width: 17px; height: 17px; }
 .ot-guest-empty > p { margin: 0; }
-.ot-guest-files, .ot-guest-incidents {
+.ot-guest-incidents {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -143,13 +142,10 @@
   background: var(--tsm-bg-surface);
 }
 
-.ot-guest-files li, .ot-guest-incidents li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
-.ot-guest-files li + li, .ot-guest-incidents li + li { border-top: 1px solid var(--tsm-border); }
-.ot-guest-files li > :nth-child(2), .ot-guest-incidents li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.ot-guest-files li > a { flex: none; }
-.ot-guest-files time, .ot-guest-incidents small { display: block; color: var(--tsm-fg-subtle); font-size: .75rem; }
-.ot-guest-files__icon { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 6px; background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); }
-.ot-guest-files__icon > svg { width: 17px; height: 17px; }
+.ot-guest-incidents li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+.ot-guest-incidents li + li { border-top: 1px solid var(--tsm-border); }
+.ot-guest-incidents li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ot-guest-incidents small { display: block; color: var(--tsm-fg-subtle); font-size: .75rem; }
 .ot-guest-personnel { overflow: auto; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); }
 .ot-guest-personnel table { width: 100%; border-collapse: collapse; background: var(--tsm-bg-surface); }
 .ot-guest-personnel :is(th, td) { padding: 10px 12px; text-align: start; }

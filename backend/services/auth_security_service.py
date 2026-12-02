@@ -1,5 +1,5 @@
 import math
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta, timezone
 
 from flask import request
 from sqlalchemy import func
@@ -13,6 +13,7 @@ from models.auth_security import (
     AuthSecurityEvent,
 )
 from models.usuario import Usuario
+from utils.clock import utc_now_aware
 
 
 #: Evento que marca un inicio de sesión válido. Sólo se registra después de
@@ -20,9 +21,25 @@ from models.usuario import Usuario
 #: acceso: un intento fallido, un usuario inexistente o una petición normal de
 #: la API no lo producen.
 LOGIN_SUCCESS_EVENT = 'LOGIN_SUCCESS'
+#: Contraseña correcta de una cuenta con segundo factor; falta el código.
+MFA_PENDING_EVENT = 'LOGIN_MFA_PENDING'
+MFA_FAILED_EVENT = 'LOGIN_MFA_FAILED'
 
+#: Fallos seguidos desde una misma dirección que bloquean esa dirección para
+#: ese usuario. Es el bloqueo que ve quien se equivoca de contraseña.
 LOCK_THRESHOLD = 3
 LOCK_DURATION = timedelta(minutes=15)
+#: Fallos acumulados desde cualquier dirección que bloquean la cuenta entera.
+#: Es mucho más alto que ``LOCK_THRESHOLD`` a propósito: si tres intentos de
+#: cualquiera bastaran, un tercero podría dejar fuera al administrador cuando
+#: quisiera (TSM-SEC-003). Sigue frenando la adivinación repartida en IPs.
+ACCOUNT_LOCK_THRESHOLD = 20
+#: Una dirección desde la que el usuario entró en este plazo es suya: el
+#: bloqueo de la cuenta no se aplica allí, sólo el de la propia dirección.
+KNOWN_ADDRESS_WINDOW = timedelta(days=30)
+#: Hasta dónde se miran los fallos de una dirección. Acota la consulta; un
+#: fallo más antiguo ya no cuenta para el bloqueo.
+ADDRESS_FAILURE_LOOKBACK = timedelta(days=1)
 MIN_PASSWORD_LENGTH = 8
 MAX_PASSWORD_LENGTH = 128
 
@@ -31,8 +48,7 @@ MAX_PASSWORD_LENGTH = 128
 _DUMMY_PASSWORD_HASH = generate_password_hash('not-a-real-tsm-password')
 
 
-def utc_now():
-    return datetime.now(timezone.utc)
+utc_now = utc_now_aware
 
 
 def normalize_username(value):
@@ -124,6 +140,75 @@ def _retry_after_seconds(locked_until, now):
     return max(1, math.ceil((locked_until - now).total_seconds()))
 
 
+def _address_events(normalized_username, ip_address, event_type, since):
+    return (
+        db.session.query(AuthSecurityEvent.created_at)
+        .filter(
+            AuthSecurityEvent.normalized_username == normalized_username,
+            AuthSecurityEvent.ip_address == ip_address,
+            AuthSecurityEvent.event_type == event_type,
+            AuthSecurityEvent.created_at > since,
+        )
+    )
+
+
+def _address_is_known(normalized_username, ip_address, now):
+    if not ip_address:
+        return False
+    return _address_events(
+        normalized_username, ip_address, LOGIN_SUCCESS_EVENT,
+        now - KNOWN_ADDRESS_WINDOW,
+    ).first() is not None
+
+
+def _address_lock(normalized_username, ip_address, now):
+    """``(locked_until, failures)`` del par usuario-dirección.
+
+    Se deriva del registro de seguridad que el login ya escribe, sin otra
+    tabla: cuenta los fallos posteriores al último acceso válido desde esa
+    dirección. Al llegar a ``LOCK_THRESHOLD`` la dirección queda bloqueada
+    ``LOCK_DURATION``; al vencer, el contador vuelve a cero, igual que antes.
+    Los intentos durante el bloqueo se registran como ``LOGIN_LOCKED`` y no
+    cuentan como fallos. La fila de estado del usuario ya está bloqueada con
+    ``FOR UPDATE``, así que dos peticiones concurrentes no cuentan a la vez.
+    """
+    since = now - ADDRESS_FAILURE_LOOKBACK
+    last_success = (
+        db.session.query(func.max(AuthSecurityEvent.created_at))
+        .filter(
+            AuthSecurityEvent.normalized_username == normalized_username,
+            AuthSecurityEvent.ip_address == ip_address,
+            AuthSecurityEvent.event_type == LOGIN_SUCCESS_EVENT,
+            AuthSecurityEvent.created_at > since,
+        )
+        .scalar()
+    )
+    if last_success is not None:
+        since = max(since, _aware_utc(last_success))
+    failures = 0
+    locked_until = None
+    for (moment,) in _address_events(
+            normalized_username, ip_address, 'LOGIN_FAILED', since,
+    ).order_by(AuthSecurityEvent.created_at.asc()):
+        moment = _aware_utc(moment)
+        if locked_until is not None:
+            if moment < locked_until:
+                continue
+            failures, locked_until = 0, None
+        failures += 1
+        if failures >= LOCK_THRESHOLD:
+            locked_until = moment + LOCK_DURATION
+    if locked_until is not None and locked_until <= now:
+        return None, 0
+    return locked_until, failures
+
+
+def _locked(normalized_username, user_id, locked_until, now):
+    _record_event('LOGIN_LOCKED', normalized_username, user_id, now)
+    db.session.commit()
+    return 'locked', None, {'retry_after_seconds': _retry_after_seconds(locked_until, now)}
+
+
 def authenticate(username, password):
     """Return ``(result, user, info)`` for the authentication decision.
 
@@ -133,18 +218,30 @@ def authenticate(username, password):
 
     ``info`` lleva lo que el formulario puede mostrar sin revelar nada de la
     cuenta: ``remaining_attempts`` tras un fallo y ``retry_after_seconds``
-    durante un bloqueo. El contador es por nombre de usuario enviado, exista o
-    no la cuenta, así que un usuario inexistente recibe exactamente lo mismo.
+    durante un bloqueo. El contador es por nombre de usuario enviado y
+    dirección, exista o no la cuenta, así que un usuario inexistente recibe
+    exactamente lo mismo.
+
+    Hay dos bloqueos. El de la dirección (``LOCK_THRESHOLD`` fallos desde una
+    IP) es el habitual. El de la cuenta (``ACCOUNT_LOCK_THRESHOLD`` fallos
+    desde cualquier IP) frena la adivinación repartida, pero no alcanza a las
+    direcciones desde las que el usuario ya entró.
     """
     normalized_username = normalize_username(username)
     now = utc_now()
+    ip_address, _user_agent = _request_metadata()
     state = _get_or_create_state(normalized_username)
     _clear_expired_lock(state, now)
-    locked_until = _aware_utc(state.locked_until)
-    if locked_until is not None and locked_until > now:
-        _record_event('LOGIN_LOCKED', normalized_username, state.user_id, now)
-        db.session.commit()
-        return 'locked', None, {'retry_after_seconds': _retry_after_seconds(locked_until, now)}
+
+    address_locked_until, address_failures = _address_lock(
+        normalized_username, ip_address, now,
+    )
+    if address_locked_until is not None:
+        return _locked(normalized_username, state.user_id, address_locked_until, now)
+    known_address = _address_is_known(normalized_username, ip_address, now)
+    account_locked_until = _aware_utc(state.locked_until)
+    if account_locked_until is not None and account_locked_until > now and not known_address:
+        return _locked(normalized_username, state.user_id, account_locked_until, now)
 
     user = Usuario.get_by_username(normalized_username)
     if user is not None:
@@ -156,36 +253,53 @@ def authenticate(username, password):
     password_valid = check_password_hash(candidate_hash, password)
 
     if user is None or not user.activo or not password_valid:
-        state = state or _get_or_create_state(
-            normalized_username,
-            user.id if user is not None else None,
-        )
         if state.failed_attempts == 0:
             state.first_failed_at = now
         state.failed_attempts += 1
         state.last_failed_at = now
-        event_type = 'LOGIN_FAILED'
-        result = 'invalid'
-        info = {'remaining_attempts': max(0, LOCK_THRESHOLD - state.failed_attempts)}
-        if state.failed_attempts >= LOCK_THRESHOLD:
+        if state.failed_attempts >= ACCOUNT_LOCK_THRESHOLD and state.locked_until is None:
             state.locked_until = now + LOCK_DURATION
-            event_type = 'LOGIN_LOCKED'
-            result = 'locked'
-            info = {'retry_after_seconds': _retry_after_seconds(state.locked_until, now)}
-        _record_event(event_type, normalized_username, state.user_id, now)
+        _record_event('LOGIN_FAILED', normalized_username, state.user_id, now)
+        address_failures += 1
+        if address_failures >= LOCK_THRESHOLD:
+            return _locked(normalized_username, state.user_id, now + LOCK_DURATION, now)
+        account_locked_until = _aware_utc(state.locked_until)
+        if account_locked_until is not None and not known_address:
+            return _locked(normalized_username, state.user_id, account_locked_until, now)
         db.session.commit()
-        return result, None, info
+        return 'invalid', None, {
+            'remaining_attempts': max(0, LOCK_THRESHOLD - address_failures),
+        }
 
-    if state is not None:
-        state.user_id = user.id
-        state.failed_attempts = 0
-        state.first_failed_at = None
-        state.last_failed_at = None
-        state.locked_until = None
+    state.user_id = user.id
+    state.failed_attempts = 0
+    state.first_failed_at = None
+    state.last_failed_at = None
+    state.locked_until = None
     from services.auth_sessions import credential_fingerprint
+    from services import mfa_service
     verified_fingerprint = credential_fingerprint(user)
+    # Sin autoflush: los contadores siguen en la transacción del llamador
+    # hasta su commit, como antes de existir el segundo factor.
+    with db.session.no_autoflush:
+        mfa_enabled = mfa_service.is_enabled(user.id)
+    if mfa_enabled:
+        # La contraseña sola no abre la sesión ni vuelve "conocida" la
+        # dirección: eso espera al código del segundo factor.
+        _record_event(MFA_PENDING_EVENT, normalized_username, user.id, now)
+        db.session.commit()
+        return 'mfa_required', user, {'credential_fingerprint': verified_fingerprint}
     _record_event(LOGIN_SUCCESS_EVENT, normalized_username, user.id, now)
     return 'success', user, {'credential_fingerprint': verified_fingerprint}
+
+
+def record_mfa_login_success(user):
+    """Ingreso completo tras el segundo factor; el llamador hace el commit."""
+    _record_event(LOGIN_SUCCESS_EVENT, normalize_username(user.username), user.id)
+
+
+def record_mfa_failure(user):
+    _record_event(MFA_FAILED_EVENT, normalize_username(user.username), user.id)
 
 
 def last_successful_logins(user_ids=None):

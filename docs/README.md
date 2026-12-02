@@ -61,6 +61,7 @@ Son referencias técnicas con fechas de revisión propias. Las páginas que desc
 
 Los procedimientos técnicos se utilizan según la versión y el entorno. Sus resultados históricos de validación mantienen la fecha original; esta edición documental no volvió a ejecutarlos.
 
+- **[Despliegue real (vigente, 01/12/2026)](operations/CURRENT_DEPLOYMENT.md)**: qué corre hoy en Azure y cómo se publica.
 - [Desarrollo local](operations/LOCAL_DEVELOPMENT.md)
 - [Pruebas y protección de datos](operations/TESTING.md)
 - [Imágenes despliegue y reversión](operations/IMAGE_RELEASES.md)
@@ -75,6 +76,19 @@ Los procedimientos técnicos se utilizan según la versión y el entorno. Sus re
 - [Integración Hikvision](ATTENDANCE_HIKVISION_INTEGRATION.md)
 - [Validación local del 2 de octubre](VALIDACION_PRE_DESPLIEGUE_2026-10-02.md)
 - [Auditoría histórica de preparación](operations/PRODUCTION_READINESS_CHECKLIST.md)
+
+## Auditorías
+
+| Auditoría | Estado |
+| --- | --- |
+| [Auditoría integral del 01/12/2026](auditoria-2026-12-01/00_RESUMEN_EJECUTIVO.md) | **Vigente.** Hallazgos en `AUDIT_FINDINGS.json`; estado de las correcciones en `14_PLAN_DE_OPTIMIZACION.md` |
+| [Sostenibilidad 02/10/2026](AUDITORIA_SOSTENIBILIDAD_2026-10-02.md), [su progreso](AUDITORIA_SOSTENIBILIDAD_PROGRESO.md) | Histórica |
+| [Control de asistencia](CONTROL_ASISTENCIA_AUDITORIA.md), [UX de asistencia 01/10/2026](CONTROL_ASISTENCIA_AUDITORIA_UX_2026-10-01.md) | Histórica |
+| [Fotografías, tareo y producción](AUDITORIA_FOTOGRAFIAS_TAREO_PRODUCCION.md) | Histórica |
+| [Viabilidad de IA](AUDITORIA_VIABILIDAD_IA_MES_TSM_CORE.md) | Histórica |
+| [Soporte y recorrido](SOPORTE_Y_RECORRIDO_AUDITORIA.md), [Tipografía](TIPOGRAFIA_MODULOS_AUDITORIA.md), [Planeamiento](PLANNING_MODULE_AUDIT.md) | Históricas |
+
+Una auditoría histórica conserva su fecha y sus hallazgos; si contradice a la vigente, manda la vigente.
 
 ## Antecedentes
 

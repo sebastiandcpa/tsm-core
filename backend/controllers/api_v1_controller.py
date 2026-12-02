@@ -2,7 +2,6 @@
 
 import concurrent.futures
 from copy import deepcopy
-import datetime
 import math
 import os
 import threading
@@ -21,6 +20,7 @@ from extensions import limiter
 from models.auth_security import AuthUserPresence
 from models.usuario import LEGACY_ROLE_ASSIGNMENTS, RolSistema, Usuario
 from utils.auth import permission_required as _page_permission_required
+from utils.clock import utc_now_aware
 from utils.rbac_catalog import PERMISSION_SEED, ROLE_KEYS
 from utils.plant_time import plant_day
 from utils.runtime_settings import local_operational_cache_allowed
@@ -55,8 +55,11 @@ from services.auth_security_service import (
     normalize_username,
     password_change_required,
     pending_password_reset_requests,
+    record_mfa_failure,
+    record_mfa_login_success,
     request_password_reset,
 )
+from services import mfa_service
 from services.work_order_service import (
     WorkOrderConflict,
     WorkOrderNotFound,
@@ -148,6 +151,17 @@ def _submitted_username_rate_key():
     return f'username:{normalize_username(data.get("username")) or "missing"}'
 
 
+def _submitted_username_address_rate_key():
+    """Usuario enviado + dirección, para el límite del login.
+
+    Con sólo el usuario, diez peticiones de cualquiera dejaban al dueño de la
+    cuenta sin poder entrar desde ningún lado (TSM-SEC-003). Rotar
+    direcciones contra una cuenta lo frena ahora el bloqueo de cuenta
+    persistente de ``auth_security_service`` (``ACCOUNT_LOCK_THRESHOLD``).
+    """
+    return f'{_submitted_username_rate_key()}|{request.remote_addr or "unknown"}'
+
+
 @api_v1_bp.before_app_request
 def enforce_required_password_change():
     """Keep an admin-reset session inside the password-change boundary."""
@@ -171,7 +185,23 @@ def enforce_required_password_change():
             'Debes cambiar la contraseña temporal antes de continuar.',
             403,
         )
+    if request.endpoint in _MFA_ENROLLMENT_ENDPOINTS:
+        return None
+    if mfa_service.enrollment_required(current_user):
+        return api_error(
+            'MFA_ENROLLMENT_REQUIRED',
+            'Activa el segundo factor de tu cuenta antes de continuar.',
+            403,
+        )
     return None
+
+
+#: Rutas que siguen abiertas mientras un administrador da de alta su factor.
+_MFA_ENROLLMENT_ENDPOINTS = frozenset({
+    'api_v1_bp.api_mfa_status',
+    'api_v1_bp.api_mfa_setup',
+    'api_v1_bp.api_mfa_confirm',
+})
 
 
 def api_permission_required(permission_key, *alternatives):
@@ -244,6 +274,7 @@ def current_session():
             'data': {
                 'authenticated': True,
                 'credential_change_required': password_change_required(current_user.id),
+                'mfa_enrollment_required': mfa_service.enrollment_required(current_user),
                 'user': {
                     'id': current_user.id,
                     'display_name': current_user.nombre,
@@ -988,7 +1019,7 @@ def production_tracking_resource():
 
 @api_v1_bp.post('/auth/login')
 @limiter.limit(LOGIN_IP_RATE_LIMIT)
-@limiter.limit(LOGIN_USERNAME_RATE_LIMIT, key_func=_submitted_username_rate_key)
+@limiter.limit(LOGIN_USERNAME_RATE_LIMIT, key_func=_submitted_username_address_rate_key)
 def api_login():
     data = request.get_json(silent=True) or {}
     if not isinstance(data.get('username'), str) or not isinstance(data.get('password'), str):
@@ -1039,9 +1070,31 @@ def api_login():
         }})
         response.headers['Retry-After'] = str(retry_after)
         return response, 429
+    if result == 'mfa_required':
+        # Falta el código del segundo factor. La cookie sólo recuerda qué
+        # cuenta y qué contraseña verificada esperan; los intentos se cuentan
+        # en la base (services/mfa_service.py).
+        from flask import session
+        session.clear()
+        session[_MFA_PENDING_KEY] = {
+            'user_id': user.id,
+            'fingerprint': info['credential_fingerprint'],
+            'issued_at': int(utc_now_aware().timestamp()),
+        }
+        return jsonify({'data': {'authenticated': False, 'mfa_required': True, 'user': None}})
 
+    return _complete_login(user, info['credential_fingerprint'])
+
+
+#: Clave de la cookie para el ingreso que espera el código del segundo factor.
+_MFA_PENDING_KEY = 'mfa_pending'
+#: Minutos para escribir el código después de la contraseña.
+_MFA_PENDING_SECONDS = 5 * 60
+
+
+def _complete_login(user, verified_fingerprint):
     try:
-        auth_sessions.start(user, verified_fingerprint=info['credential_fingerprint'])
+        auth_sessions.start(user, verified_fingerprint=verified_fingerprint)
     except Exception:
         db.session.rollback()
         current_app.logger.exception('api_v1_session_start_failed')
@@ -1053,6 +1106,7 @@ def api_login():
         'data': {
             'authenticated': True,
             'credential_change_required': password_change_required(user.id),
+            'mfa_enrollment_required': mfa_service.enrollment_required(user),
             'user': {
                 'id': user.id,
                 'display_name': user.nombre,
@@ -1061,6 +1115,165 @@ def api_login():
             },
         },
     })
+
+
+def _pending_mfa_user():
+    from flask import session
+    pending = session.get(_MFA_PENDING_KEY)
+    if not isinstance(pending, dict):
+        return None, None
+    issued_at = pending.get('issued_at')
+    if not isinstance(issued_at, int) or utc_now_aware().timestamp() - issued_at > _MFA_PENDING_SECONDS:
+        session.pop(_MFA_PENDING_KEY, None)
+        return None, None
+    user = db.session.get(Usuario, pending.get('user_id'))
+    fingerprint = pending.get('fingerprint')
+    if user is None or not user.activo or not isinstance(fingerprint, str):
+        session.pop(_MFA_PENDING_KEY, None)
+        return None, None
+    return user, fingerprint
+
+
+def _mfa_locked_response(factor):
+    retry_after = mfa_service.retry_after_seconds(factor)
+    minutes = max(1, math.ceil(retry_after / 60))
+    response = jsonify({'error': {
+        'code': 'MFA_LOCKED',
+        'message': (
+            'Demasiados códigos incorrectos. Podrás intentarlo nuevamente en '
+            + ('1 minuto.' if minutes == 1 else f'{minutes} minutos.')
+        ),
+        'retry_after_seconds': retry_after,
+    }})
+    response.headers['Retry-After'] = str(retry_after)
+    return response, 429
+
+
+@api_v1_bp.post('/auth/mfa/verify')
+@limiter.limit(LOGIN_IP_RATE_LIMIT)
+def api_login_mfa_verify():
+    """Segundo paso del ingreso: el código de la aplicación autenticadora."""
+    user, fingerprint = _pending_mfa_user()
+    if user is None:
+        return api_error(
+            'MFA_SESSION_EXPIRED',
+            'El ingreso venció. Escribe de nuevo tu usuario y contraseña.',
+            401,
+        )
+    factor = mfa_service.factor_for(user.id)
+    if factor is None or factor.confirmed_at is None:
+        from flask import session
+        session.pop(_MFA_PENDING_KEY, None)
+        return api_error(
+            'MFA_SESSION_EXPIRED',
+            'El ingreso venció. Escribe de nuevo tu usuario y contraseña.',
+            401,
+        )
+    data = request.get_json(silent=True) or {}
+    result = mfa_service.verify(factor, data.get('code'))
+    if result != 'ok':
+        record_mfa_failure(user)
+        db.session.commit()
+        if result == 'locked':
+            from flask import session
+            session.pop(_MFA_PENDING_KEY, None)
+            return _mfa_locked_response(factor)
+        return api_error('INVALID_MFA_CODE', 'El código no es válido o ya se usó. Revisa la aplicación y vuelve a intentarlo.', 401)
+    from flask import session
+    session.pop(_MFA_PENDING_KEY, None)
+    record_mfa_login_success(user)
+    return _complete_login(user, fingerprint)
+
+
+def _mfa_unavailable_response():
+    return api_error(
+        'MFA_UNAVAILABLE',
+        'La verificación en dos pasos estará disponible cuando se actualice la base de datos.',
+        503,
+    )
+
+
+@api_v1_bp.get('/auth/mfa')
+def api_mfa_status():
+    if not current_user.is_authenticated:
+        return api_error('AUTHENTICATION_REQUIRED', 'Inicia sesión para continuar.', 401)
+    factor = mfa_service.factor_for(current_user.id)
+    response = jsonify({'data': {
+        'available': mfa_service.available(),
+        'enabled': factor is not None and factor.confirmed_at is not None,
+        'required': mfa_service.required_for_admins() and mfa_service.is_admin(current_user),
+        'confirmed_at': factor.confirmed_at.isoformat() if factor is not None and factor.confirmed_at else None,
+    }})
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
+@api_v1_bp.post('/auth/mfa/setup')
+def api_mfa_setup():
+    """Genera el secreto para la aplicación autenticadora (aún sin activar)."""
+    if not current_user.is_authenticated:
+        return api_error('AUTHENTICATION_REQUIRED', 'Inicia sesión para continuar.', 401)
+    if not mfa_service.available():
+        return _mfa_unavailable_response()
+    factor = mfa_service.start_enrollment(current_user)
+    if factor is None:
+        return api_error('MFA_ALREADY_ENABLED', 'El segundo factor ya está activo en tu cuenta.', 409)
+    db.session.commit()
+    response = jsonify({'data': {
+        'secret': factor.secret,
+        'otpauth_uri': mfa_service.provisioning_uri(factor.secret, current_user.username),
+    }})
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
+@api_v1_bp.post('/auth/mfa/confirm')
+@limiter.limit(LOGIN_IP_RATE_LIMIT)
+def api_mfa_confirm():
+    if not current_user.is_authenticated:
+        return api_error('AUTHENTICATION_REQUIRED', 'Inicia sesión para continuar.', 401)
+    if not mfa_service.available():
+        return _mfa_unavailable_response()
+    data = request.get_json(silent=True) or {}
+    result = mfa_service.confirm_enrollment(current_user, data.get('code'))
+    if result == 'not_started':
+        return api_error('MFA_NOT_STARTED', 'Primero genera la clave del segundo factor.', 409)
+    if result == 'ok':
+        record_account_event('MFA_ENABLED', current_user)
+    db.session.commit()
+    if result == 'locked':
+        return _mfa_locked_response(mfa_service.factor_for(current_user.id))
+    if result == 'invalid':
+        return api_error('INVALID_MFA_CODE', 'El código no coincide. Revisa la hora del teléfono y vuelve a intentarlo.', 400)
+    return jsonify({'data': {'enabled': True}})
+
+
+@api_v1_bp.post('/auth/mfa/disable')
+@limiter.limit(LOGIN_IP_RATE_LIMIT)
+def api_mfa_disable():
+    """Quitar el segundo factor pide la contraseña y un código vigente."""
+    if not current_user.is_authenticated:
+        return api_error('AUTHENTICATION_REQUIRED', 'Inicia sesión para continuar.', 401)
+    if mfa_service.required_for_admins() and mfa_service.is_admin(current_user):
+        return api_error('MFA_REQUIRED', 'Los administradores deben mantener el segundo factor.', 409)
+    factor = mfa_service.factor_for(current_user.id)
+    if factor is None or factor.confirmed_at is None:
+        return api_error('MFA_NOT_ENABLED', 'Tu cuenta no tiene segundo factor activo.', 409)
+    data = request.get_json(silent=True) or {}
+    password = data.get('password')
+    if not isinstance(password, str) or not check_password_hash(current_user.password_hash, password):
+        return api_error('INVALID_CREDENTIALS', 'La contraseña no es correcta.', 400)
+    result = mfa_service.verify(factor, data.get('code'))
+    if result != 'ok':
+        record_mfa_failure(current_user)
+        db.session.commit()
+        if result == 'locked':
+            return _mfa_locked_response(factor)
+        return api_error('INVALID_MFA_CODE', 'El código no es válido o ya se usó.', 400)
+    mfa_service.remove(current_user.id)
+    record_account_event('MFA_DISABLED', current_user)
+    db.session.commit()
+    return jsonify({'data': {'enabled': False}})
 
 
 @api_v1_bp.post('/auth/logout')
@@ -1684,6 +1897,7 @@ _ACCOUNT_ONLY_USER_TABLES = frozenset({
     'auth_security_events',
     'auth_user_presence',
     'auth_sessions',
+    'auth_mfa_factors',
     # Estado personal de la campana: qué recibió, qué silenció, qué vio. No es
     # autoría de nada; la confirmación de lectura de un mensaje sí lo es y por
     # eso no está aquí.
@@ -2368,7 +2582,7 @@ def _build_photo_report(order_id, progress_report=None, control_kind=None):
         # El instante viaja en UTC explícito; la fecha impresa es la del día en
         # la planta (el contenedor corre en UTC y desde las 19:00 de Lima ya
         # marcaría el día siguiente).
-        generated_at = datetime.datetime.now(datetime.timezone.utc)
+        generated_at = utc_now_aware()
         html_report = (build_control_report_html if control_kind else build_written_report_html)(
             progress_report, control_kind or 'progress', photo_reports.get_logo_base64(),
             images={result['image_id']: result['image']['url'] for result in results},
@@ -2459,7 +2673,7 @@ def generate_production_report(order_id):
     return jsonify({'data': {
         'html_report': build_written_report_html(report, 'production', photo_reports.get_logo_base64()),
         'image_count': 0,
-        'generated_at': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'),
+        'generated_at': utc_now_aware().isoformat(timespec='seconds'),
     }})
 
 
@@ -2504,7 +2718,7 @@ def generate_control_report(order_id, kind):
     return jsonify({'data': {
         'html_report': build_control_report_html(report, kind, photo_reports.get_logo_base64()),
         'image_count': 0,
-        'generated_at': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'),
+        'generated_at': utc_now_aware().isoformat(timespec='seconds'),
     }})
 
 

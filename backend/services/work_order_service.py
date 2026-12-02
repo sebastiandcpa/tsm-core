@@ -11,12 +11,13 @@ the normalized planning record consumed by the Dashboard.
 """
 
 import re
-from datetime import date, datetime, timezone
+from datetime import date
 
 from db_config import db
 from models.catalogo_ot import CatalogoOT, OTOrigen, OTPlanificacion
 from services import audit_trail
 from utils.schema_capabilities import get_schema_capabilities
+from utils.clock import utc_now_naive
 
 
 ALLOWED_OT_STATES = {'En Proceso', 'No Empezado', 'Terminado', 'Despachado', 'Anulado'}
@@ -280,7 +281,7 @@ def _record_origin(order, payload, *, actor=None):
         return None
     origin = OTOrigen(
         ot_id=order.item,
-        fecha_creacion_ot=datetime.now(timezone.utc).replace(tzinfo=None),
+        fecha_creacion_ot=utc_now_naive(),
         fecha_creacion_estimada=False,
         doc_tipo=payload.get('doc_tipo') or None,
         doc_numero=payload.get('doc_numero') or None,

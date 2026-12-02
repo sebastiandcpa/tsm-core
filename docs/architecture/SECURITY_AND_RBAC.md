@@ -173,15 +173,59 @@ configurable via the `REPORT_RATE_LIMIT` env var.
 that it was missing is obsolete (re-verified 2026-09-24 against
 `controllers/api_v1_controller.py`): `POST /api/v1/auth/login` carries two
 limits, one keyed on the client address (`LOGIN_IP_RATE_LIMIT`) and one on the
-*submitted* username (`LOGIN_USERNAME_RATE_LIMIT`), so rotating source
-addresses does not buy extra guesses against one account.
-`POST /api/v1/auth/password-reset-requests` carries the same pair, and the
-attendance ingest routes carry `INGEST_RATE_LIMIT`. Independently of the rate
-limiter, `services/auth_security_service.py` locks an account for 15 minutes
-after 3 failures (`LOCK_THRESHOLD`/`LOCK_DURATION`), counts failures **per
-submitted username whether or not the account exists**, and verifies a dummy
-hash when it does not — so neither the timing nor the response body
-distinguishes a real account from an invented one.
+*submitted* username **plus** client address (`LOGIN_USERNAME_RATE_LIMIT`).
+Since 2026-12-02 (TSM-SEC-003) the username limit no longer applies across
+addresses: keyed on the username alone, ten requests from anyone locked the
+owner out everywhere. `POST /api/v1/auth/password-reset-requests` still keys
+its username limit on the username alone, and the attendance ingest routes
+carry `INGEST_RATE_LIMIT`. Independently of the rate limiter,
+`services/auth_security_service.py` has two persistent locks:
+
+- **Address lock:** 3 failures (`LOCK_THRESHOLD`) for one submitted username
+  from one address lock that pair for 15 minutes (`LOCK_DURATION`). It is
+  derived from `auth_security_events`, so no extra table is needed.
+- **Account lock:** 20 failures from any address (`ACCOUNT_LOCK_THRESHOLD`)
+  lock the account for 15 minutes. It does not apply to addresses where the
+  user signed in successfully during the last 30 days
+  (`KNOWN_ADDRESS_WINDOW`), so a third party cannot lock the owner out.
+
+Both locks count failures **per submitted username whether or not the account
+exists**, and verify a dummy hash when it does not — so neither the timing nor
+the response body distinguishes a real account from an invented one.
+
+## Second factor (TOTP), TSM-SEC-004 (added 2026-12-02)
+
+Any account can turn on a time-based one-time code (RFC 6238, 6 digits, 30 s,
+SHA-1, the format of Google/Microsoft Authenticator) from Perfil > Contraseña.
+Implementation: `services/mfa_service.py`, table `auth_mfa_factors`
+(migration `20261202_0107`), endpoints under `/api/v1/auth/mfa/*`.
+Until that migration is applied (`supports_mfa` in `utils/schema_capabilities.py`)
+the image serves normally: nobody has a factor, login uses the password alone,
+the admin requirement is not enforced and enrollment answers 503.
+
+- **Login in two steps.** With a confirmed factor, a correct password does not
+  open a session: `POST /api/v1/auth/login` answers `mfa_required: true`, records
+  `LOGIN_MFA_PENDING` (not `LOGIN_SUCCESS`, so the address does not become
+  "known" for the account lock) and keeps the pending user in the cookie for 5
+  minutes. `POST /api/v1/auth/mfa/verify` with the code completes the login.
+- **Brute force.** The current step and one on each side are accepted; a used
+  step is never accepted again. Five wrong codes lock the factor for 15 minutes.
+  The counter lives in the database, so replaying an old cookie does not reset
+  it. Both MFA endpoints also carry `LOGIN_IP_RATE_LIMIT`.
+- **Enrollment** needs a valid first code (`/auth/mfa/setup` then
+  `/auth/mfa/confirm`). **Removal** needs the password and a current code.
+- **Admins.** `MFA_REQUIRED_FOR_ADMINS=true` keeps an administrator without a
+  factor inside the enrollment screen (`MFA_ENROLLMENT_REQUIRED`, 403 on every
+  other API route) and forbids removing it. **Off by default**: turn it on only
+  after the administrators have enrolled, or they will be asked to enroll on
+  their next login.
+- **Lost phone.** `backend/scripts/reset_user_mfa.py --username <u> --commit`
+  removes the factor and records `MFA_RESET_BY_OPERATOR`. Confirm the person's
+  identity through another channel first.
+- **Accepted risk.** The shared secret is stored in clear in
+  `auth_mfa_factors.secret`: MFA protects against a stolen password, not
+  against someone who already reads the database. There are no recovery codes;
+  the operator reset is the recovery path.
 
 ## Security headers (verified, `app.py` response hook)
 

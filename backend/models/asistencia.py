@@ -17,9 +17,9 @@ llave natural del terminal —``UNIQUE(device_id, hikvision_event_id)``— es lo
 que permite que el agente reenvíe un rango ya entregado sin duplicar nada.
 """
 
-from datetime import datetime, timezone
 
 from db_config import db
+from utils.clock import utc_now_naive
 
 
 #: Agrupación operativa con la que la planta lee el tablero. No es un rol del
@@ -41,8 +41,7 @@ ATTENDANCE_EVENT_TYPES = ('IN', 'OUT')
 ATTENDANCE_EVENT_SOURCES = ('DEVICE', 'MANUAL')
 
 
-def utc_now():
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+utc_now = utc_now_naive
 
 
 class AttendanceDevice(db.Model):

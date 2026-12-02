@@ -9,13 +9,12 @@ Ninguna tabla existente cambia: ``bitacora_ot`` y ``catalogo_ot`` siguen como
 estaban y todo lo nuevo cuelga de ellas en satélites.
 """
 
-from datetime import datetime, timezone
 
 from db_config import db
+from utils.clock import utc_now_naive
 
 
-def utc_now():
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+utc_now = utc_now_naive
 
 
 #: Etiquetas con las que un mensaje de OT se destaca como aviso importante.

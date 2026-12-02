@@ -1,14 +1,13 @@
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 from decimal import Decimal
 
 from db_config import db
 from sqlalchemy import event
 from utils.schema_capabilities import get_schema_capabilities
+from utils.clock import utc_now_naive
 
 
-def utc_now():
-    """Devuelve UTC sin zona para mantener compatibilidad con las columnas actuales."""
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+utc_now = utc_now_naive
 
 
 def _decimal_value(value):

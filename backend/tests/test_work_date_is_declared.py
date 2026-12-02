@@ -161,7 +161,8 @@ def test_without_a_declared_date_uses_the_plant_day(
         def now(cls, tz=None):
             return instant.astimezone(tz) if tz else instant.replace(tzinfo=None)
 
-    monkeypatch.setattr('utils.plant_time.datetime', FixedDatetime)
+    # El reloj de la aplicación vive en utils.clock (TSM-DB-001).
+    monkeypatch.setattr('utils.clock.datetime', FixedDatetime)
     response = _update(matrix, ids, field='hab_real', value=3, version=1)
 
     assert response.status_code == 200, response.get_json()

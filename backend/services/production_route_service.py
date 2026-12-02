@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 
 from sqlalchemy import func
@@ -14,14 +13,14 @@ from models.produccion import (
     RutaVersion,
     RutaVersionProceso,
 )
+from utils.clock import utc_now_aware
 
 
 class RouteVersionError(ValueError):
     """A route version violates the frozen V5 publication contract."""
 
 
-def _utc_now():
-    return datetime.now(timezone.utc)
+_utc_now = utc_now_aware
 
 
 def _decimal(value):

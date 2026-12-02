@@ -17,12 +17,13 @@ discrepar de sus extremos en cuanto alguien corrige una fecha.
 Ninguna función hace commit; el llamador es dueño de la transacción.
 """
 
-from datetime import datetime, timezone
+from datetime import timezone
 
 from db_config import db
 from models.catalogo_ot import BloqueoOT, CatalogoOT
 from services import audit_trail
 from utils.schema_capabilities import get_schema_capabilities
+from utils.clock import utc_now_naive
 
 
 class StandbyError(ValueError):
@@ -40,8 +41,7 @@ ALCANCES = ('OT', 'PROCESO')
 MAX_AREA = 60
 
 
-def _utc_now():
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+_utc_now = utc_now_naive
 
 
 def _naive_utc(moment):
