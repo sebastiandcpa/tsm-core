@@ -2,11 +2,13 @@ import { useRef } from 'react'
 
 export interface EditorSection { id: string; label: string; count?: number }
 
-export function WrittenEditorTabs({ sections, active, onChange, id }: {
+export function WrittenEditorTabs({ sections, active, onChange, id, numbered = false }: {
   sections: EditorSection[]; active: string; onChange: (id: string) => void; id: string
+  /** Pasos numerados (1 Datos, 2 Avance…) para que el orden de llenado se entienda. */
+  numbered?: boolean
 }) {
   const buttons = useRef<Array<HTMLButtonElement | null>>([])
-  return <div className="written-editor-tabs" data-section-count={sections.length} role="tablist" aria-label="Secciones del informe">
+  return <div className={`written-editor-tabs${numbered ? ' is-numbered' : ''}`} data-section-count={sections.length} role="tablist" aria-label="Secciones del informe">
     {sections.map((section, index) => <button
       key={section.id} type="button" role="tab" id={`${id}-tab-${section.id}`}
       aria-selected={active === section.id} aria-controls={`${id}-panel-${section.id}`}
@@ -24,6 +26,6 @@ export function WrittenEditorTabs({ sections, active, onChange, id }: {
         onChange(sections[next].id)
         buttons.current[next]?.focus()
       }}
-    >{section.label}{section.count !== undefined && <span aria-hidden="true">{section.count}</span>}</button>)}
+    >{numbered && <b className="written-editor-tabs__step" aria-hidden="true">{index + 1}</b>}{section.label}{section.count !== undefined && <span aria-hidden="true">{section.count}</span>}</button>)}
   </div>
 }

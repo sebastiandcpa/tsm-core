@@ -1,0 +1,118 @@
+/* Informes de una OT: encabezado en una línea, elección clara del informe y un editor sin franjas repetidas.
+   Mismo lenguaje claro del sistema (sin bandas oscuras ni placas de íconos). */
+
+/* ── Encabezado de la página ─────────────────────────────────────────────── */
+html body .report-page { gap: 14px; }
+html body .report-head {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'back back' 'title project';
+  align-items: baseline; gap: 4px 16px; padding: 0; background: none; border: 0; box-shadow: none;
+}
+html body .report-head__back {
+  grid-area: back; justify-self: start; display: inline-flex; align-items: center; gap: 6px;
+  font-size: 13px; font-weight: 600; color: var(--tsm-fg-subtle); text-decoration: none;
+}
+html body .report-head__back:hover { color: var(--tsm-fg-default); }
+html body .report-head__back svg { width: 16px; height: 16px; }
+html body .report-head__title { grid-area: title; display: flex; align-items: center; gap: 10px; min-width: 0; }
+html body .report-head__title .page-title { margin: 0; font-size: 24px; line-height: 1.2; }
+html body .report-head__order {
+  flex: none; padding: 3px 9px; border: 1px solid var(--tsm-border); border-radius: 999px;
+  font-size: 12.5px; font-weight: 600; color: var(--tsm-fg-default); background: var(--tsm-bg-surface);
+}
+html body .report-head__project {
+  grid-area: project; margin: 0; min-width: 0; font-size: 13px; color: var(--tsm-fg-subtle);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+html body .report-head__project strong { color: var(--tsm-fg-default); font-weight: 600; }
+html body .report-head__project span::before { content: ' · '; }
+
+/* ── Elegir el informe ───────────────────────────────────────────────────── */
+html body .report-chooser { display: grid; gap: 22px; padding: 0; background: none; border: 0; box-shadow: none; }
+html body .report-chooser__question { margin: 0; font-size: 17px; font-weight: 600; color: var(--tsm-fg-default); }
+html body .report-chooser__group { display: grid; gap: 10px; }
+html body .report-chooser__group > header { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+html body .report-chooser__group > header h3 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--tsm-fg-subtle); }
+html body .report-chooser__group > header p { margin: 0; font-size: 13px; color: var(--tsm-fg-subtle); }
+html body .report-chooser__group ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+html body .report-choice {
+  display: grid; grid-template-columns: 74px minmax(0, 1fr); grid-template-areas: 'thumb copy' 'thumb action';
+  gap: 6px 14px; height: 100%; padding: 14px; border: 1px solid var(--tsm-border); border-radius: 10px;
+  background: var(--tsm-bg-surface); color: inherit; text-decoration: none;
+  transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+html body .report-choice:hover { border-color: color-mix(in srgb, var(--tsm-border-selected, #1229e8) 45%, var(--tsm-border)); box-shadow: 0 6px 18px rgb(15 23 42 / .08); transform: translateY(-1px); }
+html body .report-choice:focus-visible { outline: 2px solid var(--tsm-border-selected, #1229e8); outline-offset: 2px; }
+html body .report-choice__copy { grid-area: copy; display: grid; gap: 4px; min-width: 0; }
+html body .report-choice__copy strong { font-size: 14.5px; color: var(--tsm-fg-default); }
+html body .report-choice__copy span { font-size: 13px; line-height: 1.45; color: var(--tsm-fg-subtle); }
+html body .report-choice__copy small { font-size: 12px; font-weight: 600; color: var(--tsm-fg-faint, var(--tsm-fg-subtle)); }
+html body .report-choice__action { grid-area: action; align-self: end; justify-self: start; display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--tsm-border-selected, #1229e8); }
+html body .report-choice__action svg { width: 15px; height: 15px; }
+html body .report-choice__action.has-draft { padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--tsm-border-selected, #1229e8) 10%, transparent); }
+html body .report-chooser__note { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 12.5px; color: var(--tsm-fg-subtle); }
+html body .report-chooser__note svg { width: 15px; height: 15px; }
+
+/* Miniatura de la hoja: cómo se acomodan textos y fotos. */
+html body .report-thumb {
+  grid-area: thumb; align-self: start; display: flex; flex-direction: column; gap: 3px; width: 74px; aspect-ratio: 210 / 297;
+  padding: 6px; border: 1px solid var(--tsm-border); border-radius: 4px; background: #fff; box-shadow: 0 1px 3px rgb(15 23 42 / .08); overflow: hidden;
+}
+html body .report-thumb i { display: block; border-radius: 1px; }
+html body .report-thumb__head { height: 9px; border: 1px solid #002b5c; }
+html body .report-thumb__meta { height: 6px; background: #e3e9f0; }
+html body .report-thumb__band { height: 3px; background: #c9d6e5; }
+html body .report-thumb__photos { display: grid; grid-template-columns: repeat(2, 1fr); gap: 3px; }
+html body .report-thumb__photos i { aspect-ratio: 4 / 3; background: #b9c8d8; }
+html body .report-thumb--process .report-thumb__photos { grid-template-columns: repeat(3, 1fr); }
+html body .report-thumb--cards .report-thumb__photos { grid-template-columns: 1fr; }
+html body .report-thumb--cards .report-thumb__photos i { aspect-ratio: 16 / 10; }
+html body .report-thumb__lines { display: grid; gap: 3px; margin-top: 2px; }
+html body .report-thumb__lines i { height: 2px; background: #d3dbe4; }
+html body .report-thumb__lines i:nth-child(3n) { width: 70%; }
+html body .report-thumb__table { display: grid; gap: 0; margin-top: 2px; border: 1px solid #c9d6e5; }
+html body .report-thumb__table i { height: 5px; border-bottom: 1px solid #c9d6e5; }
+html body .report-thumb__table i:first-child { background: #e3e9f0; }
+
+/* ── Editor: una sola barra con los pasos y la acción principal ──────────── */
+html body .report-page .written-studio { display: grid; gap: 14px; }
+html body .report-commandbar {
+  position: sticky; top: calc(var(--tsm-navbar-height, 64px) + 8px); z-index: 5;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 16px;
+  padding: 8px 10px 8px 8px; border: 1px solid var(--tsm-border); border-radius: 10px;
+  background: var(--tsm-bg-surface); box-shadow: 0 1px 2px rgb(15 23 42 / .04);
+}
+html body .report-commandbar .written-editor-tabs { display: flex; flex-wrap: wrap; gap: 2px; min-width: 0; padding: 0; border: 0; background: none; }
+html body .report-commandbar .written-editor-tabs button {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 6px 12px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--tsm-fg-subtle); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; box-shadow: none;
+}
+html body .report-commandbar .written-editor-tabs button:hover { background: color-mix(in srgb, var(--tsm-fg-default) 5%, transparent); color: var(--tsm-fg-default); }
+html body .report-commandbar .written-editor-tabs button[aria-selected='true'] { background: color-mix(in srgb, var(--tsm-border-selected, #1229e8) 9%, transparent); color: var(--tsm-border-selected, #1229e8); }
+html body .report-commandbar .written-editor-tabs__step {
+  display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
+  border: 1px solid currentColor; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+html body .report-commandbar .written-editor-tabs button[aria-selected='true'] .written-editor-tabs__step { background: var(--tsm-border-selected, #1229e8); border-color: var(--tsm-border-selected, #1229e8); color: #fff; }
+html body .report-commandbar .written-editor-tabs button > span { min-width: 18px; padding: 0 5px; border-radius: 999px; background: color-mix(in srgb, var(--tsm-fg-default) 8%, transparent); font-size: 11px; text-align: center; }
+html body .report-commandbar__end { display: flex; align-items: center; gap: 12px; }
+html body .report-save { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--tsm-fg-subtle); white-space: nowrap; }
+html body .report-save i { width: 7px; height: 7px; border-radius: 50%; background: #29965b; }
+html body .report-save.is-lite i { background: #e8b830; }
+html body .report-save.is-failed i { background: #d64545; }
+html body .report-commandbar__missing { grid-column: 1 / -1; margin: 0; padding: 7px 10px; border-radius: 8px; background: color-mix(in srgb, #e8b830 14%, transparent); font-size: 13px; color: var(--tsm-fg-default); }
+html body .report-commandbar__missing .studio-link { padding: 0; border: 0; background: none; color: var(--tsm-border-selected, #1229e8); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+
+/* El editor sin el título repetido: el paso activo ya está en la barra. */
+html body .report-page .written-editor { top: calc(var(--tsm-navbar-height, 64px) + 76px); max-height: calc(100dvh - var(--tsm-navbar-height, 64px) - 92px); }
+html body .report-page .written-section > h2, html body .report-page .written-section > legend { font-size: 15px; }
+
+@media (max-width: 900px) {
+  html body .report-head { grid-template-columns: 1fr; grid-template-areas: 'back' 'title' 'project'; }
+  html body .report-head__project { white-space: normal; }
+  html body .report-commandbar { position: static; grid-template-columns: 1fr; }
+  html body .report-commandbar .written-editor-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  html body .report-commandbar__end { justify-content: space-between; }
+  html body .report-page .written-editor { position: static; max-height: none; }
+}
+html body .report-page .report-commandbar .written-editor-tabs { border: 0 !important; background: transparent !important; box-shadow: none !important; padding: 0 !important; }
+html body .report-page .report-commandbar .written-editor-tabs button { border: 0 !important; box-shadow: none !important; }

@@ -1,11 +1,9 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
 import { getJson } from '../../shared/api/client'
-import { orderReportsPath } from '../orders/orderRef'
 import type { PhotoReportTarget } from './usePhotoReportDraft'
 import { useWrittenReportDraft } from './useWrittenReportDraft'
 import { WrittenReportPreview } from './WrittenReportPreview'
-import { WrittenEditorTabs } from './WrittenEditorTabs'
+import { ReportCommandBar } from './ReportCommandBar'
 import { ProgressPhotoEditor, ProductionActivitiesEditor } from './WrittenContentEditors'
 import { CONTROL_REPORTS, SUPPLY_STATES, WRITTEN_LIMITS, hasReportPhotos, type ControlReportKind, type ReportComponent, type WrittenTextField } from './writtenReport'
 import './controlReports.css'
@@ -83,38 +81,44 @@ export function ControlReportStudio({ order, kind }: { order: PhotoReportTarget;
   const { report, setReport } = draft
   const photoReport = hasReportPhotos(kind)
   const definition = CONTROL_REPORTS.find(item => item.id === kind)!
-  const [active, setActive] = useState(kind === 'evidence' ? 'photos' : 'summary')
+  // Primero los datos del encabezado (el período es obligatorio); después el contenido.
+  const [active, setActive] = useState('data')
   const [confirmReset, setConfirmReset] = useState(false)
   const [importing, setImporting] = useState(false)
   const id = useId()
   const body = useRef<HTMLDivElement>(null)
   const sections = [
+    { id: 'data', label: 'Datos' },
     { id: 'summary', label: kind === 'evidence' ? 'Objeto' : kind === 'logistics' ? 'Situación' : 'Avance' },
     ...(photoReport ? [{ id: 'photos', label: 'Fotos', count: report.photos.length }] : []),
     ...(kind !== 'evidence' ? [{ id: 'activities', label: kind === 'logistics' ? 'Pendientes' : 'Detalle', count: report.activities.length }] : []),
     ...(kind === 'logistics' ? [{ id: 'components', label: 'Packing list', count: report.components.length }] : []),
     ...(kind !== 'evidence' ? [{ id: 'next', label: 'Seguimiento' }] : []),
-    { id: 'data', label: 'Datos' },
   ]
   const locked = draft.adding || draft.generating || importing
   const validPercent = !report.progressPercent.trim() || (Number.isFinite(Number(report.progressPercent.replace(',', '.'))) && Number(report.progressPercent.replace(',', '.')) >= 0 && Number(report.progressPercent.replace(',', '.')) <= 100)
   const content = kind === 'evidence' ? report.photos.length > 0 : !!(report.summary.trim() || report.activities.length || report.components.length || report.next.trim() || report.notes.trim())
+  const missing = [
+    ...(!report.period.trim() ? [{ label: 'el período del informe', section: 'data' }] : []),
+    ...(!content ? [kind === 'evidence' ? { label: 'al menos una foto', section: 'photos' } : { label: 'el resumen o alguna actividad', section: 'summary' }] : []),
+    ...(!validPercent ? [{ label: 'un avance entre 0 y 100 %', section: 'summary' }] : []),
+  ]
+  const goTo = (value: string) => { setActive(value); if (body.current) body.current.scrollTop = 0 }
   function field(key: WrittenTextField, label: string, multiline = false, placeholder?: string) {
     const props = { value: report[key], maxLength: WRITTEN_LIMITS[key], placeholder, onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setReport(current => ({ ...current, [key]: event.target.value })) }
     return <label className="written-field" key={key}><span>{label}</span>{multiline ? <textarea rows={4} {...props} /> : <input {...props} />}</label>
   }
   function panel(key: string, children: ReactNode) { return <div key={key} role="tabpanel" id={`${id}-panel-${key}`} aria-labelledby={`${id}-tab-${key}`} hidden={active !== key}>{children}</div> }
   return <section className="written-studio control-studio" aria-label={`Editor: ${definition.label}`}>
-    <div className="written-toolbar"><p role="status">{draft.saved === 'full' ? 'Borrador guardado en este navegador para esta OT.' : draft.saved === 'lite' ? 'Textos guardados. Algunas fotos o ediciones no caben en el borrador.' : 'No se pudo guardar el borrador. Mantén esta página abierta.'}</p><div className="written-toolbar__actions"><Link className="button button--secondary" to={orderReportsPath(order.number)}>Cambiar informe</Link><button type="button" className="button button--primary" disabled={locked || !content || !report.period.trim() || !validPercent} onClick={() => void draft.generate()}>{draft.generating ? 'Generando…' : 'Generar PDF'}</button></div></div>
-    <div className="written-studio__navigation"><WrittenEditorTabs id={id} sections={sections} active={active} onChange={value => { setActive(value); if (body.current) body.current.scrollTop = 0 }} /></div>
+    <ReportCommandBar id={id} sections={sections} active={active} onChange={goTo} saved={draft.saved} missing={missing}
+      generating={draft.generating} locked={locked} onGenerate={() => void draft.generate()} />
     {draft.error && <p className="written-notice" role="alert">{draft.error}</p>}{draft.notice && <p className="written-notice" role="status">{draft.notice}</p>}
     {draft.reportUrl && <p className="photo-report-ready" role="status">Documento listo. <a href={draft.reportUrl} target="_blank" rel="noopener">Abrir para imprimir o guardar PDF</a></p>}
-    <div className="written-workbench"><div className="written-editor"><div className="written-editor__context"><strong>{sections.find(item => item.id === active)?.label}</strong><span>{definition.label}</span></div><div className="written-editor__body" ref={body}><fieldset disabled={locked} className="written-fields">
-      {panel('data', <section className="written-section"><h2>Datos generales</h2>{field('client', 'Cliente')}{field('order', 'Orden de trabajo')}{field('structure', 'Estructura / proyecto')}{field('subject', 'Proceso')}{field('lot', 'Lote informado', false, 'Ej. 5 torres')}{field('period', 'Período del informe', false, 'Del 13 al 18 de noviembre de 2026')}<p>El encabezado aparece solo en la primera página.</p></section>)}
+    <div className="written-workbench"><div className="written-editor"><div className="written-editor__body" ref={body}><fieldset disabled={locked} className="written-fields">
+      {panel('data', <section className="written-section"><h2>Datos generales</h2>{field('client', 'Cliente')}{field('order', 'Orden de trabajo')}{field('structure', 'Estructura / proyecto')}{field('subject', 'Proceso')}{field('period', 'Período del informe', false, 'Del 13 al 18 de noviembre de 2026')}{field('lot', 'Lote informado', false, 'Ej. 5 torres')}<p>Estos datos van en el encabezado de la primera página.</p></section>)}
       {panel('summary', <section className="written-section"><h2>{kind === 'evidence' ? 'Objeto del registro' : kind === 'logistics' ? 'Disponibilidad de materiales' : kind === 'manufacturing' ? 'Situación del lote' : 'Avance de la semana'}</h2>
-        {field('period', 'Período del informe', false, 'Del 13 al 18 de noviembre de 2026')}
         {kind === 'evidence' ? field('photoContext', 'Objeto y contexto de las fotografías', true, 'Describe lo que muestran las imágenes. Indica si son fotografías de referencia.') : <>
-          {(kind === 'weekly' || kind === 'manufacturing') && <>{field('progressPercent', 'Avance general (%)', false, 'De 0 a 100')}{!validPercent && <p role="alert">El avance debe estar entre 0 y 100 %.</p>}{field('lot', 'Lote informado', false, 'Ej. 5 torres')}</>}
+          {(kind === 'weekly' || kind === 'manufacturing') && <>{field('progressPercent', 'Avance general (%)', false, 'De 0 a 100')}{!validPercent && <p role="alert">El avance debe estar entre 0 y 100 %.</p>}</>}
           {field('summary', 'Resumen del informe', true)}
           {kind === 'logistics' && <>{field('scope', 'Alcance del control', true)}{field('criteria', 'Criterio de disponibilidad', true)}</>}
         </>}</section>)}

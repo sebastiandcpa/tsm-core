@@ -6,11 +6,12 @@ import { ApiErrorState, LoadingState } from '../../shared/ui/PageState'
 import { Icon } from '../../shared/ui/Icon'
 import type { PhotoReportTarget } from './usePhotoReportDraft'
 import { WrittenReportStudio } from './WrittenReportStudio'
-import { CONTROL_REPORTS, type ControlReportKind, type WrittenReportKind } from './writtenReport'
+import { CONTROL_REPORTS, writtenDraftKey, type ControlReportKind, type WrittenReportKind } from './writtenReport'
 import { ControlReportStudio } from './ControlReportStudio'
 import './reports.css'
 import './writtenReports.css'
 import '../../styles/order-document-workspace.css'
+import './reportWorkspace.css'
 
 export const REPORT_GROUPS = [
   { title: 'Fabricación por proceso', description: 'Fotografías agrupadas por las etapas de fabricación.', formats: 'Por proceso · Formato controlado · Mosaico', path: photoReportPath },
@@ -18,38 +19,49 @@ export const REPORT_GROUPS = [
   { title: 'Informe de producción', description: 'Cuenta el avance, los trabajos realizados y cómo continuará la producción.', formats: 'Sin fotos · Responsables opcionales', path: productionReportPath },
 ] as const
 
-// Group by the document's purpose, rather than by when its template was added.
-const REPORT_CATALOG = [
-  {
-    title: 'Avance del trabajo', hint: 'Qué se hizo durante el período.',
-    reports: [
-      { title: CONTROL_REPORTS[0].label, description: 'Resumen del avance, porcentaje del lote, actividades y fotos de apoyo.', format: 'Texto y fotos', path: CONTROL_REPORT_PATHS.weekly },
-      { title: REPORT_GROUPS[2].title, description: 'Avance, trabajos realizados y próximos pasos, con responsables opcionales.', format: 'Solo texto', path: productionReportPath },
-    ],
-  },
-  {
-    title: 'Registro fotográfico', hint: 'Cómo mostrar el trabajo en imágenes.',
-    reports: [
-      { title: CONTROL_REPORTS[1].label, description: 'Dos fotos en la primera hoja y cuatro en las siguientes, cada una con su explicación.', format: '2 al inicio, luego 4', path: CONTROL_REPORT_PATHS.evidence },
-      { title: REPORT_GROUPS[1].title, description: 'Explica cada foto y elige fichas, formato de control o dossier.', format: '3 diseños por foto', path: progressReportPath },
-      { title: REPORT_GROUPS[0].title, description: 'Agrupa las fotos y las descripciones por etapa de fabricación.', format: '3 diseños por proceso', path: photoReportPath },
-    ],
-  },
-  {
-    title: 'Estado de fabricación', hint: 'En qué punto se encuentra el lote.',
-    reports: [
-      { title: CONTROL_REPORTS[2].label, description: 'Porcentaje general, situación por grupo de componentes y siguiente etapa.', format: 'Solo texto', path: CONTROL_REPORT_PATHS.manufacturing },
-    ],
-  },
-  {
-    title: 'Materiales y logística', hint: 'Disponibilidad y pendientes de material.',
-    reports: [
-      { title: CONTROL_REPORTS[3].label, description: 'Importa el packing list de Producción y completa la disponibilidad y el seguimiento.', format: 'Packing list', path: CONTROL_REPORT_PATHS.logistics },
-    ],
-  },
-] as const
+type ReportLayout = 'grid' | 'evidence' | 'cards' | 'process' | 'text' | 'table'
+interface CatalogReport { title: string; description: string; includes: string; layout: ReportLayout; path: (number: string) => string; draftKey: (id: number) => string }
 
-function ReportOrderPage({ title, path, children }: { title: string; path: (number: string) => string; children: (order: PhotoReportTarget) => ReactNode }) {
+// Lo primero que se decide es si el informe lleva fotos; después, cómo se acomodan en la hoja.
+const REPORT_CATALOG: ReadonlyArray<{ title: string; hint: string; reports: CatalogReport[] }> = [
+  {
+    title: 'Con fotografías', hint: 'Para mostrar el trabajo con imágenes y su explicación.',
+    reports: [
+      { title: CONTROL_REPORTS[0].label, description: 'El avance del período con porcentaje, actividades y fotos de apoyo.', includes: 'Texto · avance % · fotos', layout: 'grid', path: CONTROL_REPORT_PATHS.weekly, draftKey: id => writtenDraftKey(id, 'weekly') },
+      { title: CONTROL_REPORTS[1].label, description: 'Fotos con su explicación: dos en la primera hoja y cuatro en las siguientes.', includes: 'Fotos explicadas', layout: 'evidence', path: CONTROL_REPORT_PATHS.evidence, draftKey: id => writtenDraftKey(id, 'evidence') },
+      { title: REPORT_GROUPS[1].title, description: 'Una ficha por foto con su título y lo que muestra. Tres diseños a elegir.', includes: 'Fichas · 3 diseños', layout: 'cards', path: progressReportPath, draftKey: id => writtenDraftKey(id, 'progress') },
+      { title: REPORT_GROUPS[0].title, description: 'Las fotos agrupadas por etapa: materia prima, habilitado, armado, soldadura…', includes: 'Por etapa · 3 diseños', layout: 'process', path: photoReportPath, draftKey: id => `tsm.reporte-fotografico.v1.${id}` },
+    ],
+  },
+  {
+    title: 'Solo texto', hint: 'Para contar el avance o el estado sin imágenes.',
+    reports: [
+      { title: REPORT_GROUPS[2].title, description: 'Trabajos realizados, pendientes y próximos pasos, con firmas opcionales.', includes: 'Texto · firmas', layout: 'text', path: productionReportPath, draftKey: id => writtenDraftKey(id, 'production') },
+      { title: CONTROL_REPORTS[2].label, description: 'Porcentaje del lote, situación por grupo de componentes y siguiente etapa.', includes: 'Avance % · grupos', layout: 'text', path: CONTROL_REPORT_PATHS.manufacturing, draftKey: id => writtenDraftKey(id, 'manufacturing') },
+      { title: CONTROL_REPORTS[3].label, description: 'Disponibilidad de materiales a partir del packing list de Producción.', includes: 'Packing list', layout: 'table', path: CONTROL_REPORT_PATHS.logistics, draftKey: id => writtenDraftKey(id, 'logistics') },
+    ],
+  },
+]
+
+function hasDraft(key: string) {
+  try { return Boolean(window.localStorage.getItem(key)) } catch { return false }
+}
+
+/** Miniatura de la hoja: cómo se acomodan textos y fotos en ese informe. */
+function SheetThumb({ layout }: { layout: ReportLayout }) {
+  const photos = layout === 'grid' ? 2 : layout === 'evidence' ? 2 : layout === 'cards' ? 1 : layout === 'process' ? 3 : 0
+  return <span className={`report-thumb report-thumb--${layout}`} aria-hidden="true">
+    <i className="report-thumb__head" />
+    <i className="report-thumb__meta" />
+    {layout === 'process' && <i className="report-thumb__band" />}
+    {photos > 0 && <span className="report-thumb__photos">{Array.from({ length: layout === 'process' ? 3 : photos }, (_, index) => <i key={index} />)}</span>}
+    {layout === 'process' && <><i className="report-thumb__band" /><span className="report-thumb__photos">{[0, 1, 2].map(index => <i key={index} />)}</span></>}
+    {layout === 'table' ? <span className="report-thumb__table">{[0, 1, 2, 3, 4].map(index => <i key={index} />)}</span>
+      : <span className="report-thumb__lines">{Array.from({ length: layout === 'text' ? 7 : 2 }, (_, index) => <i key={index} />)}</span>}
+  </span>
+}
+
+function ReportOrderPage({ title, path, back = 'reports', children }: { title: string; path: (number: string) => string; back?: 'order' | 'reports'; children: (order: PhotoReportTarget) => ReactNode }) {
   const { id, error: refError, retry } = useOrderRef(path)
   const [order, setOrder] = useState<PhotoReportTarget | null>(null)
   const [error, setError] = useState<Error | null>(null)
@@ -65,9 +77,14 @@ function ReportOrderPage({ title, path, children }: { title: string; path: (numb
     return () => controller.abort()
   }, [id, attempt])
   useEffect(() => { document.title = `${title}${order ? ` · OT ${order.number}` : ''} · TSM Core` }, [title, order])
-  return <article className="page-stack photo-report-page">
-    <header className="photo-report-page__head"><div className="page-header"><div className="photo-report-page__identity"><h1 className="page-title">{title}</h1>{order && <span className="photo-report-page__order">OT {order.number}</span>}</div><Link className="button button--secondary" to={order ? orderPath(order.number) : '/reports'}><Icon name="back" /> {order ? 'Volver a la OT' : 'Volver a Reportes'}</Link></div>
-      {order && <div className="photo-report-page__project"><strong>{order.client || 'Sin cliente'}</strong>{order.description && <p>{order.description}</p>}</div>}
+  // Desde un informe se vuelve a la lista de informes de la OT; desde la lista, a la OT.
+  const backTo = !order ? '/reports' : back === 'order' ? orderPath(order.number) : orderReportsPath(order.number)
+  const backLabel = !order ? 'Reportes' : back === 'order' ? 'Volver a la OT' : 'Informes de la OT'
+  return <article className="page-stack photo-report-page report-page">
+    <header className="report-head">
+      <Link className="report-head__back" to={backTo}><Icon name="back" />{backLabel}</Link>
+      <div className="report-head__title"><h1 className="page-title">{title}</h1>{order && <span className="report-head__order">OT {order.number}</span>}</div>
+      {order && <p className="report-head__project"><strong>{order.client || 'Sin cliente'}</strong>{order.description && <span>{order.description}</span>}</p>}
     </header>
     {(refError || error) && <ApiErrorState error={(refError || error) as Error} retry={() => { retry(); setAttempt((v) => v + 1) }} />}
     {!refError && !error && !order && <LoadingState label="Abriendo los informes de la OT" />}
@@ -76,20 +93,28 @@ function ReportOrderPage({ title, path, children }: { title: string; path: (numb
 }
 
 export function OrderReportsPage() {
-  return <ReportOrderPage title="Informes de la OT" path={orderReportsPath}>{(order) => <OrderReportLibrary order={order} />}</ReportOrderPage>
+  return <ReportOrderPage title="Informes de la OT" path={orderReportsPath} back="order">{(order) => <OrderReportLibrary order={order} />}</ReportOrderPage>
 }
 
 function OrderReportLibrary({ order }: { order: PhotoReportTarget }) {
-  return <section className="report-library" aria-label="Tipos de informe">
-    <header className="report-library__head"><h2>¿Qué necesitas informar?</h2><p>Elige un formato según lo que necesitas comunicar.</p></header>
-    <div className="report-catalog">{REPORT_CATALOG.map(group => <section className="report-catalog__group" key={group.title} aria-label={group.title}>
-      <header className="report-catalog__purpose"><h3>{group.title}</h3><p>{group.hint}</p></header>
-      <ul className="report-catalog__options">{group.reports.map(report => <li key={report.title}><Link className="report-catalog__option" to={report.path(order.number)}>
-        <span className="report-catalog__copy"><strong>{report.title}</strong><span>{report.description}</span></span>
-        <span className="report-catalog__format">{report.format}</span><Icon name="chevron" />
-      </Link></li>)}</ul>
-    </section>)}</div>
-    <footer className="report-library__footer"><Icon name="history" /><span>Cada tipo conserva su propio borrador en este navegador para esta OT.</span></footer>
+  return <section className="report-library report-chooser" aria-label="Tipos de informe">
+    <h2 className="report-chooser__question">¿Qué informe vas a preparar?</h2>
+    {REPORT_CATALOG.map(group => <section className="report-chooser__group" key={group.title} aria-label={group.title}>
+      <header><h3>{group.title}</h3><p>{group.hint}</p></header>
+      <ul>{group.reports.map(report => {
+        const draft = hasDraft(report.draftKey(order.id))
+        return <li key={report.title}><Link className="report-choice" to={report.path(order.number)}>
+          <SheetThumb layout={report.layout} />
+          <span className="report-choice__copy">
+            <strong>{report.title}</strong>
+            <span>{report.description}</span>
+            <small>{report.includes}</small>
+          </span>
+          <span className={`report-choice__action${draft ? ' has-draft' : ''}`}>{draft ? 'Continuar borrador' : 'Empezar'}<Icon name="chevron" /></span>
+        </Link></li>
+      })}</ul>
+    </section>)}
+    <p className="report-chooser__note"><Icon name="history" />Los borradores se guardan en este navegador, uno por informe y por OT.</p>
   </section>
 }
 

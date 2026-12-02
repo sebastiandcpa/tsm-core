@@ -42,9 +42,9 @@ it('conserva los tres formatos actuales en su grupo por propósito', async () =>
   const groups = await screen.findByRole('region', { name: 'Tipos de informe' })
   expect(screen.getByRole('link', { name: 'Volver a la OT' }).getAttribute('href')).toBe('/orders/2026-0184')
   for (const [title, path, purpose] of [
-    ['Fabricación por proceso', '/orders/2026-0184/reporte-fotografico', 'Registro fotográfico'],
-    ['Avance fotográfico', '/orders/2026-0184/informes/avance-fotografico', 'Registro fotográfico'],
-    ['Informe de producción', '/orders/2026-0184/informes/produccion', 'Avance del trabajo'],
+    ['Fabricación por proceso', '/orders/2026-0184/reporte-fotografico', 'Con fotografías'],
+    ['Avance fotográfico', '/orders/2026-0184/informes/avance-fotografico', 'Con fotografías'],
+    ['Informe de producción', '/orders/2026-0184/informes/produccion', 'Solo texto'],
   ]) {
     const purposeGroup = within(groups).getByRole('region', { name: purpose })
     expect(within(purposeGroup).getByRole('link', { name: new RegExp(title) }).getAttribute('href')).toBe(path)
@@ -81,6 +81,7 @@ it('conserva fotos, orden y explicaciones al cambiar de diseño y restaurar', as
   const requests = backend()
   const actor = userEvent.setup()
   const view = render(<MemoryRouter><WrittenReportStudio order={order} kind="progress" /></MemoryRouter>)
+  await actor.click(await screen.findByRole('tab', { name: 'Fotos' }))
   await actor.click(await screen.findByRole('button', { name: 'material.jpg' }))
   await actor.click(screen.getByRole('button', { name: 'trabajo.jpg' }))
   await actor.click(screen.getByRole('button', { name: 'Listo' }))
@@ -196,6 +197,7 @@ it('reemplaza una foto conservando su explicación y evita duplicar otra selecci
   backend()
   const actor = userEvent.setup()
   render(<MemoryRouter><WrittenReportStudio order={order} kind="progress" /></MemoryRouter>)
+  await actor.click(await screen.findByRole('tab', { name: 'Fotos' }))
   await actor.click(await screen.findByRole('button', { name: 'material.jpg' }))
   await actor.click(screen.getByRole('button', { name: 'Listo' }))
   edit('Título de la foto 1', 'Unión de tramos')
@@ -216,6 +218,7 @@ it('permite agregar fotos después de reiniciar mientras se elegía un reemplazo
   backend()
   const actor = userEvent.setup()
   render(<MemoryRouter><WrittenReportStudio order={order} kind="progress" /></MemoryRouter>)
+  await actor.click(await screen.findByRole('tab', { name: 'Fotos' }))
   await actor.click(await screen.findByRole('button', { name: 'material.jpg' }))
   await actor.click(screen.getByRole('button', { name: 'Listo' }))
   await actor.click(screen.getByRole('button', { name: 'Cambiar foto' }))
