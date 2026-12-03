@@ -170,6 +170,21 @@ describe('Requerimientos · listado', () => {
     expect(screen.getByText('Servicio')).toBeTruthy()
   })
 
+  it('resume por estado como Órdenes y filtra al tocar un indicador', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(json({
+      data: [purchase, service],
+      meta: { page: 1, page_size: 25, total: 2, total_pages: 1, summary: { total: 5, PENDIENTE: 3, EN_PROCESO: 1, COMPLETADO: 1 } },
+    }))
+    vi.stubGlobal('fetch', fetchMock)
+    const actor = userEvent.setup()
+    renderList()
+    const kpis = await screen.findByRole('region', { name: 'Resumen de requerimientos' })
+    expect(within(kpis).getByRole('button', { name: 'Todos, 5' }).getAttribute('aria-pressed')).toBe('true')
+    expect(within(kpis).getByText('60% del total')).toBeTruthy()
+    await actor.click(within(kpis).getByRole('button', { name: 'Pendientes, 3' }))
+    await waitFor(() => expect(fetchMock.mock.calls.at(-1)?.[0]).toContain('estado=PENDIENTE'))
+  })
+
   it('filtra por Todos, Compras y Servicios con el mismo listado', async () => {
     const fetchMock = vi.fn().mockResolvedValue(json({
       data: [purchase],

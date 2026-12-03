@@ -4,6 +4,8 @@ import { moduleDescription } from '../../app/layouts/AppSidebar'
 import { Link } from 'react-router-dom'
 import { useCan } from '../../shared/session'
 import { Icon } from '../../shared/ui/Icon'
+import { ModuleHeader } from '../../shared/ui/ModuleHeader'
+import { ModuleKpis, type ModuleKpiTone } from '../../shared/ui/ModuleKpis'
 import { useDialogChrome } from '../../shared/ui/Modal'
 import { ApiErrorNotice, ApiErrorState, EmptyState, SkeletonTable } from '../../shared/ui/PageState'
 import { processIdentity } from '../../shared/ui/processIdentity'
@@ -57,6 +59,9 @@ const riskCopy: Record<PlanningRisk, string> = {
 }
 
 const RISK_ORDER: PlanningRisk[] = ['ATRASADA', 'EN_RIESGO', 'STANDBY', 'SIN_PLAN', 'EN_PLAN', 'COMPLETADA']
+const RISK_TONE: Record<PlanningRisk, ModuleKpiTone> = {
+  ATRASADA: 'is-danger', EN_RIESGO: 'is-warning', STANDBY: 'is-idle', SIN_PLAN: 'is-idle', EN_PLAN: 'is-progress', COMPLETADA: 'is-positive',
+}
 
 function nullable(value: string) {
   return value || null
@@ -409,6 +414,8 @@ export function PlanningPage() {
   const [load, setLoad] = useState<PlanningLoad | null>(null)
   const [loadError, setLoadError] = useState<Error | null>(null)
   const [loadReloadKey, setLoadReloadKey] = useState(0)
+  // Filtro por señal: se aplica a las OT de la página visible, igual que las cifras.
+  const [riskFilter, setRiskFilter] = useState<PlanningRisk | ''>('')
 
   useEffect(() => {
     const controller = new AbortController(); setLoading(true); setError(null)
@@ -446,31 +453,35 @@ export function PlanningPage() {
     .sort((a, b) => ((commitmentOf(a) as string) < (commitmentOf(b) as string) ? -1 : 1))
     .slice(0, 5)
   const selectedRow = items.find((item) => item.id === selected) ?? null
+  const shownBoard = board && riskFilter ? { ...board, items: items.filter((item) => item.risk === riskFilter) } : board
 
   return <section className="page planning-page" aria-label="Planeamiento de producción">
-    <header className="page-header"><div><h1 className="page-title">Planeamiento</h1><p className="page-subtitle">{moduleDescription('/planning')}</p></div></header>
+    <ModuleHeader title="Planeamiento" id="planning-title" description={moduleDescription('/planning')} />
+    {board && !error && <ModuleKpis label="Señales de planeamiento" busy={loading} total={items.length}
+      selected={riskFilter} onSelect={(id) => setRiskFilter(id === riskFilter || id === 'all' ? '' : id as PlanningRisk)}
+      items={[
+        { id: 'all', label: 'OT en tablero', value: board.summary.total, note: `${items.length} en esta página` },
+        ...RISK_ORDER.map((risk) => ({ id: risk, label: riskCopy[risk], value: counts[risk] ?? 0, tone: RISK_TONE[risk],
+          note: `${items.length ? Math.round(((counts[risk] ?? 0) / items.length) * 100) : 0}% de esta página` })),
+      ]} />}
     <div className="planning-layout">
-      <section className="planning-panel planning-board" aria-label="Órdenes por prioridad">
+      <section className="planning-panel planning-board workspace-panel" aria-label="Órdenes por prioridad">
         <form className="planning-toolbar" role="search" onSubmit={submitSearch}>
           <label className="planning-search"><span className="sr-only">Buscar en Planeamiento</span><Icon name="search" /><input value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder="Buscar por OT, cliente o descripción" />{searchInput && <button type="button" className="orders-search__clear" aria-label="Limpiar búsqueda" onClick={() => { setSearchInput(''); setSearch(''); setPage(1) }}><Icon name="close" /></button>}</label>
-          <span className="planning-toolbar__note">Ordenadas por prioridad y compromiso</span>
+          <span className="planning-toolbar__note">{riskFilter
+            ? <>{riskCopy[riskFilter]} en esta página · <button type="button" className="planning-toolbar__clear" onClick={() => setRiskFilter('')}>Ver todas</button></>
+            : 'Ordenadas por prioridad y compromiso'}</span>
         </form>
         {loading && <SkeletonTable rows={8} />}
         {!loading && error && <ApiErrorState error={error} retry={() => setReloadKey((key) => key + 1)} />}
         {!loading && !error && board?.items.length === 0 && <EmptyState icon="calendar" title="No hay órdenes para planificar" message="Ajusta la búsqueda o registra una OT." />}
-        {!loading && !error && board && board.items.length > 0 && <PriorityLanes board={board} today={today} onPlan={setSelected} />}
+        {!loading && !error && board && board.items.length > 0 && shownBoard && (shownBoard.items.length > 0
+          ? <PriorityLanes board={shownBoard} today={today} onPlan={setSelected} />
+          : <EmptyState icon="calendar" title={`Sin OT ${riskCopy[riskFilter as PlanningRisk].toLowerCase()} en esta página`} message="Cambia de página o vuelve a ver todas." />)}
         {board && board.meta.total_pages > 1 && <footer className="planning-pagination"><button className="button button--secondary" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>Anterior</button><span>Página {page} de {board.meta.total_pages}</span><button className="button button--secondary" disabled={page >= board.meta.total_pages} onClick={() => setPage((value) => value + 1)}>Siguiente</button></footer>}
       </section>
 
       <aside className="planning-aside" aria-label="Resumen de planeamiento">
-        <section className="planning-panel planning-card" aria-labelledby="planning-signals-title">
-          <header className="planning-card__head"><h2 id="planning-signals-title">Señales</h2><small>en esta página</small></header>
-          <dl className="planning-signals">
-            <div className="planning-signals__total"><dt>OT en tablero</dt><dd>{board?.summary.total ?? 0}</dd></div>
-            {RISK_ORDER.map((risk) => <div key={risk}><dt><RiskBadge risk={risk} bare /></dt><dd>{counts[risk] ?? 0}</dd></div>)}
-          </dl>
-        </section>
-
         <section className="planning-panel planning-card planning-load" aria-labelledby="planning-load-title">
           <header className="planning-card__head"><div><h2 id="planning-load-title">Carga planificada</h2><p>Kg de trabajo previsto por semana; no representa capacidad disponible.</p></div></header>
           <form className="planning-load__filters" onSubmit={(event) => { event.preventDefault(); setAppliedLoadRange({ ...loadRange }) }}>

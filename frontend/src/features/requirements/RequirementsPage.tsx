@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { moduleDescription } from '../../app/layouts/AppSidebar'
 import { Link } from 'react-router-dom'
 import { Icon } from '../../shared/ui/Icon'
+import { ModuleHeader } from '../../shared/ui/ModuleHeader'
+import { ModuleKpis } from '../../shared/ui/ModuleKpis'
 import { RowActionMenu } from '../../shared/ui/RowActionMenu'
 import { FilterMenu } from '../../shared/ui/FilterMenu'
 import { ContextFilterPanel } from '../../shared/ui/ContextFilterPanel'
@@ -89,19 +91,20 @@ export function RequirementsPage() {
 
   return (
     <div className="page requirements-page">
-      <header className="page-header">
-        <div>
-          <h1 className="page-title">Requerimientos</h1>
-          <p className="page-subtitle">{moduleDescription('/requirements')}</p>
-        </div>
-        {canCreate && (
-          <div className="page-header__actions">
-            <Link className="button button--primary" to="/requirements/new">
-              <Icon name="orders" /> Nuevo requerimiento
-            </Link>
-          </div>
-        )}
-      </header>
+      <ModuleHeader title="Requerimientos" id="requirements-title" description={moduleDescription('/requirements')}
+        actions={canCreate && <Link className="button button--primary" to="/requirements/new">
+          <Icon name="orders" /> Nuevo requerimiento
+        </Link>} />
+      {!error && meta?.summary && (
+        <ModuleKpis label="Resumen de requerimientos" busy={loading} total={meta.summary.total}
+          selected={estado || 'all'} onSelect={(id) => { setEstado(id === 'all' ? '' : id); setPage(1) }}
+          items={[
+            { id: 'all', label: tipo === 'COMPRA' ? 'Compras' : tipo === 'SERVICIO' ? 'Servicios' : 'Todos', value: meta.summary.total, note: search ? 'con la búsqueda' : 'registrados' },
+            { id: 'PENDIENTE', label: 'Pendientes', value: meta.summary.PENDIENTE, tone: 'is-warning' },
+            { id: 'EN_PROCESO', label: 'En proceso', value: meta.summary.EN_PROCESO, tone: 'is-progress' },
+            { id: 'COMPLETADO', label: 'Completados', value: meta.summary.COMPLETADO, tone: 'is-positive' },
+          ]} />
+      )}
 
       <section className="workspace-panel" aria-label="Listado de requerimientos">
         <div className="workspace-toolbar requirements-toolbar">

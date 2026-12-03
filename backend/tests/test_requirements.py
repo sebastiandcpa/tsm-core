@@ -300,6 +300,11 @@ def test_search_filters_and_pagination(login, ids):
     pendientes = client.get('/api/v1/requirements?estado=PENDIENTE').get_json()
     assert pendientes['meta']['total'] == 2
 
+    # El resumen reparte por estado con los demás filtros, sin el de estado.
+    assert todos['meta']['summary'] == {'total': 2, 'PENDIENTE': 2, 'EN_PROCESO': 0, 'COMPLETADO': 0}
+    assert pendientes['meta']['summary']['total'] == 2
+    assert compras['meta']['summary']['total'] == 1
+
 
 # ------------------------------------------------------------------ permisos
 

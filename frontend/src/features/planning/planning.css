@@ -1,6 +1,6 @@
 .planning-page { gap: 12px; }
 .planning-layout { display: grid; grid-template-columns: minmax(0, 1fr) 330px; align-items: start; gap: 12px; }
-.planning-panel { min-width: 0; overflow: hidden; border-radius: var(--tsm-radius-panel); background: var(--tsm-bg-surface); box-shadow: var(--tsm-shadow-card); }
+.planning-panel { min-width: 0; overflow: hidden; border: 1px solid var(--tsm-border); border-radius: 8px; background: var(--tsm-bg-surface); box-shadow: none; }
 .planning-aside { display: grid; gap: 12px; min-width: 0; }
 
 .planning-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 10px 14px; border-bottom: 1px solid var(--tsm-border); }
@@ -9,6 +9,8 @@
 .planning-search input { min-width: 0; height: 100%; flex: 1; border: 0; outline: 0; background: transparent; color: var(--tsm-fg-default); font: inherit; font-size: 12.5px; }
 .planning-search input::placeholder { color: var(--tsm-fg-faint); }
 .planning-toolbar__note { color: var(--tsm-fg-subtle); font-size: 12px; }
+.planning-toolbar__clear { padding: 0; border: 0; background: none; color: var(--tsm-fg-brand); font: inherit; font-weight: 600; cursor: pointer; }
+.planning-toolbar__clear:hover { text-decoration: underline; }
 
 .planning-lane__head { position: sticky; z-index: 1; top: 0; display: flex; align-items: center; gap: 10px; padding: 7px 14px; border-bottom: 1px solid var(--tsm-border); background: var(--tsm-bg-surface-subtle); }
 .planning-lane__head .planning-priority { font-size: 13px; font-weight: 700; }

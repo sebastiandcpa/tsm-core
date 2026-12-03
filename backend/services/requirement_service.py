@@ -24,10 +24,14 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
 from sqlalchemy import func, or_, select
+from sqlalchemy.orm import selectinload
 
 from db_config import db
 from models.catalogo_ot import CatalogoOT
 from models.requerimiento import (
+    ESTADO_GENERAL_COMPLETADO,
+    ESTADO_GENERAL_EN_PROCESO,
+    ESTADO_GENERAL_PENDIENTE,
     ESTADO_PENDIENTE,
     TIPO_COMPRA,
     TIPO_SERVICIO,
@@ -603,15 +607,24 @@ def list_requirements(*, q=None, tipo=None, estado=None, fecha_desde=None,
     page = max(1, int(page or 1))
     page_size = min(MAX_PAGE_SIZE, max(1, int(page_size or DEFAULT_PAGE_SIZE)))
 
+    # Resumen por estado general con los mismos filtros (tipo, búsqueda y
+    # fechas) pero sin el de estado, para que las tarjetas muestren el reparto
+    # completo. El estado se deriva de los detalles, así que se calcula aquí.
+    alcance = query.options(selectinload(Requerimiento.detalles)).all()
+    resumen = {'total': len(alcance), ESTADO_GENERAL_PENDIENTE: 0,
+               ESTADO_GENERAL_EN_PROCESO: 0, ESTADO_GENERAL_COMPLETADO: 0}
+    for item in alcance:
+        resumen[item.estado] = resumen.get(item.estado, 0) + 1
+
     if estado:
         objetivo = str(estado).strip().upper().replace(' ', '_')
-        todos = [item for item in query.all() if item.estado == objetivo]
+        todos = [item for item in alcance if item.estado == objetivo]
         total = len(todos)
         inicio = (page - 1) * page_size
         items = todos[inicio:inicio + page_size]
     else:
-        total = query.count()
-        items = query.limit(page_size).offset((page - 1) * page_size).all()
+        total = len(alcance)
+        items = alcance[(page - 1) * page_size:page * page_size]
 
     total_pages = max(1, -(-total // page_size))
     return items, {
@@ -619,4 +632,5 @@ def list_requirements(*, q=None, tipo=None, estado=None, fecha_desde=None,
         'page_size': page_size,
         'total': total,
         'total_pages': total_pages,
+        'summary': resumen,
     }

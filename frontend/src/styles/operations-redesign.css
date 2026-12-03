@@ -1,13 +1,13 @@
 /* Approved Dashboard and Orders composition. Order/detail documents use their own scoped stylesheet. */
-html :is(.dashboard-page, .orders-page) > .module-header {
+html :is(.dashboard-page, .orders-page, .planning-page, .requirements-page, .photo-inbox) > .module-header {
   padding: 4px 0 18px;
   border: 0;
   border-bottom: 1px solid var(--tsm-border-strong);
   border-radius: 0;
   background: transparent;
 }
-html :is(.dashboard-page, .orders-page) > .module-header .page-title { font-size: 30px; letter-spacing: -.025em; }
-html :is(.dashboard-page, .orders-page) > .module-header .page-subtitle { font-size: 13px; }
+html :is(.dashboard-page, .orders-page, .planning-page, .requirements-page, .photo-inbox) > .module-header .page-title { font-size: 30px; letter-spacing: -.025em; }
+html :is(.dashboard-page, .orders-page, .planning-page, .requirements-page, .photo-inbox) > .module-header .page-subtitle { font-size: 13px; }
 html .dashboard-page .dashboard-kpi-grid { border-radius: 8px; box-shadow: none; }
 html .dashboard-page .dashboard-kpi { padding: 16px; }
 html .dashboard-page .dashboard-kpi > strong { margin-block: 4px; }
@@ -23,5 +23,5 @@ html .orders-page .orders-table--operational tbody tr > :nth-child(2) { border-r
 html .orders-page .orders-table tbody .col-ot a { font-size: 14px; }
 
 @media (max-width: 760px) {
-  html :is(.dashboard-page, .orders-page) > .module-header .page-title { font-size: 26px; }
+  html :is(.dashboard-page, .orders-page, .planning-page, .requirements-page, .photo-inbox) > .module-header .page-title { font-size: 26px; }
 }

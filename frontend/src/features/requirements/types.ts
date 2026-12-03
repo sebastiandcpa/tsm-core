@@ -61,6 +61,8 @@ export interface RequirementListMeta {
   page_size: number
   total: number
   total_pages: number
+  /** Reparto por estado general con los mismos filtros, sin el de estado. */
+  summary?: { total: number; PENDIENTE: number; EN_PROCESO: number; COMPLETADO: number }
 }
 
 export interface RequirementListResponse {

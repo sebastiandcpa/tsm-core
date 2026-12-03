@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PlanningPage } from './PlanningPage'
@@ -102,6 +102,14 @@ describe('Planeamiento', () => {
 
     expect(await screen.findByRole('region', { name: 'Prioridad Crítica' })).toBeTruthy()
     expect(screen.getByRole('region', { name: 'Prioridad Normal' })).toBeTruthy()
+
+    // Señales arriba, como en Órdenes: tocar «Sin plan» deja solo esas OT de la página.
+    const signals = screen.getByRole('region', { name: 'Señales de planeamiento' })
+    expect(within(signals).getByRole('button', { name: 'OT en tablero, 2' })).toBeTruthy()
+    fireEvent.click(within(signals).getByRole('button', { name: 'Sin plan, 1' }))
+    expect(screen.queryByRole('button', { name: 'Planificar OT 2026-0131' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Planificar OT 2026-0132' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Ver todas' }))
 
     fireEvent.click(screen.getByRole('button', { name: 'Planificar OT 2026-0131' }))
     expect(await screen.findByRole('tab', { name: 'Plan general', selected: true })).toBeTruthy()

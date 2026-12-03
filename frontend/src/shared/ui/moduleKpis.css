@@ -1,0 +1,65 @@
+/* Indicadores de módulo: mismo diseño que el resumen del catálogo de Órdenes (orders.css). */
+.module-kpis {
+  --kpi-gap: 10px;
+  display: grid;
+  grid-template-columns: repeat(var(--module-kpi-count, 4), minmax(0, 1fr));
+  gap: var(--kpi-gap);
+}
+.module-kpis > :is(button, div) {
+  --kpi-tone: var(--tsm-fg-subtle);
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  padding: 11px 13px 10px;
+  overflow: hidden;
+  border: 1px solid var(--tsm-border);
+  border-radius: 10px;
+  background: var(--tsm-bg-surface);
+  color: var(--tsm-fg-default);
+  box-shadow: 0 1px 2px rgb(15 23 42 / .04);
+  font: inherit;
+  text-align: left;
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease, background-color 160ms ease;
+}
+.module-kpis > button { cursor: pointer; }
+.module-kpis > :is(button, div)::before {
+  position: absolute; inset: 0 0 auto; height: 3px; background: var(--kpi-tone); opacity: .85; content: '';
+}
+.module-kpis > :first-child { --kpi-tone: var(--tsm-brand-solid); }
+.module-kpis > .is-progress { --kpi-tone: var(--tsm-fg-brand); }
+.module-kpis > .is-positive { --kpi-tone: var(--tsm-success-fg); }
+.module-kpis > .is-warning { --kpi-tone: var(--tsm-warning-fg, #96590a); }
+.module-kpis > .is-danger { --kpi-tone: var(--tsm-danger-fg); }
+.module-kpis > button:hover { border-color: var(--tsm-border-strong); box-shadow: 0 6px 16px rgb(15 23 42 / .08); transform: translateY(-1px); }
+.module-kpis > button:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 2px; }
+.module-kpis > .is-selected {
+  border-color: var(--tsm-brand-solid);
+  background: var(--tsm-bg-selected);
+  box-shadow: 0 0 0 1px var(--tsm-brand-solid), 0 6px 16px rgb(36 67 154 / .12);
+}
+.module-kpis__label {
+  display: flex; align-items: center; gap: 6px; min-width: 0;
+  overflow: hidden; color: var(--tsm-fg-muted); font-size: 12px; font-weight: 650;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+.module-kpis > .is-selected .module-kpis__label, .module-kpis > .is-selected strong { color: var(--tsm-fg-brand); }
+.module-kpis i { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--kpi-tone); }
+.module-kpis strong { font-size: 26px; font-weight: 750; letter-spacing: -.02em; line-height: 1; font-variant-numeric: tabular-nums; }
+.module-kpis__share { display: grid; gap: 4px; min-width: 0; }
+.module-kpis__meter { display: block; height: 4px; overflow: hidden; border-radius: 999px; background: var(--tsm-bg-surface-sunken); }
+.module-kpis__meter b { display: block; height: 100%; border-radius: inherit; background: var(--kpi-tone); transition: width 450ms ease; }
+.module-kpis__share small { overflow: hidden; color: var(--tsm-fg-subtle); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 1180px) {
+  .module-kpis { grid-template-columns: repeat(min(var(--module-kpi-count, 4), 4), minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .module-kpis { --kpi-gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .module-kpis > :first-child { grid-column: 1 / -1; }
+  .module-kpis > :is(button, div) { padding: 10px 11px 9px; }
+  .module-kpis strong { font-size: 22px; }
+}
+.module-kpis > button:disabled { cursor: not-allowed; opacity: .6; transform: none; box-shadow: none; }

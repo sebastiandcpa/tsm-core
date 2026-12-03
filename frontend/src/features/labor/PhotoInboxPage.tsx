@@ -13,6 +13,9 @@ import { PhotoStage } from './PhotoStage'
 import { PhotoDatePicker } from './PhotoDatePicker'
 import { Modal } from '../../shared/ui/Modal'
 import { Icon } from '../../shared/ui/Icon'
+import { ModuleKpis, type ModuleKpiTone } from '../../shared/ui/ModuleKpis'
+import '../../shared/ui/moduleHeader.css'
+import '../../styles/operations-redesign.css'
 import { SearchablePicker } from './SearchablePicker'
 import './labor.css'
 import './photoWorkbench.css'
@@ -39,6 +42,7 @@ function usePhotoDesktop() {
 const normalizeSearch = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es').trim()
 const matchesSearch = (value: string, query: string) => normalizeSearch(query).split(/\s+/).every(word => normalizeSearch(value).includes(word))
 const photoCount = (count: number) => `${count} ${count === 1 ? 'foto' : 'fotos'}`
+const PHOTO_TONE: Record<string, ModuleKpiTone | undefined> = { IDENTIFICAR: 'is-warning', LISTA: 'is-progress', pending: 'is-danger', PUBLICADA: 'is-positive', RETIRADA: 'is-idle' }
 function thumbnail(photo: InboxPhoto, size: 640 | 1024) {
   const url = photo.miniatura_url
   if (!url || !url.includes('/api/')) return url || undefined
@@ -367,8 +371,8 @@ export function PhotoInboxPage() {
   const photoPosition = sequence.findIndex(p => p.id === activePhoto?.id)
   function openIdentification() { rememberFocus(); setError(null); if (desktop) { setFocused(selectedPhotos[0]?.id || null); setInspecting(true) } else setIdentifyOpen(true) }
   return <div className={`photo-inbox photo-inbox--workbench ${desktop ? 'is-desktop' : ''} ${selected.length ? 'has-selection' : ''} ${detailOpen ? 'is-detail' : ''}`}>
-    <header className="photo-inbox__header">
-      <div><h1 className="page-title">Fotografías de planta</h1><p>Evidencia de planta vinculada a las personas y al tareo del día.</p></div>
+    <header className="page-header module-header photo-inbox__header">
+      <div className="module-header__identity"><h1 className="page-title">Fotografías de planta</h1><p className="page-subtitle">Evidencia de planta vinculada a las personas y al tareo del día.</p></div>
       {canManage && <Link className="button button--secondary photo-inbox__labor-action" to={`/labor?date=${date}`} aria-disabled={blocked || peopleDirty || !!editing || uploads.length > 0} onClick={event => { if (blocked || peopleDirty || editing || uploads.length > 0) { event.preventDefault(); setNotice('Finaliza la operación pendiente antes de abrir el tareo. Si hay cambios, guárdalos o descártalos.') } }}><Icon name="document" size={16} />Registrar tareo</Link>}
       <details className="photo-inbox__file-actions" open={desktop || uploads.length > 0}>
         <summary>Acciones<Icon name="chevronDown" size={16} /></summary>
@@ -378,6 +382,15 @@ export function PhotoInboxPage() {
         </div>
       </details>
     </header>
+    {roster && !loadError && <ModuleKpis label="Estados de las fotos de esta página" busy={loading} total={photos.length}
+      disabled={blocked || !!editing || peopleDirty}
+      selected={section === 'photos' ? filter : undefined}
+      onSelect={id => { setSection('photos'); setFilter(id); setInspecting(false); setArchiveOpen(false) }}
+      items={filters.map(f => {
+        const value = photos.filter(p => f.id === 'all' || f.states.includes(p.estado)).length
+        return { id: f.id, label: f.label, value, tone: PHOTO_TONE[f.id],
+          note: f.id === 'all' ? `${photoCount(total)} en el día` : undefined }
+      })} />}
     {notice && <p className="photo-inbox__notice" role="status">{notice}</p>}
     {error && !uploadOpen && (!identifyOpen || desktop) && (!editing || desktop) && !review && <p className="photo-inbox__error" role="alert">{error}</p>}
     {loadError && <ErrorState message={loadError.message} retry={() => setReload(n => n + 1)} />}
