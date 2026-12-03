@@ -1,432 +1,196 @@
-import '@fontsource/manrope/latin-400.css'
-import '@fontsource/manrope/latin-500.css'
-import '@fontsource/manrope/latin-600.css'
-import '@fontsource/manrope/latin-700.css'
-import '@fontsource/barlow-condensed/latin-700.css'
-import { useRef, type CSSProperties } from 'react'
-import torreVentada from './media/torre-ventada-ai.webp'
-import torreVentada480 from './media/torre-ventada-ai-480.webp'
-import torreVentada768 from './media/torre-ventada-ai-768.webp'
-import planchaCuerpo from './media/plancha-cuerpo-proceso-ai.webp'
-import planchaCuerpo640 from './media/plancha-cuerpo-proceso-ai-640.webp'
-import planchaCuerpo960 from './media/plancha-cuerpo-proceso-ai-960.webp'
-import appLogoDark from '../../assets/tsm-core-logo-dark.png'
+import '@fontsource-variable/inter/index.css'
+import '@fontsource-variable/plus-jakarta-sans/index.css'
+import { memo, useCallback, useEffect, useRef } from 'react'
 import { loginHref } from '../../shared/hosts'
-import { useLandingMotion } from './useLandingMotion'
+import { BenefitStrip, HeroDemo } from './HeroDemo'
+import { HowItWorks, type StepControl } from './HowItWorks'
+import { CompareSlider, WhyTabs } from './LandingSections'
 import { LandingPhoto } from './LandingPhoto'
-import { MesCompare, MesLevels, MesaExplorer } from './LandingInteractive'
+import { ArrowRight } from './landingIcons'
+import { FAQS, MODULES, NEEDS, ROADMAP } from './landingContent'
+import emblem from './media/emblema-104.webp'
+import heroPhoto from './media/portada-soldadura-1200.webp'
+import heroPhotoSmall from './media/portada-soldadura-720.webp'
 import './landing.css'
 
-
-type Capability = { name: string; text: string }
-
-const MESA_FUNCTIONS: Capability[] = [
-  {
-    name: 'Asignación y estado de recursos',
-    text: 'Consultar la disponibilidad de personas, equipos y herramientas, y asignarlos a las operaciones de producción.',
-  },
-  {
-    name: 'Programación detallada',
-    text: 'Organizar la secuencia de operaciones según prioridades, capacidad disponible y tiempos de preparación.',
-  },
-  {
-    name: 'Despacho de unidades de producción',
-    text: 'Distribuir las órdenes y operaciones que debe ejecutar el equipo de planta.',
-  },
-  {
-    name: 'Control de documentos',
-    text: 'Mantener disponibles los planos, instrucciones y documentos vigentes que necesita cada operación.',
-  },
-  {
-    name: 'Recolección de datos',
-    text: 'Registrar inicios, avances, pausas y otros eventos durante la ejecución del trabajo.',
-  },
-  {
-    name: 'Gestión de mano de obra',
-    text: 'Relacionar el personal, sus actividades y el tiempo de trabajo con las operaciones de producción.',
-  },
-  {
-    name: 'Gestión de calidad',
-    text: 'Gestionar inspecciones, no conformidades, reprocesos y aprobaciones por pieza o lote.',
-  },
-  {
-    name: 'Gestión de procesos',
-    text: 'Definir las etapas de fabricación y controlar la ejecución de cada componente en su ruta de procesos.',
-  },
-  {
-    name: 'Gestión de mantenimiento',
-    text: 'Programar y registrar el mantenimiento de equipos para gestionar su disponibilidad en planta.',
-  },
-  {
-    name: 'Trazabilidad y genealogía',
-    text: 'Relacionar materiales, procesos, responsables y fechas para consultar el historial de fabricación de una pieza.',
-  },
-  {
-    name: 'Análisis de desempeño',
-    text: 'Evaluar el avance, los tiempos y la eficiencia a partir de los datos de producción registrados.',
-  },
-]
-
-const ADJACENT_FUNCTIONS: Capability[] = [
-  {
-    name: 'Almacén e inventario',
-    text: 'Controlar existencias, ubicaciones, reservas y consumo de materiales por orden.',
-  },
-  {
-    name: 'Requerimientos operativos',
-    text: 'Gestionar las solicitudes de materiales y servicios necesarios para ejecutar el trabajo.',
-  },
-  {
-    name: 'Logística y despacho',
-    text: 'Coordinar la preparación, el embalaje y la salida de productos hacia el cliente o la siguiente planta.',
-  },
-  {
-    name: 'Planeamiento de producción',
-    text: 'Definir el plan de producción y la carga de trabajo por periodo para orientar la ejecución en planta.',
-  },
-  {
-    name: 'Integración con ERP',
-    text: 'Intercambiar órdenes, materiales y resultados de producción con el sistema de gestión empresarial.',
-  },
-  {
-    name: 'Captura directa de máquina',
-    text: 'Recibir automáticamente datos de equipos, como cantidades producidas, estados y paradas.',
-  },
-]
-
-const YEAR = new Date().getFullYear()
-
-const SECTIONS = [
-  { id: 'que-es', label: 'Qué es un MES' },
-  { id: 'flujo', label: 'Cómo funciona' },
-  { id: 'beneficios', label: 'Beneficios' },
-  { id: 'capacidades', label: 'Gestión de producción' },
-  { id: 'alcance', label: 'Funciones MES' },
-] as const
-
-const ROUTE = ['Orden', 'Componentes', 'Procesos', 'Registros'] as const
-
-const FLOW_STEPS = [
-  { title: 'Orden de trabajo', text: 'Registra el trabajo a realizar, el cliente y las fechas de la orden.' },
-  { title: 'Packing List', text: 'Organiza la lista de componentes y cantidades que se deben fabricar.' },
-  { title: 'Ruta de procesos', text: 'Define las etapas de fabricación y asigna personal a cada proceso.' },
-  { title: 'Seguimiento', text: 'Registra cantidades producidas e incidencias, y consulta el avance por componente.' },
-] as const
-
-const OT_SKETCH: { name: string; processes: { name: string; done: boolean }[] }[] = [
-  { name: 'Ángulos y barras', processes: [{ name: 'Corte', done: true }, { name: 'Armado', done: true }, { name: 'Soldadura', done: false }] },
-  { name: 'Placa base', processes: [{ name: 'Corte', done: true }, { name: 'Soldadura', done: true }] },
-  { name: 'Arriostres', processes: [{ name: 'Corte', done: true }, { name: 'Armado', done: false }] },
-  { name: 'Módulo de celosía', processes: [{ name: 'Armado', done: false }, { name: 'Soldadura', done: false }, { name: 'Verificación', done: false }] },
-]
-
-type IconName = 'record' | 'check' | 'warning' | 'camera'
-
-const OT_RECORDS: { icon: IconName; text: string }[] = [
-  { icon: 'check', text: 'Avance registrado en el proceso' },
-  { icon: 'warning', text: 'Incidencia vinculada al componente' },
-  { icon: 'camera', text: 'Evidencia fotográfica en la OT' },
-]
-
-const CAPABILITIES = [
-  { name: 'Organización del trabajo', text: 'Una visión compartida del trabajo ayuda a coordinar las prioridades y las etapas de fabricación.' },
-  { name: 'Continuidad de la operación', text: 'El seguimiento de la ejecución permite reconocer avances y atender situaciones que requieren coordinación.' },
-  { name: 'Coordinación del equipo', text: 'La comunicación entre oficina y planta facilita el trabajo conjunto durante la producción.' },
-  { name: 'Visibilidad de la producción', text: 'La información de producción ayuda a comprender el progreso del trabajo y orientar las siguientes acciones.' },
-  { name: 'Necesidades de abastecimiento', text: 'La coordinación de materiales y suministros acompaña la preparación y la ejecución del trabajo.' },
-  { name: 'Información para decidir', text: 'Los registros de fabricación aportan contexto para revisar lo ocurrido y tomar decisiones sobre la operación.' },
-] as const
-
-const MATERIALS = ['Planchas estructurales', 'Ángulos y barras', 'Pernería y arandelas', 'Cables y herrajes'] as const
-
-const ICON_PATHS: Record<IconName, string> = {
-  record: 'M5 4h14v16H5zM9 9h6M9 13h6M9 17h3',
-  check: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18zM8 12.5l2.5 2.5L16 9.5',
-  warning: 'M12 3l9 16H3zM12 10v4M12 17v.5',
-  camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 9.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 1 0 0-7z',
-}
-
-function Icon({ name, className }: { name: IconName; className?: string }) {
+function Brand({ size }: { size: number }) {
   return (
-    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
-      <path d={ICON_PATHS[name]} />
-    </svg>
+    <span className="lp-brand">
+      <img src={emblem} alt="TSM Core" width={size} height={size} />
+      <span className="lp-brand__label">Manufacturing<br />Execution System</span>
+    </span>
   )
 }
 
-function order(vars: Record<string, number>): CSSProperties {
-  const style: Record<string, number> = {}
-  for (const [key, value] of Object.entries(vars)) style[`--${key}`] = value
-  return style as CSSProperties
-}
-
-export function LandingPage() {
-  const rootRef = useRef<HTMLDivElement>(null)
-  useLandingMotion(rootRef)
-
+function Hero() {
+  const login = loginHref()
   return (
-    <div className="landing" ref={rootRef}>
-      <a className="landing__skip" href="#inicio">Saltar al contenido</a>
-      <header className="landing__masthead">
-        <div className="landing__shell landing__masthead-inner">
-          <a className="landing__brand" href="#inicio" aria-label="TSM Core · Volver al inicio">
-            <img src={appLogoDark} alt="" width="88" height="88" />
-          </a>
-          <nav className="landing__masthead-nav" aria-label="Secciones" data-spy-nav>
-            {SECTIONS.map((section) => (
-              <a href={`#${section.id}`} key={section.id}>
-                {section.label}
+    <div className="lp-fold">
+      <div className="lp-hero">
+        <img className="lp-hero__photo" src={heroPhoto} srcSet={`${heroPhotoSmall} 720w, ${heroPhoto} 1200w`} sizes="100vw" alt="" aria-hidden="true" decoding="async" fetchPriority="low" />
+        <div className="lp-hero__veil" aria-hidden="true" />
+        <div className="lp-hero__halo" aria-hidden="true" />
+        <header className="lp-top">
+          <div className="lp-wrap lp-top__inner">
+            <a href="#inicio" className="lp-top__home" aria-label="TSM Core, inicio"><Brand size={52} /></a>
+            <nav aria-label="Secciones" className="lp-top__nav">
+              <a href="#funciona">Cómo funciona</a>
+              <a href="#porque">Por qué TSM Core</a>
+              <a href="#soluciones">Módulos</a>
+              <a href="#faq">Preguntas</a>
+            </nav>
+            <a className="lp-btn lp-btn--white lp-top__login" href={login}>Ingresar</a>
+          </div>
+        </header>
+        <section id="inicio" className="lp-hero__grid">
+          <div className="lp-hero__copy">
+            <h1 className="lp-rise lp-d2">Controla tu planta <span className="lp-grad">orden por orden</span>.</h1>
+            <p className="lp-rise lp-d3">TSM Core reúne órdenes de trabajo, avance por packing list, personal, materiales e informes en un solo sistema, pensado para una planta metalmecánica.</p>
+            <div className="lp-hero__ctas lp-rise lp-d4">
+              <a className="lp-btn lp-btn--white lp-btn--lg" href={login}>Ingresar a TSM Core<ArrowRight /></a>
+              <a className="lp-btn lp-btn--ghost lp-btn--lg" href="#funciona">
+                <span className="lp-btn__play"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4l14 8-14 8z" /></svg></span>
+                Ver cómo funciona
               </a>
-            ))}
-            <span className="landing__nav-ink" data-spy-ink aria-hidden="true" />
-          </nav>
-          <a className="landing__action landing__action--primary" href={loginHref()}>
-            Ingresar
-          </a>
-        </div>
-        <span className="landing__progress" aria-hidden="true" />
-      </header>
-
-      <nav className="landing__shell landing__anchors" aria-label="Secciones" data-spy-nav>
-        {SECTIONS.map((section) => (
-          <a href={`#${section.id}`} key={section.id}>
-            {section.label}
-          </a>
-        ))}
-      </nav>
-
-      <main id="inicio" tabIndex={-1}>
-        <section className="landing__hero" aria-labelledby="landing-headline">
-          <div className="landing__shell landing__hero-grid">
-            <div className="landing__hero-copy">
-              <h1 className="landing__headline" id="landing-headline">
-                <span className="landing__headline-line"><span>Gestión y control</span></span>
-                <span className="landing__headline-line"><span><em>de producción.</em></span></span>
-              </h1>
-              <div className="landing__route" aria-label="El recorrido de una orden en TSM Core">
-                {ROUTE.map((label, index) => <span key={label} style={order({ i: index })}>{label}</span>)}
-              </div>
-              <p className="landing__lede">
-                TSM Core es un MES para fabricación metalmecánica: centraliza órdenes de trabajo, procesos, personal y suministros.
-                Supervisa el avance de fabricación por componente y reúne los registros de tu operación en un mismo sistema.
-              </p>
-              <div className="landing__hero-actions">
-                <a className="landing__action landing__action--primary landing__action--lg" href="#flujo">
-                  Ver cómo funciona <span className="landing__arrow" aria-hidden="true">→</span>
-                </a>
-                <a className="landing__action landing__action--ghost landing__action--lg" href="#capacidades">
-                  Explorar la gestión
-                </a>
-              </div>
             </div>
-            <figure className="landing__hero-visual" data-scrub>
-              <LandingPhoto
-                src={torreVentada}
-                srcSet={`${torreVentada480} 480w, ${torreVentada768} 768w, ${torreVentada} 1024w`}
-                sizes="(max-width: 740px) calc(100vw - 32px), (max-width: 860px) calc(100vw - 64px), (max-width: 1280px) 43vw, 548px"
-                alt="Referencia visual de una torre ventada de celosía con cables de viento anclados."
-                loading="eager"
-                decoding="async"
-                fetchPriority="high"
-                width="1024"
-                height="1536"
-              />
-              <span className="landing__pin landing__pin--top" data-reveal="right" style={order({ d: 9 })} aria-hidden="true">
-                <small>Componente</small>Módulo de celosía
-              </span>
-              <span className="landing__pin landing__pin--mid" data-reveal="right" style={order({ d: 12 })} aria-hidden="true">
-                <small>Proceso</small>Soldadura
-              </span>
-              <figcaption>Torre ventada · visual conceptual</figcaption>
-            </figure>
           </div>
+          <HeroDemo />
         </section>
-
-        <section className="landing__section landing__section--intro" id="que-es" aria-labelledby="landing-que-es">
-          <div className="landing__shell">
-            <div className="landing__heading-row">
-              <h2 className="landing__section-title" id="landing-que-es" data-reveal="up">Un MES conecta el plan con lo que pasa en planta.</h2>
-              <div className="landing__prose-stack">
-                <p className="landing__prose" data-reveal="right" style={order({ d: 1 })}>Un sistema de ejecución de manufactura (MES, por sus siglas en inglés) es la capa entre la planificación de la empresa y el trabajo del taller. Coordina y registra las actividades de producción: qué se fabrica, en qué etapa está y quién participa.</p>
-                <p className="landing__prose" data-reveal="right" style={order({ d: 2 })}>Toca cada nivel para ver qué decide y qué preguntas responde.</p>
-              </div>
-            </div>
-            <div data-reveal="up" style={order({ d: 2 })}><MesLevels /></div>
-          </div>
-        </section>
-
-        <section className="landing__section landing__section--day" id="utilidad" aria-labelledby="landing-utilidad">
-          <div className="landing__shell landing__day-grid">
-            <div className="landing__day-copy">
-              <h2 className="landing__section-title" id="landing-utilidad" data-reveal="up">Para qué sirve, en un día normal de planta.</h2>
-              <p className="landing__prose" data-reveal="right" style={order({ d: 1 })}>Las mismas preguntas aparecen todos los días en oficina y en taller. Cambia el interruptor y compara cómo se responden con y sin un MES.</p>
-              <p className="landing__prose" data-reveal="right" style={order({ d: 2 })}>TSM Core aplica este enfoque a la fabricación metalmecánica: organiza cada orden de trabajo, relaciona sus componentes con los procesos y permite consultar avances, responsables e incidencias.</p>
-            </div>
-            <div data-reveal="right" style={order({ d: 2 })}><MesCompare /></div>
-          </div>
-        </section>
-
-        <section className="landing__story" id="flujo" aria-labelledby="landing-flujo" data-scrub="pin" data-story>
-          <div className="landing__story-stick">
-            <div className="landing__shell landing__story-grid">
-              <div className="landing__story-copy">
-                <h2 className="landing__section-title" id="landing-flujo">Así gestionas una orden de trabajo.</h2>
-                <ol className="landing__steps">
-                  {FLOW_STEPS.map((step) => (
-                    <li key={step.title} data-step>
-                      <h3>{step.title}</h3>
-                      <p>{step.text}</p>
-                    </li>
-                  ))}
-                </ol>
-                <div className="landing__step-dots" aria-hidden="true">
-                  {FLOW_STEPS.map((step) => <i key={step.title} data-step-dot />)}
-                </div>
-              </div>
-              <figure className="landing__ot">
-                <div className="landing__ot-card" role="img" aria-label="Esquema conceptual de una orden de trabajo: componentes del Packing List, sus procesos y los registros vinculados.">
-                  <div className="landing__ot-top">
-                    <span className="landing__ot-badge">OT</span>
-                    <span className="landing__ot-lines"><i className="landing__skeleton" /><i className="landing__skeleton" /></span>
-                    <span className="landing__ot-state">Estado de la orden</span>
-                  </div>
-                  <div className="landing__ot-fields">
-                    {['Cliente', 'Descripción', 'Sede'].map((label) => (
-                      <div key={label}><span>{label}</span><i className="landing__skeleton" /></div>
-                    ))}
-                  </div>
-                  <div className="landing__ot-list">
-                    <span className="landing__ot-label">Packing List</span>
-                    {OT_SKETCH.map((row, i) => (
-                      <div className="landing__ot-row" key={row.name} style={order({ i })}>
-                        <b>{row.name}</b>
-                        <span className="landing__ot-chips">
-                          {row.processes.map((process, j) => (
-                            <span className={process.done ? 'landing__ot-chip landing__ot-chip--done' : 'landing__ot-chip'} key={process.name} style={order({ i, j })}>{process.name}</span>
-                          ))}
-                        </span>
-                        <Icon name="record" className="landing__ot-record" />
-                      </div>
-                    ))}
-                  </div>
-                  <div className="landing__ot-log">
-                    {OT_RECORDS.map((record, i) => (
-                      <div key={record.text} style={order({ i })}><Icon name={record.icon} />{record.text}</div>
-                    ))}
-                  </div>
-                </div>
-                <figcaption>Ejemplo ilustrativo de una orden de trabajo (OT).</figcaption>
-              </figure>
-            </div>
-          </div>
-        </section>
-
-        <section className="landing__section landing__section--benefits" id="beneficios" aria-labelledby="landing-beneficios">
-          <div className="landing__shell">
-            <div className="landing__heading-row">
-              <h2 className="landing__section-title" id="landing-beneficios" data-reveal="up">Visibilidad para coordinar la producción.</h2>
-              <p className="landing__prose" data-reveal="right" style={order({ d: 1 })}>Consulta qué componentes avanzaron, qué procesos quedan pendientes y cómo están los suministros de cada orden. Producción, oficina y almacén trabajan con la misma información.</p>
-            </div>
-            <div className="landing__benefit-row">
-              <div className="landing__benefit-image" data-scrub>
-                <LandingPhoto src={planchaCuerpo} srcSet={`${planchaCuerpo640} 640w, ${planchaCuerpo960} 960w, ${planchaCuerpo} 1672w`} sizes="(max-width: 740px) calc(100vw - 32px), (max-width: 1280px) 55vw, 700px" alt="Planchas estructurales, pieza plegada y cuerpo poligonal de monopolo en un taller metalmecánico; referencia conceptual." loading="lazy" decoding="async" width="1672" height="941" />
-              </div>
-              <div className="landing__benefit-copy" data-reveal="right" style={order({ d: 3 })}>
-                <h3>Conoce el avance de cada componente.</h3>
-                <p>Consulta las cantidades registradas y el estado de cada proceso, desde corte y armado hasta soldadura. Identifica el trabajo pendiente dentro de la orden.</p>
-                <span>Visibilidad por componente</span>
-              </div>
-            </div>
-            <div className="landing__benefit-row landing__benefit-row--reverse">
-              <div className="landing__benefit-copy" data-reveal="left">
-                <h3>Da seguimiento a los suministros.</h3>
-                <p>Consulta y actualiza el estado de los suministros asociados a cada orden. El equipo puede revisar las necesidades de abastecimiento y coordinar su atención.</p>
-                <span>Seguimiento de abastecimiento</span>
-              </div>
-              <div className="landing__materials" aria-label="Familias de suministros de una torre ventada">
-                <span>Requerimiento de una OT</span>
-                {MATERIALS.map((material, index) => (
-                  <strong key={material} data-reveal="right" style={order({ d: index + 1 })}>{material}</strong>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section className="landing__section landing__section--capabilities" id="capacidades" aria-labelledby="landing-capacidades">
-          <div className="landing__shell">
-            <div className="landing__heading-row">
-              <h2 className="landing__section-title" id="landing-capacidades" data-reveal="up">Una visión conectada de la producción.</h2>
-              <p className="landing__prose" data-reveal="right" style={order({ d: 1 })}>La gestión de producción conecta el trabajo, las personas y la información para facilitar la coordinación entre oficina y planta.</p>
-            </div>
-            <div className="landing__capability-list">
-              {CAPABILITIES.map((capability, index) => (
-                <article key={capability.name} data-reveal="right" style={order({ d: index })}>
-                  <h3>{capability.name}</h3>
-                  <p>{capability.text}</p>
-                  <span className="landing__arrow" aria-hidden="true">→</span>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="landing__section landing__section--scope" id="alcance" aria-labelledby="landing-alcance">
-          <div className="landing__shell">
-            <div className="landing__heading-row">
-              <h2 className="landing__section-title" id="landing-alcance" data-reveal="up">El papel de un MES en la producción.</h2>
-              <p className="landing__prose" data-reveal="right" style={order({ d: 1 })}>Un sistema de ejecución de manufactura puede conectar procesos, recursos e información de planta. Recorre las funciones generales de la disciplina MES y su relación con otras áreas de la empresa. Es un mapa de la disciplina, no un listado de lo que incluye cada sistema.</p>
-            </div>
-            <div data-reveal="up" style={order({ d: 1 })}>
-              <MesaExplorer groups={[
-                { title: 'Modelo funcional MESA', items: MESA_FUNCTIONS },
-                { title: 'Complementarias e integraciones', items: ADJACENT_FUNCTIONS },
-              ]} />
-            </div>
-          </div>
-        </section>
-
-        <section className="landing__closing" aria-labelledby="landing-cierre">
-          <div className="landing__shell landing__closing-inner">
-            <h2 id="landing-cierre">
-              <span data-reveal="right">Decide con datos</span>
-              <span data-reveal="right" style={order({ d: 2 })}>de producción.</span>
-            </h2>
-            <div className="landing__closing-copy" data-reveal="up" style={order({ d: 3 })}>
-              <p>Consulta el avance, revisa las incidencias y coordina el trabajo pendiente con información registrada por tu equipo en TSM Core.</p>
-              <a className="landing__action landing__action--light landing__action--lg" href="#flujo">Recorrer el flujo <span className="landing__arrow" aria-hidden="true">→</span></a>
-            </div>
-          </div>
-        </section>
-      </main>
-
-      <footer className="landing__footer">
-        <div className="landing__shell landing__footer-main">
-          <div className="landing__footer-identity">
-            <a className="landing__footer-logo" href="#inicio" aria-label="TSM Core · Volver al inicio">
-              <img src={appLogoDark} alt="" width="100" height="100" />
-            </a>
-            <p>Technology for Smart Manufacturing.</p>
-            <strong>Gestión de producción para la industria metalmecánica.</strong>
-          </div>
-          <nav className="landing__footer-nav" aria-label="Navegación del pie">
-            <span>Explorar</span>
-            {SECTIONS.map((section) => (
-              <a href={`#${section.id}`} key={section.id}>{section.label}</a>
-            ))}
-          </nav>
-          <div className="landing__footer-access">
-            <span>Aplicación</span>
-            <p>Acceso al sistema para el equipo de tu empresa.</p>
-            <a href={loginHref()}>Ingresar a TSM Core <span aria-hidden="true">↗</span></a>
-          </div>
-        </div>
-        <div className="landing__shell landing__footer-bottom">
-          <span>© {YEAR} TSM Core</span>
-        </div>
-      </footer>
+        <BenefitStrip />
+      </div>
     </div>
   )
 }
 
-export default LandingPage
+const Needs = memo(function Needs({ onPickStep }: { onPickStep: (step: number) => void }) {
+  return (
+    <section id="quiero" className="lp-sec">
+      <div className="lp-wrap">
+        <header className="lp-head lp-reveal">
+          <p className="lp-eyebrow">Para cada área de la planta</p>
+          <h2 className="lp-h2">¿Qué necesitas resolver?</h2>
+        </header>
+        <div className="lp-needs">
+          {NEEDS.map((need) => (
+            <article key={need.title} className="lp-need lp-lift lp-reveal">
+              <div className="lp-need__top">
+                <span className="lp-need__img"><img src={need.image} alt="" width="56" height="56" loading="lazy" decoding="async" /></span>
+                <h3>{need.title}</h3>
+              </div>
+              <p>{need.answer}</p>
+              <a href="#funciona" onClick={() => onPickStep(need.step)}>Verlo en el paso {need.step + 1} →</a>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+})
+
+const Modules = memo(function Modules() {
+  return (
+    <section id="soluciones" className="lp-sec">
+      <div className="lp-wrap">
+        <header className="lp-head lp-reveal">
+          <p className="lp-eyebrow">Módulos</p>
+          <h2 className="lp-h2">Todo el flujo de la OT en un solo MES</h2>
+        </header>
+        <div className="lp-modules">
+          {MODULES.map((module) => (
+            <article key={module.name} className="lp-module lp-lift lp-reveal">
+              <LandingPhoto src={module.image} alt="" loading="lazy" decoding="async" className="lp-module__photo" />
+              <span className="lp-module__veil" aria-hidden="true" />
+              <span className="lp-module__tag">{module.tag}</span>
+              <div className="lp-module__text"><h3>{module.name}</h3><span>{module.text}</span></div>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+})
+
+const Roadmap = memo(function Roadmap() {
+  return (
+    <section id="crecer" className="lp-sec lp-soft">
+      <div className="lp-wrap">
+        <header className="lp-head lp-reveal">
+          <p className="lp-eyebrow">Hoja de ruta</p>
+          <h2 className="lp-h2">Del control de planta al ERP</h2>
+          <p className="lp-lead">Empieza por la planta; las áreas de gestión se suman sobre los mismos datos.</p>
+        </header>
+        <div className="lp-road">
+          <div className="lp-road__dash" aria-hidden="true" />
+          {ROADMAP.map((item) => (
+            <div key={item.when} className={`lp-road__item lp-reveal${item.current ? ' is-now' : ''}`}>
+              <span className="lp-road__when">{item.when}</span>
+              <div className="lp-road__card lp-lift"><h3>{item.name}</h3><p>{item.text}</p></div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+})
+
+const Faq = memo(function Faq() {
+  return (
+    <section id="faq" className="lp-sec lp-sec--compact">
+      <div className="lp-wrap">
+        <header className="lp-head lp-head--faq lp-reveal">
+          <p className="lp-eyebrow">Preguntas frecuentes</p>
+          <h2 className="lp-h2">Antes de empezar</h2>
+        </header>
+        <div className="lp-faq">
+          {FAQS.map(([question, answer]) => (
+            <div key={question} className="lp-faq__item lp-reveal"><h3>{question}</h3><p>{answer}</p></div>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+})
+
+function Footer() {
+  return (
+    <footer className="lp-foot">
+      <div className="lp-wrap lp-foot__inner">
+        <Brand size={40} />
+        <p>© 2026 TSM Core · Technology for Smart Manufacturing</p>
+        <nav aria-label="Pie de página">
+          <a href="#funciona">Cómo funciona</a>
+          <a href="#soluciones">Módulos</a>
+        </nav>
+      </div>
+    </footer>
+  )
+}
+
+export default function LandingPage() {
+  const stepControl = useRef<StepControl | null>(null)
+  const pickStep = useCallback((step: number) => stepControl.current?.(step), [])
+
+  // Mientras la landing está montada la página se desplaza con el documento
+  // (no con `body`, como en la aplicación) y los enlaces internos son suaves.
+  useEffect(() => {
+    const root = document.documentElement
+    root.classList.add('lp-page')
+    return () => root.classList.remove('lp-page')
+  }, [])
+
+  return (
+    <div className="lp">
+      <Hero />
+      <main>
+        <Needs onPickStep={pickStep} />
+        <HowItWorks controlRef={stepControl} />
+        <WhyTabs />
+        <CompareSlider />
+        <Modules />
+        <Roadmap />
+        <Faq />
+      </main>
+      <Footer />
+    </div>
+  )
+}

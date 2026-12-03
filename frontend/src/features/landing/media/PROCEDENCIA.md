@@ -1,49 +1,44 @@
 # Procedencia de los medios de la landing
 
-La landing muestra tres fotografías conceptuales generadas con la herramienta
-integrada de imágenes de Codex el 2026-09-24. No son fotografías de una planta
-real, una OT concreta ni piezas certificadas. Los PNG originales se conservaron
-en el directorio de imágenes generadas de Codex; los WebP de esta carpeta son
-los archivos publicados. Los gráficos de planificación, cronograma y suministros
-son HTML/CSS del proyecto para que sus textos sigan siendo legibles y accesibles.
+Las fotografías son de [Unsplash](https://unsplash.com) y se usan bajo la
+[licencia de Unsplash](https://unsplash.com/license): uso comercial libre, sin
+obligación de atribución. Se eligieron sólo fotos marcadas como gratuitas
+(filtro `license=free`), no las de Unsplash+. La página no muestra créditos
+visibles; este archivo deja el registro.
 
-| Archivo | Uso | Origen |
+No son fotografías de una planta, una OT, un cliente ni un trabajador reales
+de TSM Core. Las ventanas de la aplicación que acompañan a las fotos son
+HTML/CSS del proyecto y llevan el rótulo «Datos de ejemplo».
+
+Cada archivo es un recorte y reducción del original de Unsplash (descargado a
+1200 px de ancho, o 900 px en los dos marcados), comprimido como WebP con
+`ffmpeg` (libwebp, calidad 52–72) y sin metadatos. La foto de la portada va
+bajo una capa azul casi opaca, por eso admite la calidad más baja.
+
+| Archivo | Uso | Foto de Unsplash |
 |---|---|---|
-| `torre-ventada-ai.webp` | Portada, torre ventada conceptual | Imagen generada `exec-6aae0ac0-0418-49f7-a506-4fdd881a35e9.png` |
-| `componentes-torre-ruta-ai.webp` | Sin uso desde el rediseño «Recorrido»; se conserva para reutilizarla | Imagen generada `exec-278bbf08-c14f-4669-a91d-a1aaae748da1.png` |
-| `plancha-cuerpo-proceso-ai.webp` | Beneficio de seguimiento por componente | Imagen generada `exec-2149a58e-69ea-4057-a09f-bc4737f21dc9.png` |
+| `portada-soldadura-1200.webp`, `-720.webp` | Fondo de la portada | `photo-1455165814004-1126a7199f9b` |
+| `revisa-avance-128.webp` | «Saber cuánto le falta a cada OT» | `photo-1709803857195-dbd9eb6dc4bf` |
+| `tablet-planta-128.webp` | «Dejar el Excel de avance» | `photo-1669101602104-bfa264a17cce` |
+| `operario-planta-128.webp` | «Controlar asistencia y horas» | `photo-1598299803204-b73796f43289` |
+| `oficina-informe-128.webp` | «Entregar el informe sin armarlo a mano» | `photo-1741707039100-f18c73b78f83` |
+| `esmerilado-viga-860.webp`, `-520.webp` | Por qué · Hecho para metalmecánica | `photo-1598302936625-6075fbd98dd7` |
+| `torre-celosia-860.webp`, `-520.webp` | Por qué · La OT como raíz | `photo-1655596479414-db3f787b31c4` |
+| `pernos-acero-860.webp`, `-520.webp` | Por qué · Trazabilidad completa | `photo-1564226591723-659ff3852b2a` |
+| `modulo-ordenes-480.webp`, `mini-soldadura-160.webp` | Módulo Órdenes y producción; miniatura del comparador | `photo-1504328345606-18bbc8c9d7d1` |
+| `modulo-planeamiento-480.webp` | Módulo Planeamiento (900 px) | `photo-1633526543814-9718c8922b7a` |
+| `modulo-almacen-480.webp`, `mini-barras-160.webp` | Módulo Requerimientos y almacén; miniatura | `photo-1763926062529-1edf8664c366` |
+| `modulo-personal-480.webp` | Módulo Personal y tareo | `photo-1622612063021-116cc3407145` |
+| `modulo-fotografias-480.webp`, `mini-chispas-160.webp` | Módulo Fotografías de planta; miniatura | `photo-1564182998523-6923112e7d6b` |
+| `modulo-informes-480.webp` | Módulo Informes y trazabilidad (900 px) | `photo-1785140629289-907350b7e3bb` |
 
-Las variantes `torre-ventada-ai-480.webp`, `torre-ventada-ai-768.webp`,
-`plancha-cuerpo-proceso-ai-640.webp` y `plancha-cuerpo-proceso-ai-960.webp`
-son reducciones de esos mismos originales, sin alterar su composición,
-comprimidas como WebP con calidad 82. El navegador elige según ancho y densidad
-de pantalla; los originales siguen disponibles para escritorio de alta densidad.
+La dirección de cada foto es `https://unsplash.com/photos/<id sin «photo-»>`
+o, para el archivo, `https://images.unsplash.com/<id>`.
 
-La cabecera y el pie usan las versiones clara y oscura de la marca de la
-aplicación (`tsm-core-logo-light.png` y `tsm-core-logo-dark.png`).
-Son copias optimizadas de `icn.png` e `icns.png`, los dos originales adjuntos
-para el cambio de marca. Los íconos de navegador se derivan de esas versiones.
+`emblema-104.webp` es el emblema de la marca (`src/assets/tsm-core-logo-dark.png`)
+reducido a 104 px con transparencia para la cabecera, el pie y las ventanas
+de ejemplo: el PNG original pesa 147 KB y aquí se muestra a 52 px como máximo.
 
-## Prompts finales
-
-**Torre ventada.** Fotografía editorial conceptual de una torre ventada de
-celosía en un entorno industrial, con cables de viento y anclajes visibles,
-proporciones plausibles y luz natural. Sin personas, marcas, texto, medidas ni
-pretensión de representar la torre de 18 m de una OT específica.
-
-**Componentes y ruta.** Fotografía editorial horizontal de una ruta de
-fabricación de torre ventada en taller: ángulos de acero galvanizado, barras,
-placa base, arriostres triangulares y módulos de celosía. Progresión visual
-desde piezas hasta módulo, acero físicamente creíble, profundidad y luz lateral
-natural. Sin personas, pantallas, números, marcas, señales ni cotas técnicas.
-
-**Plancha y cuerpo plegado.** Fotografía editorial horizontal de planchas
-estructurales A-36, una pieza plegada y un cuerpo poligonal de monopolo sobre
-soportes de taller. Geometría de fabricación plausible, textura real del acero,
-luz rasante cálida y composición diagonal. Sin operarios, texto, logos, pantallas,
-medidas ni afirmaciones de certificación.
-
-Las imágenes anteriores de chispas y componentes aún presentes en
-`frontend/public/assets/` pertenecen a la versión anterior y no se cargan en
-el cuerpo de la landing actual. La vista previa social sigue usando
-`og-tsm-core.jpg` hasta su próxima actualización.
+Las imágenes de la versión anterior que siguen en `frontend/public/assets/`
+(`hero-acero-chispas-ai-*.webp`, `og-tsm-core.jpg`) no se cargan en esta
+landing; `og-tsm-core.jpg` sigue siendo la vista previa para redes sociales.

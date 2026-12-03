@@ -1,0 +1,84 @@
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { CheckBox } from './landingIcons'
+import { STEPS } from './landingContent'
+import { STEP_WINDOWS } from './StepWindows'
+import { useActiveWhenVisible } from './useActiveWhenVisible'
+
+export const STEP_AUTO_MS = 5000
+
+export type StepControl = (index: number) => void
+
+/**
+ * «Cómo funciona»: pasos en columna y la ventana del paso activo.
+ * Avanza sola cada cinco segundos mientras está en pantalla; en cuanto la
+ * persona elige un paso (aquí o desde «¿Qué necesitas resolver?») se queda
+ * quieta en ese paso.
+ */
+export function HowItWorks({ controlRef }: { controlRef: RefObject<StepControl | null> }) {
+  const sectionRef = useRef<HTMLElement>(null)
+  const active = useActiveWhenVisible(sectionRef)
+  const [step, setStep] = useState(0)
+  const [auto, setAuto] = useState(true)
+
+  const select = useCallback((index: number) => {
+    setStep(index)
+    setAuto(false)
+  }, [])
+
+  useEffect(() => {
+    controlRef.current = select
+    return () => { controlRef.current = null }
+  }, [controlRef, select])
+
+  useEffect(() => {
+    if (!auto || !active) return
+    const timer = window.setTimeout(() => setStep((value) => (value + 1) % STEPS.length), STEP_AUTO_MS)
+    return () => window.clearTimeout(timer)
+  }, [auto, active, step])
+
+  const Window = STEP_WINDOWS[step]
+
+  return (
+    <section ref={sectionRef} id="funciona" className="lp-dark lp-how-sec">
+      <div className="lp-wrap lp-sec lp-how-sec__inner">
+        <header className="lp-head lp-head--tight lp-reveal">
+          <p className="lp-eyebrow">Cómo funciona</p>
+          <h2 className="lp-h2">De la OT al informe, en cinco pasos</h2>
+          <p className="lp-lead">Así avanza una orden de trabajo dentro de TSM Core.</p>
+        </header>
+        <div className="lp-how">
+          <ol className="lp-how__list">
+            {STEPS.map((item, i) => {
+              const on = i === step
+              const state = on ? 'is-on' : i < step ? 'is-done' : ''
+              return (
+                <li key={item.name} className={state}>
+                  <button type="button" className="lp-how__btn" aria-pressed={on} aria-controls="lp-how-window" onClick={() => select(i)}>
+                    <span className="lp-how__node">{i < step ? '✓' : i + 1}</span>
+                    <span className="lp-how__name">{item.name}</span>
+                  </button>
+                  {on && (
+                    <div className="lp-how__detail lp-fade">
+                      <p>{item.text}</p>
+                      <ul>
+                        {item.bullets.map((bullet) => <li key={bullet}><CheckBox className="lp-checkbox--cyan" />{bullet}</li>)}
+                      </ul>
+                      {auto && (
+                        <span className="lp-how__timer" aria-hidden="true">
+                          <span key={`${step}-${active}`} className={`lp-fill${active ? '' : ' is-paused'}`} />
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </li>
+              )
+            })}
+          </ol>
+          <div id="lp-how-window" className="lp-how__window" role="region" aria-label={`Paso ${step + 1}: ${STEPS[step].name}`}>
+            <Window key={step} />
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
