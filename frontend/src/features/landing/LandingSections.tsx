@@ -1,6 +1,7 @@
 import { useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { LandingPhoto } from './LandingPhoto'
 import { REASONS } from './landingContent'
+import { useActiveWhenVisible } from './useActiveWhenVisible'
 import { Meter } from './StepWindows'
 import emblem from './media/emblema-104.webp'
 import miniChispas from './media/mini-chispas-160.webp?no-inline'
@@ -98,6 +99,8 @@ export function CompareSlider() {
   const [position, setPosition] = useState(50)
   const [touched, setTouched] = useState(false)
   const dragging = useRef(false)
+  // El vaivén automático sólo corre con el comparador en pantalla.
+  const visible = useActiveWhenVisible(stageRef)
 
   const moveTo = (clientX: number) => {
     const stage = stageRef.current
@@ -117,7 +120,7 @@ export function CompareSlider() {
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => { if (dragging.current) moveTo(event.clientX) }
   const stop = () => { dragging.current = false }
 
-  const sweep = touched ? '' : ' lp-sweep'
+  const sweep = touched || !visible ? '' : ' lp-sweep'
 
   return (
     <section id="comparar" className="lp-sec lp-soft">
@@ -187,9 +190,11 @@ export function CompareSlider() {
               </div>
             </div>
           </div>
-          <div className={`lp-cmp__line${sweep}`} style={{ left: `${position}%` }} aria-hidden="true" />
-          <div className={`lp-cmp__handle${sweep}`} style={{ left: `${position}%` }} aria-hidden="true">
-            <svg width="10" height="18" viewBox="0 0 10 18" aria-hidden="true"><path d="M3 2v14M7 2v14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+          <div className={`lp-cmp__rail${sweep}`} style={{ transform: `translateX(${position}%)` }} aria-hidden="true">
+            <div className="lp-cmp__line" />
+            <div className="lp-cmp__handle">
+              <svg width="10" height="18" viewBox="0 0 10 18" aria-hidden="true"><path d="M3 2v14M7 2v14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+            </div>
           </div>
           <input
             className="lp-sr-only"

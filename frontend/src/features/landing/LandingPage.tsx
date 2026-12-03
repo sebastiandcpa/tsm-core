@@ -1,11 +1,12 @@
 import '@fontsource-variable/inter/index.css'
 import '@fontsource-variable/plus-jakarta-sans/index.css'
-import { memo, useCallback, useEffect, useRef } from 'react'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { loginHref } from '../../shared/hosts'
 import { BenefitStrip, HeroDemo } from './HeroDemo'
 import { HowItWorks, type StepControl } from './HowItWorks'
 import { CompareSlider, WhyTabs } from './LandingSections'
 import { LandingPhoto } from './LandingPhoto'
+import { useInPageLinks } from './smoothScroll'
 import { ArrowRight } from './landingIcons'
 import { FAQS, MODULES, NEEDS, ROADMAP } from './landingContent'
 import emblem from './media/emblema-104.webp'
@@ -22,6 +23,42 @@ function Brand({ size }: { size: number }) {
   )
 }
 
+/**
+ * Encabezado fijo: transparente sobre la portada y blanco en cuanto se baja.
+ * Sólo este componente se vuelve a pintar al cambiar; el resto de la página no.
+ */
+function TopBar({ login }: { login: string }) {
+  const [solid, setSolid] = useState(false)
+  useEffect(() => {
+    let frame = 0
+    const update = () => {
+      frame = 0
+      setSolid(window.scrollY > 8)
+    }
+    const onScroll = () => { if (!frame) frame = window.requestAnimationFrame(update) }
+    update()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      window.cancelAnimationFrame(frame)
+    }
+  }, [])
+  return (
+    <header className={`lp-top${solid ? ' is-solid' : ''}`}>
+      <div className="lp-wrap lp-top__inner">
+        <a href="#inicio" className="lp-top__home" aria-label="TSM Core, inicio"><Brand size={52} /></a>
+        <nav aria-label="Secciones" className="lp-top__nav">
+          <a href="#funciona">Cómo funciona</a>
+          <a href="#porque">Por qué TSM Core</a>
+          <a href="#soluciones">Módulos</a>
+          <a href="#faq">Preguntas</a>
+        </nav>
+        <a className="lp-btn lp-btn--white lp-top__login" href={login}>Ingresar</a>
+      </div>
+    </header>
+  )
+}
+
 function Hero() {
   const login = loginHref()
   return (
@@ -30,18 +67,7 @@ function Hero() {
         <img className="lp-hero__photo" src={heroPhoto} srcSet={`${heroPhotoSmall} 720w, ${heroPhoto} 1200w`} sizes="100vw" alt="" aria-hidden="true" decoding="async" fetchPriority="low" />
         <div className="lp-hero__veil" aria-hidden="true" />
         <div className="lp-hero__halo" aria-hidden="true" />
-        <header className="lp-top">
-          <div className="lp-wrap lp-top__inner">
-            <a href="#inicio" className="lp-top__home" aria-label="TSM Core, inicio"><Brand size={52} /></a>
-            <nav aria-label="Secciones" className="lp-top__nav">
-              <a href="#funciona">Cómo funciona</a>
-              <a href="#porque">Por qué TSM Core</a>
-              <a href="#soluciones">Módulos</a>
-              <a href="#faq">Preguntas</a>
-            </nav>
-            <a className="lp-btn lp-btn--white lp-top__login" href={login}>Ingresar</a>
-          </div>
-        </header>
+        <TopBar login={login} />
         <section id="inicio" className="lp-hero__grid">
           <div className="lp-hero__copy">
             <h1 className="lp-rise lp-d2">Controla tu planta <span className="lp-grad">orden por orden</span>.</h1>
@@ -94,6 +120,7 @@ const Modules = memo(function Modules() {
         <header className="lp-head lp-reveal">
           <p className="lp-eyebrow">Módulos</p>
           <h2 className="lp-h2">Todo el flujo de la OT en un solo MES</h2>
+          <p className="lp-lead">Cada módulo trabaja sobre la misma orden de trabajo: lo que se registra en uno ya está en los demás.</p>
         </header>
         <div className="lp-modules">
           {MODULES.map((module) => (
@@ -169,9 +196,12 @@ function Footer() {
 export default function LandingPage() {
   const stepControl = useRef<StepControl | null>(null)
   const pickStep = useCallback((step: number) => stepControl.current?.(step), [])
+  const rootRef = useRef<HTMLDivElement>(null)
+  useInPageLinks(rootRef)
 
   // Mientras la landing está montada la página se desplaza con el documento
-  // (no con `body`, como en la aplicación) y los enlaces internos son suaves.
+  // (no con `body`, como en la aplicación); los enlaces internos bajan con
+  // useInPageLinks, sin dejar el `#sección` en la URL.
   useEffect(() => {
     const root = document.documentElement
     root.classList.add('lp-page')
@@ -179,7 +209,7 @@ export default function LandingPage() {
   }, [])
 
   return (
-    <div className="lp">
+    <div className="lp" ref={rootRef}>
       <Hero />
       <main>
         <Needs onPickStep={pickStep} />

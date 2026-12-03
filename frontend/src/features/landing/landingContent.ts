@@ -84,4 +84,10 @@ export const FAQS: [string, string][] = [
   ['¿Necesito instalar algo?', 'No. Se usa desde el navegador con tu usuario; no hay programas que instalar en cada equipo.'],
   ['¿Cada persona ve todo?', 'No. Cada usuario entra con su cuenta y su rol: producción, almacén, oficina o administración ven y editan solo lo que les corresponde.'],
   ['¿Y las OT que ya están en marcha?', 'Registras el avance que ya tienen y desde ahí el sistema sigue. No inventa fechas ni registros pasados.'],
+  ['¿Sirve desde el celular o la tablet?', 'Sí. Se abre en el navegador del equipo y las pantallas de planta se acomodan a pantallas pequeñas, para registrar donde se trabaja.'],
+  ['¿Puedo seguir usando mi Excel de packing list?', 'Sí. Lo subes tal como lo tienes y, antes de guardarlo, ves qué piezas se reconocieron y qué falta corregir.'],
+  ['¿Y si el cliente cambia el packing list?', 'Subes la nueva versión como otra revisión. La anterior no se borra y lo ya avanzado conserva su historial.'],
+  ['¿En qué formato salen los informes?', 'Los informes de la OT y el fotográfico se generan en PDF; la asistencia y el tareo se descargan en Excel.'],
+  ['¿Dónde guardo planos y documentos?', 'En su OT: PDF, Word, Excel, planos DWG o DXF y fotos quedan junto a la orden a la que pertenecen.'],
+  ['¿Y si alguien olvida su contraseña?', 'La pide desde la pantalla de acceso con «¿Olvidaste tu contraseña?» y un administrador se la restablece.'],
 ]

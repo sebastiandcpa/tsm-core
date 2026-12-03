@@ -16,7 +16,10 @@ export type StepControl = (index: number) => void
  */
 export function HowItWorks({ controlRef }: { controlRef: RefObject<StepControl | null> }) {
   const sectionRef = useRef<HTMLElement>(null)
-  const active = useActiveWhenVisible(sectionRef)
+  // Cada paso mide distinto: si avanzara con la sección apenas asomando
+  // (p. ej. detrás del encabezado al mirar la sección siguiente), su cambio
+  // de alto movería lo que se está leyendo. Sólo avanza con un tercio a la vista.
+  const active = useActiveWhenVisible(sectionRef, 1 / 3)
   const [step, setStep] = useState(0)
   const [auto, setAuto] = useState(true)
 

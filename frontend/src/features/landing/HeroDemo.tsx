@@ -64,8 +64,10 @@ export function HeroDemo() {
     let frame = 0
     const step = () => {
       const now = performance.now()
-      const count = Math.min(1, Math.max(0, (now - cycleStart.current - DEMO_COUNT_DELAY_MS) / DEMO_COUNT_MS))
-      const mix = Math.min(1, Math.max(0, (now - tickStart.current) / DEMO_MIX_MS))
+      // En escalones de 1/24: los números se ven igual de fluidos y React
+      // vuelve a pintar el demo unas 15–25 veces por segundo, no en cada cuadro.
+      const count = Math.round(Math.min(1, Math.max(0, (now - cycleStart.current - DEMO_COUNT_DELAY_MS) / DEMO_COUNT_MS)) * 24) / 24
+      const mix = Math.round(Math.min(1, Math.max(0, (now - tickStart.current) / DEMO_MIX_MS)) * 24) / 24
       setProgress((last) => (last.count === count && last.mix === mix ? last : { count, mix }))
       if (count < 1 || mix < 1) frame = window.requestAnimationFrame(step)
     }

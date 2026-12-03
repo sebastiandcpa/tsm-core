@@ -12,14 +12,16 @@
 /*
  * En pantallas de hasta 1200 px la aplicación desplaza `body` (ver
  * styles/tokens.css). En la landing el que se desplaza es el documento: así
- * el celular esconde la barra de direcciones al bajar y funciona el
- * desplazamiento suave de los enlaces internos.
+ * el celular esconde la barra de direcciones al bajar y los enlaces internos
+ * (smoothScroll.ts) pueden animar window.scrollTo. Sin `scroll-behavior:
+ * smooth`: chocaría con esa animación cuadro a cuadro.
  */
-html.lp-page { scroll-behavior: smooth; }
 html.lp-page, html.lp-page body, html.lp-page #root { height: auto; }
 html.lp-page body { overflow-x: clip; overflow-y: visible; }
 
 .lp {
+  /* Alto del encabezado fijo: la portada lo reserva y los saltos a secciones lo descuentan. */
+  --lp-top-h: 81px;
   --lp-ink: #0b1730;
   --lp-text: #4b5a72;
   --lp-muted: #5b6b82;
@@ -47,7 +49,11 @@ html.lp-page body { overflow-x: clip; overflow-y: visible; }
 .lp img { display: block; max-width: 100%; }
 .lp a { color: var(--lp-blue); }
 .lp table { border-collapse: collapse; }
-.lp section[id] { scroll-margin-top: 12px; }
+.lp section[id] { scroll-margin-top: calc(var(--lp-top-h) + 12px); }
+/* Las secciones del menú llenan al menos la pantalla bajo el encabezado, con
+   su contenido centrado: al saltar a una no asoma ninguna otra. */
+.lp :is(#funciona, #porque, #soluciones, #faq) { min-height: calc(100vh - var(--lp-top-h)); min-height: calc(100svh - var(--lp-top-h)); display: flex; flex-direction: column; justify-content: center; }
+.lp section[id]:focus { outline: none; }
 
 .lp-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
@@ -106,24 +112,27 @@ html.lp-page body { overflow-x: clip; overflow-y: visible; }
 @keyframes lp-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 @keyframes lp-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes lp-toast { 0% { opacity: 0; transform: translateY(8px); } 18%, 100% { opacity: 1; transform: none; } }
-@keyframes lp-pulse { 0% { box-shadow: 0 0 0 0 rgba(22, 163, 106, .6); } 100% { box-shadow: 0 0 0 10px rgba(22, 163, 106, 0); } }
+@keyframes lp-pulse { from { transform: scale(1); opacity: .6; } to { transform: scale(2.25); opacity: 0; } }
 @keyframes lp-flash { 0% { box-shadow: 0 0 0 0 rgba(30, 79, 163, .55); transform: scale(1.2); } 100% { box-shadow: 0 0 0 8px rgba(30, 79, 163, 0); transform: none; } }
 @keyframes lp-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes lp-dash { to { background-position: 48px 0; } }
 @keyframes lp-kenburns { from { transform: scale(1.04) translateX(0); } to { transform: scale(1.14) translateX(-2%); } }
 @keyframes lp-drift { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-40px, 30px); } }
 @keyframes lp-sweep-clip { 0%, 100% { clip-path: inset(0 0 0 70%); } 50% { clip-path: inset(0 0 0 30%); } }
-@keyframes lp-sweep-left { 0%, 100% { left: 70%; } 50% { left: 30%; } }
+@keyframes lp-sweep-rail { 0%, 100% { transform: translateX(70%); } 50% { transform: translateX(30%); } }
 
 .lp-rise { animation: lp-up .9s cubic-bezier(.2, .7, .2, 1) both; }
 .lp-d1 { animation-delay: .08s; } .lp-d2 { animation-delay: .2s; } .lp-d3 { animation-delay: .34s; } .lp-d4 { animation-delay: .5s; } .lp-d5 { animation-delay: .7s; }
 .lp-fade { animation: lp-fade .55s ease both; }
-.lp-bob { animation: lp-bob 6s ease-in-out infinite; }
-.lp-float { animation: lp-float 8s ease-in-out 1.2s infinite; }
+/* Capa propia: el vaivén se mueve en la GPU sin volver a pintar las sombras grandes. */
+.lp-bob { animation: lp-bob 6s ease-in-out infinite; will-change: transform; }
+.lp-float { animation: lp-float 8s ease-in-out 1.2s infinite; will-change: transform; }
 .lp-toast { animation: lp-toast 3.4s ease both; }
 .lp-flash { display: inline-block; border-radius: 4px; animation: lp-flash .9s ease-out; }
 .lp-flash--slow { animation-duration: 1.4s; animation-delay: .6s; }
-.lp-live { width: 8px; height: 8px; border-radius: 50%; background: #16a36a; flex: none; animation: lp-pulse 1.8s ease-out infinite; }
+/* El aro crece con transform/opacity: animar box-shadow repinta en cada cuadro. */
+.lp-live { position: relative; width: 8px; height: 8px; border-radius: 50%; background: #16a36a; flex: none; }
+.lp-live::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: rgba(22, 163, 106, .55); animation: lp-pulse 1.8s ease-out infinite; will-change: transform, opacity; }
 /* `translate` y no `transform`: así no choca con la animación de aparición. */
 .lp-lift { transition: translate .28s ease, box-shadow .28s ease, border-color .28s ease; }
 .lp-lift:hover { translate: 0 -5px; box-shadow: 0 22px 44px rgba(11, 23, 48, .12); border-color: #bcd3f5; }
@@ -138,13 +147,20 @@ html.lp-page body { overflow-x: clip; overflow-y: visible; }
 
 /* ---------- Portada */
 .lp-fold { min-height: min(100vh, 1000px); min-height: min(100svh, 1000px); display: flex; flex-direction: column; }
-.lp-hero { flex: 1; position: relative; overflow: hidden; display: flex; flex-direction: column; color: #ffffff; background: radial-gradient(900px 520px at 85% -10%, rgba(94, 214, 255, .26), transparent 60%), radial-gradient(700px 480px at -5% 110%, rgba(43, 127, 224, .35), transparent 60%), linear-gradient(160deg, var(--lp-navy) 0%, var(--lp-navy-2) 55%, #103276 100%); }
+.lp-hero { flex: 1; position: relative; overflow: hidden; display: flex; flex-direction: column; padding-top: var(--lp-top-h); color: #ffffff; background: radial-gradient(900px 520px at 85% -10%, rgba(94, 214, 255, .26), transparent 60%), radial-gradient(700px 480px at -5% 110%, rgba(43, 127, 224, .35), transparent 60%), linear-gradient(160deg, var(--lp-navy) 0%, var(--lp-navy-2) 55%, #103276 100%); }
 .lp-hero__photo { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: center 30%; animation: lp-kenburns 24s ease-in-out infinite alternate; will-change: transform; }
 .lp-hero__veil { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(6, 22, 52, .97) 0%, rgba(6, 22, 52, .9) 42%, rgba(9, 30, 74, .72) 70%, rgba(12, 40, 96, .62) 100%); }
-.lp-hero__halo { position: absolute; right: -120px; top: -160px; width: 620px; height: 620px; border-radius: 50%; background: radial-gradient(closest-side, rgba(94, 214, 255, .22), transparent); pointer-events: none; animation: lp-drift 14s ease-in-out infinite; }
+.lp-hero__halo { position: absolute; right: -120px; top: -160px; width: 620px; height: 620px; border-radius: 50%; background: radial-gradient(closest-side, rgba(94, 214, 255, .22), transparent); pointer-events: none; animation: lp-drift 14s ease-in-out infinite; will-change: transform; }
 
-.lp-top { position: relative; border-bottom: 1px solid rgba(255, 255, 255, .14); }
-.lp-top__inner { padding-top: 14px; padding-bottom: 14px; display: flex; align-items: center; gap: 20px; }
+/* Encabezado fijo: siempre a la vista. Sobre la portada es transparente; al
+   bajar se vuelve blanco con texto oscuro. La portada reserva su altura. */
+.lp-top { position: fixed; z-index: 40; top: 0; left: 0; right: 0; height: var(--lp-top-h); box-sizing: border-box; border-bottom: 1px solid rgba(255, 255, 255, .14); color: #ffffff; transition: background-color .25s ease, border-color .25s ease, box-shadow .25s ease, color .25s ease; }
+.lp-top__inner { height: 100%; display: flex; align-items: center; gap: 20px; }
+.lp-top.is-solid { background: #ffffff; color: var(--lp-ink); border-bottom-color: #e4eaf2; box-shadow: 0 6px 20px rgba(11, 23, 48, .08); }
+.lp .lp-top.is-solid .lp-top__home, .lp .lp-top.is-solid .lp-top__nav a { color: var(--lp-ink); }
+.lp .lp-top.is-solid .lp-top__nav a:hover { background: #eef3fa; }
+.lp-top.is-solid .lp-brand__label { border-left-color: #d6dfeb; }
+.lp .lp-top.is-solid .lp-top__login { background: var(--lp-blue); color: #ffffff; }
 .lp .lp-top__home { color: #ffffff; text-decoration: none; }
 .lp-brand { display: flex; align-items: center; gap: 12px; }
 .lp-brand__label { font-size: 12px; font-weight: 600; line-height: 1.3; opacity: .8; border-left: 1px solid rgba(255, 255, 255, .14); padding-left: 12px; }
@@ -159,7 +175,7 @@ html.lp-page body { overflow-x: clip; overflow-y: visible; }
 .lp-hero__ctas { display: flex; gap: 14px; flex-wrap: wrap; }
 
 .lp-demo { position: relative; width: 100%; max-width: 660px; justify-self: end; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr); gap: 14px; align-items: stretch; color: var(--lp-ink); }
-.lp-demo__glow { position: absolute; inset: 40px 20px 0 40px; background: radial-gradient(closest-side, rgba(94, 214, 255, .45), transparent); filter: blur(30px); }
+.lp-demo__glow { position: absolute; inset: 40px 20px 0 40px; background: radial-gradient(closest-side, rgba(94, 214, 255, .4), rgba(94, 214, 255, .12) 60%, transparent); }
 .lp-demo__app { position: relative; grid-column: 1 / -1; background: #ffffff; border-radius: 12px; box-shadow: 0 40px 80px rgba(2, 8, 30, .38); overflow: hidden; border: 1px solid rgba(255, 255, 255, .6); }
 .lp-demo__body { display: flex; }
 .lp-demo__side { width: 116px; flex: none; border-right: 1px solid #eef2f7; padding: 10px 8px; display: flex; flex-direction: column; gap: 1px; font-size: 11px; background: #fafbfd; color: var(--lp-text); }
@@ -302,8 +318,9 @@ html.lp-page body { overflow-x: clip; overflow-y: visible; }
 .lp-why__copy h3 { font-family: var(--lp-head-font); font-size: 28px; font-weight: 800; letter-spacing: -.02em; }
 .lp-why__claim { font-size: 18px; font-weight: 600; color: var(--lp-blue); }
 .lp-why__text { font-size: 16.5px; line-height: 1.65; color: var(--lp-text); }
-.lp-why__visual { position: relative; min-height: 360px; }
-.lp-why__photo { position: absolute; right: 0; top: 0; width: 64%; height: 360px; object-fit: cover; border-radius: 10px; box-shadow: 0 24px 50px rgba(11, 23, 48, .18); background: #dfe6f0; }
+/* La foto crece con la altura de la pantalla para que los monitores grandes no queden vacíos. */
+.lp-why__visual { position: relative; min-height: clamp(360px, 44vh, 460px); }
+.lp-why__photo { position: absolute; right: 0; top: 0; width: 64%; object-fit: cover; border-radius: 10px; box-shadow: 0 24px 50px rgba(11, 23, 48, .18); background: #dfe6f0; height: clamp(360px, 44vh, 460px); }
 .lp-why__card { position: absolute; left: 0; bottom: 24px; width: 56%; background: #ffffff; border-radius: 12px; box-shadow: 0 24px 48px rgba(11, 23, 48, .18); padding: 18px; display: flex; flex-direction: column; gap: 8px; }
 .lp-why__card-title { font-size: 12px; font-weight: 700; color: var(--lp-muted); }
 .lp-why__row { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; padding: 8px 10px; background: var(--lp-soft); border-radius: 8px; }
@@ -349,14 +366,16 @@ html.lp-page body { overflow-x: clip; overflow-y: visible; }
 .lp-cmp__thumbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 7px; }
 .lp-cmp__thumbs img { width: 100%; height: 46px; object-fit: cover; border-radius: 4px; background: #e4eaf2; }
 .lp-cmp__ready { background: var(--lp-blue); color: #ffffff; border-radius: 6px; padding: 9px 11px; display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 700; }
-.lp-cmp__line { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--lp-blue); pointer-events: none; }
-.lp-cmp__handle { position: absolute; top: 50%; width: 22px; height: 56px; margin: -28px 0 0 -11px; border-radius: 5px; background: #ffffff; border: 2px solid var(--lp-blue); color: var(--lp-blue); display: grid; place-items: center; box-shadow: 0 6px 16px rgba(11, 23, 48, .25); pointer-events: none; }
+/* Riel a lo ancho del comparador: se mueve con transform (no con `left`, que recalcula el diseño). */
+.lp-cmp__rail { position: absolute; inset: 0; pointer-events: none; will-change: transform; }
+.lp-cmp__line { position: absolute; left: 0; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--lp-blue); pointer-events: none; }
+.lp-cmp__handle { position: absolute; left: 0; top: 50%; width: 22px; height: 56px; margin: -28px 0 0 -11px; border-radius: 5px; background: #ffffff; border: 2px solid var(--lp-blue); color: var(--lp-blue); display: grid; place-items: center; box-shadow: 0 6px 16px rgba(11, 23, 48, .25); pointer-events: none; }
 .lp-cmp__after.lp-sweep { animation: lp-sweep-clip 7s ease-in-out infinite; }
-.lp-cmp__line.lp-sweep, .lp-cmp__handle.lp-sweep { animation: lp-sweep-left 7s ease-in-out infinite; }
+.lp-cmp__rail.lp-sweep { animation: lp-sweep-rail 7s ease-in-out infinite; }
 
 /* ---------- Módulos */
 .lp-modules { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 14px; }
-.lp-module { position: relative; height: 360px; border-radius: 12px; overflow: hidden; background: var(--lp-navy); border: 1px solid transparent; color: #ffffff; }
+.lp-module { position: relative; height: clamp(340px, 48vh, 480px); border-radius: 12px; overflow: hidden; background: var(--lp-navy); border: 1px solid transparent; color: #ffffff; }
 .lp-module__photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity .5s ease, transform .8s cubic-bezier(.2, .7, .2, 1); }
 .lp-module:hover .lp-module__photo { transform: scale(1.07); }
 .lp-module__veil { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(6, 22, 52, .25) 0%, rgba(6, 22, 52, .35) 40%, rgba(6, 22, 52, .82) 68%, rgba(6, 22, 52, .96) 100%); }
@@ -377,7 +396,8 @@ html.lp-page body { overflow-x: clip; overflow-y: visible; }
 .lp-road__card p { font-size: 16px; line-height: 1.6; color: var(--lp-text); }
 
 /* ---------- Preguntas */
-.lp-faq { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; }
+/* Tres columnas parejas (3 × 3) en escritorio, dos en tablet y una en celular. */
+.lp-faq { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .lp-faq__item { border: 1px solid var(--lp-line); border-radius: 12px; padding: 20px 22px; background: #ffffff; display: flex; flex-direction: column; gap: 8px; }
 .lp-faq__item h3 { font-family: var(--lp-head-font); font-size: 17px; font-weight: 800; }
 .lp-faq__item p { font-size: 14.5px; line-height: 1.6; color: var(--lp-text); }
@@ -417,6 +437,7 @@ html.lp-page body { overflow-x: clip; overflow-y: visible; }
   .lp-how__list { max-width: none; }
   .lp-why { padding: 28px; gap: 28px; }
   .lp-modules { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .lp-faq { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lp-module { height: 280px; }
   /* En tablet la tabla del comparador no cabe junto al menú lateral. */
   .lp-cmp__app { left: 3%; right: 3%; grid-template-columns: minmax(0, 1fr); }
@@ -431,7 +452,7 @@ html.lp-page body { overflow-x: clip; overflow-y: visible; }
   .lp-sec { padding-top: 52px; padding-bottom: 52px; }
   .lp-h2 { font-size: 27px; }
   .lp-brand__label { display: none; }
-  .lp-top__inner { padding-top: 10px; padding-bottom: 10px; }
+  .lp { --lp-top-h: 65px; }
   .lp-top__home img { width: 44px; height: 44px; }
   .lp-hero__grid { padding: 24px 16px 32px; gap: 32px; }
   .lp-hero__copy { gap: 20px; }
@@ -467,6 +488,7 @@ html.lp-page body { overflow-x: clip; overflow-y: visible; }
   .lp-cmp__main { grid-template-columns: minmax(0, 1fr); padding: 12px; }
   .lp-cmp__title { flex-wrap: wrap; }
   .lp-modules { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .lp-faq { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .lp-module { height: 220px; }
   .lp-module__text h3 { font-size: 15.5px; }
   .lp-module__text span { font-size: 12.5px; }
@@ -480,4 +502,26 @@ html.lp-page body { overflow-x: clip; overflow-y: visible; }
   .lp-demo__main { padding: 10px; }
   .lp-demo__table { font-size: 10px; }
   .lp-demo__table th, .lp-demo__table td { padding-left: 2px; padding-right: 2px; }
+}
+
+/* ---------- Laptops de poca altura (escalado de Windows al 125–150 %, 768 px o menos)
+   Cada sección del menú debe caber entera bajo el encabezado: se acortan
+   rellenos, títulos y las piezas más altas, sin tocar celulares ni tablets. */
+@media (min-width: 901px) and (max-height: 820px) {
+  .lp-sec { padding-top: 48px; padding-bottom: 48px; }
+  .lp-sec--compact { padding-top: 40px; padding-bottom: 40px; }
+  .lp-how-sec__inner { padding-top: 28px; padding-bottom: 28px; gap: 18px; }
+  .lp-head { margin-bottom: 26px; gap: 8px; }
+  .lp-head--tight { margin-bottom: 0; }
+  .lp-head--faq { margin-bottom: 20px; }
+  .lp-h2 { font-size: 34px; }
+  .lp-lead { font-size: 16px; }
+  .lp-stack { gap: 20px; }
+  .lp-why { padding: 28px 36px; gap: 32px; }
+  .lp-why__visual { min-height: 300px; }
+  .lp-why__photo { height: 300px; }
+  .lp-module { height: clamp(260px, 44vh, 340px); }
+  .lp-how__window { zoom: .86; }
+  .lp-cmp { height: 380px; }
+  .lp-faq__item { padding: 16px 20px; }
 }

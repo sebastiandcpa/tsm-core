@@ -8,17 +8,23 @@ import { useEffect, useState, type RefObject } from 'react'
  * sección fuera de la pantalla. Sin `IntersectionObserver` (navegadores
  * antiguos, jsdom) se considera siempre visible.
  */
-export function useActiveWhenVisible(ref: RefObject<Element | null>): boolean {
+/**
+ * `minRatio`: fracción del elemento que debe verse para contar como «en
+ * pantalla». Con 0 basta un píxel (y un margen de 120 px para arrancar antes).
+ */
+export function useActiveWhenVisible(ref: RefObject<Element | null>, minRatio = 0): boolean {
   const [onScreen, setOnScreen] = useState(true)
   const [pageVisible, setPageVisible] = useState(() => typeof document === 'undefined' || document.visibilityState !== 'hidden')
 
   useEffect(() => {
     const element = ref.current
     if (!element || typeof IntersectionObserver === 'undefined') return
-    const observer = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting), { rootMargin: '120px 0px' })
+    const observer = minRatio > 0
+      ? new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting && entry.intersectionRatio >= minRatio), { threshold: [0, minRatio] })
+      : new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting), { rootMargin: '120px 0px' })
     observer.observe(element)
     return () => observer.disconnect()
-  }, [ref])
+  }, [ref, minRatio])
 
   useEffect(() => {
     const update = () => setPageVisible(document.visibilityState !== 'hidden')
