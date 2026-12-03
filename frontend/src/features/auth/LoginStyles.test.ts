@@ -7,17 +7,18 @@ import { describe, expect, it } from 'vitest'
 describe('login responsive contract', () => {
   const css = readFileSync(resolve(process.cwd(), 'src/features/auth/login.css'), 'utf8')
 
-  it('uses a centered, light-only viewport', () => {
-    expect(css).toContain('min-height: 100dvh')
+  it('fills the document with the centered dark palette from the landing page', () => {
+    expect(css).toContain('min-height: 100%')
+    expect(css).not.toContain('100dvh')
     expect(css).toContain('place-items: center')
-    expect(css).toContain('color-scheme: light')
-    expect(css).toContain('--tsm-bg-surface: #ffffff')
+    expect(css).toContain('color-scheme: dark')
+    expect(css).toContain('--login-navy: #061634')
   })
 
   it('adapts the single-column form on mobile', () => {
     const mobile = css.slice(css.indexOf('@media (max-width: 56.25rem)'), css.indexOf('@media (max-width: 40rem)'))
     expect(mobile).toContain('grid-template-columns: minmax(0, 1fr)')
-    expect(mobile).toContain('.login-card.is-sign-in { width: min(100%, 25rem); }')
+    expect(mobile).toContain('.login-scene { display: none; }')
   })
 
   it('leaves the form on the canvas instead of framing it', () => {
@@ -27,12 +28,12 @@ describe('login responsive contract', () => {
     expect(card).not.toContain('border-radius')
   })
 
-  it('pins the whole document to light while the login is mounted', () => {
+  it('applies the canvas color to the whole document while the login is mounted', () => {
     expect(css).toContain("html[data-surface='login']")
   })
 
   it('keeps fields at 16px and 44px targets on every pointer', () => {
-    const field = css.slice(css.indexOf('.login-input-wrap input {'), css.indexOf('.login-input-wrap input:focus-visible'))
+    const field = css.slice(css.indexOf('.login-input-wrap input,'), css.indexOf('.login-input-wrap input:focus-visible'))
     expect(field).toContain('height: 3rem')
     expect(field).toContain('font-size: 1rem')
     const touch = css.slice(css.indexOf('@media (pointer: coarse)'))
@@ -47,6 +48,8 @@ describe('login responsive contract', () => {
   it('draws a visible focus ring around the rounded submit button', () => {
     const button = css.slice(css.indexOf('.login-submit {'), css.indexOf('.login-submit:focus-visible {'))
     expect(button).toContain('border-radius: 8px')
+    expect(button).toContain('background: var(--tsm-brand-solid)')
+    expect(css).toContain('--tsm-brand-solid: #ffffff')
     expect(button).not.toContain('clip-path')
     expect(css).toContain('outline-offset: 3px')
   })

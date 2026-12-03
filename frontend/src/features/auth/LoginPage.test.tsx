@@ -29,21 +29,15 @@ describe('LoginPage', () => {
     expect(screen.queryByRole('link', { name: 'Volver al inicio' })).toBeNull()
   })
 
-  it('uses a focused light TSM Core login composition', () => {
-    const { container } = render(<LoginPage onLoginSuccess={vi.fn()} />)
+  it('shows only the emblem as the brand on the login screen', () => {
+    render(<LoginPage onLoginSuccess={vi.fn()} />)
 
     expect(screen.getByRole('heading', { name: /^Buen(os días|as tardes|as noches)$/ })).toBeTruthy()
-    expect(container.querySelector('.login-brand p')?.textContent).toBe('Manufacturing Execution System')
-    expect(screen.queryByText('Del documento de origen al avance de planta.')).toBeNull()
-    expect(screen.queryByText('Acceso restringido a personal autorizado')).toBeNull()
-    expect(screen.queryByRole('button', { name: /Cambiar a tema/ })).toBeNull()
-    const mark = screen.getByRole('img', { name: 'TSM Core, Manufacturing Execution System' })
-    expect(mark.querySelectorAll('img.login-brand__logo')).toHaveLength(1)
-    expect(mark.querySelector('img')?.getAttribute('aria-hidden')).toBe('true')
-    expect(mark.querySelector('img')?.getAttribute('src')).toContain('emblema-104.webp')
-    expect(mark.querySelector('.login-brand__name')?.textContent).toBe('TSM Core')
-    expect(container.querySelector('.login-brand')).toBeTruthy()
-    expect(container.querySelector('.login-card')).toBeTruthy()
+    const emblem = screen.getByRole('img', { name: 'TSM Core' })
+    expect(emblem.getAttribute('src')).toContain('emblema-104.webp')
+    expect(screen.queryByText('TSM Core')).toBeNull()
+    expect(screen.queryByText('Manufacturing Execution System')).toBeNull()
+    expect(screen.queryByText(/© .*TSM Core/)).toBeNull()
   })
 
   it('greets by the local hour with the date of today', () => {
@@ -240,17 +234,10 @@ describe('LoginPage', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
   })
 
-  it('keeps the assembly scene still until the viewer asks for motion', async () => {
-    window.localStorage.removeItem('tsm.loginMotion')
-    const user = userEvent.setup()
+  it('keeps the plant illustration decorative and without motion controls', () => {
     const { container } = render(<LoginPage onLoginSuccess={vi.fn()} />)
-    const scene = container.querySelector('.login-art') as SVGElement
-    expect(scene.classList.contains('is-animated')).toBe(false)
-
-    await user.click(screen.getByRole('button', { name: 'Animar' }))
-    expect(scene.classList.contains('is-animated')).toBe(true)
-    expect(screen.getByRole('button', { name: 'Pausar' }).getAttribute('aria-pressed')).toBe('true')
-    expect(window.localStorage.getItem('tsm.loginMotion')).toBe('on')
+    expect(container.querySelector('.login-art')?.getAttribute('aria-hidden')).toBe('true')
+    expect(screen.queryByRole('button', { name: /Animar|Pausar/ })).toBeNull()
   })
 
   it('renders the forced password change state', () => {

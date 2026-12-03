@@ -1,17 +1,16 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 
 /*
  * Escena de planta del panel azul del ingreso: torre en montaje con dos
  * soldadores, grúa torre que traslada una viga, tramo de torre sobre
- * caballetes con un esmerilador y perfiles apilados. Todo es SVG animado con
- * CSS (transform y opacity); no hay temporizadores.
+ * caballetes con un esmerilador y perfiles apilados. La escena se asienta
+ * tras un breve movimiento de la grúa y las chispas.
  *
  * El viewBox encuadra sólo la escena y el SVG se ajusta al panel sin recortar
  * (meet). El cielo, el piso y la nave se extienden fuera del viewBox, con
  * overflow visible, para que el fondo llene el panel en cualquier proporción.
  */
 
-const MOTION_KEY = 'tsm.loginMotion'
 const RED = '#c4382f'
 const RED_BACK = '#8a2923'
 const WHITE = '#e3e9ed'
@@ -241,34 +240,10 @@ function SteelStock() {
   </g>
 }
 
-function readMotionPreference() {
-  try {
-    return window.localStorage.getItem(MOTION_KEY) === 'on'
-  } catch {
-    return false
-  }
-}
-
 export function LoginArtwork() {
-  const [animated, setAnimated] = useState(false)
-
-  useEffect(() => { setAnimated(readMotionPreference()) }, [])
-
-  const toggle = () => {
-    setAnimated((current) => {
-      const next = !current
-      try {
-        window.localStorage.setItem(MOTION_KEY, next ? 'on' : 'off')
-      } catch {
-        // The control still works when storage is unavailable.
-      }
-      return next
-    })
-  }
-
-  return <>
+  return (
     <svg
-      className={`login-art${animated ? ' is-animated' : ''}`}
+      className="login-art"
       viewBox="0 118 800 732"
       preserveAspectRatio="xMidYMax meet"
       aria-hidden="true"
@@ -278,7 +253,7 @@ export function LoginArtwork() {
         <linearGradient id="login-art-sky" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="-260" y2="800">
           <stop offset="0" stopColor="#061634" />
           <stop offset=".6" stopColor="#0a2152" />
-          <stop offset=".8" stopColor="#123a80" />
+          <stop offset=".8" stopColor="#103276" />
         </linearGradient>
         <radialGradient id="login-art-horizon" cx=".5" cy=".5" r=".5">
           <stop offset="0" stopColor="#5ed6ff" stopOpacity=".32" />
@@ -339,18 +314,5 @@ export function LoginArtwork() {
       <circle className="login-art__glow login-art__glow--grind" cx={GRIND.x} cy={GRIND.y} r="20" fill="url(#login-art-grind)" />
       <Sparks origin={GRIND} sparks={GRIND_SPARKS} className="login-art__sparks login-art__sparks--grind" fill="#ffe2a0" />
     </svg>
-    <button
-      type="button"
-      className="login-art-toggle"
-      onClick={toggle}
-      aria-pressed={animated}
-    >
-      <svg viewBox="0 0 16 16" aria-hidden="true">
-        {animated
-          ? <path d="M5 3.5v9M11 3.5v9" />
-          : <path d="M5.5 3.2v9.6l7-4.8z" />}
-      </svg>
-      {animated ? 'Pausar' : 'Animar'}
-    </button>
-  </>
+  )
 }

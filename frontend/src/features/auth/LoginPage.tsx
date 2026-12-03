@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type Ref } from 'react'
 import '@fontsource-variable/inter/index.css'
 import '@fontsource-variable/plus-jakarta-sans/index.css'
-import '@fontsource/figtree/latin-800.css'
 import emblem from '../landing/media/emblema-104.webp'
 import { ApiClientError } from '../../shared/api/client'
 import { Icon } from '../../shared/ui/Icon'
@@ -434,27 +433,18 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
 
   return <main className="login-page">
     <section className="login-content" aria-labelledby="login-title" inert={mode === 'reset'}>
+      <header className="login-masthead">
+        <img src={emblem} alt="TSM Core" className="login-brand__logo" width={52} height={52} />
+        {showLogin && <a className="login-home-link" href={landingHref()}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
+          Volver al inicio
+        </a>}
+      </header>
+
       <div className="login-shell">
-        <aside className="login-brand">
-          <LoginArtwork />
-          <div className="login-brand__identity" role="img" aria-label="TSM Core, Manufacturing Execution System">
-            <span className="login-brand__emblem">
-              <img src={emblem} alt="" aria-hidden="true" className="login-brand__logo" width={52} height={52} />
-            </span>
-            <div className="login-brand__text">
-              <span className="login-brand__name">TSM Core</span>
-              <p>Manufacturing Execution System</p>
-            </div>
-          </div>
-          <span className="login-brand__legal">© 2026 TSM Core</span>
-        </aside>
+        <div className="login-scene" aria-hidden="true"><LoginArtwork /></div>
 
         <div className="login-panel">
-          {showLogin && <a className="login-home-link" href={landingHref()}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
-            Volver al inicio
-          </a>}
-
           <div className={`login-card${showLogin ? ' is-sign-in' : ''}`}>
             <header className="login-header">
               {showLogin ? <ShiftGreeting /> : <h1 id="login-title">{HEADINGS[mode]?.title}</h1>}
