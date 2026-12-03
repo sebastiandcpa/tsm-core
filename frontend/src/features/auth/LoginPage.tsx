@@ -434,11 +434,13 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
   return <main className="login-page">
     <section className="login-content" aria-labelledby="login-title" inert={mode === 'reset'}>
       <header className="login-masthead">
-        <img src={emblem} alt="TSM Core" className="login-brand__logo" width={52} height={52} />
-        {showLogin && <a className="login-home-link" href={landingHref()}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
-          Volver al inicio
-        </a>}
+        <div className="login-masthead__inner">
+          <img src={emblem} alt="TSM Core" className="login-brand__logo" width={52} height={52} />
+          {showLogin && <a className="login-home-link" href={landingHref()}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
+            Volver al inicio
+          </a>}
+        </div>
       </header>
 
       <div className="login-shell">

@@ -21,6 +21,21 @@ test('sin sesión, una pantalla interna lleva al login', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Ingresar' })).toBeVisible()
 })
 
+test('el login llena la pantalla con el tamaño de texto pequeño', async ({ page }) => {
+  await page.goto('/login')
+  await expect(page.getByRole('button', { name: 'Ingresar' })).toBeVisible()
+  await page.locator('html').evaluate((root) => { root.dataset.textSize = 'small' })
+
+  const panel = page.locator('.login-panel')
+  for (const viewport of [{ width: 1484, height: 678 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport)
+    await expect.poll(() => panel.evaluate((element) => {
+      const { top, bottom } = element.getBoundingClientRect()
+      return Math.max(Math.abs(top), Math.abs(bottom - window.innerHeight))
+    })).toBeLessThan(1)
+  }
+})
+
 test('una contraseña incorrecta no entra y avisa los intentos que quedan', async ({ page }) => {
   // Usuario inexistente y distinto en cada corrida: no consume intentos de la
   // cuenta de prueba ni acumula el bloqueo de tres fallos.

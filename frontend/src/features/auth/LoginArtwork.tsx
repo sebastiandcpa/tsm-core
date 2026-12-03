@@ -1,10 +1,9 @@
 import type { CSSProperties, ReactNode } from 'react'
 
 /*
- * Escena de planta del panel azul del ingreso: torre en montaje con dos
- * soldadores, grúa torre que traslada una viga, tramo de torre sobre
- * caballetes con un esmerilador y perfiles apilados. La escena se asienta
- * tras un breve movimiento de la grúa y las chispas.
+ * Escena diurna de planta: una cuadrilla monta perfiles
+ * sobre caballetes, dos soldadores arman la torre y otro operario desbasta
+ * un tramo. El movimiento breve está en las chispas de las herramientas.
  *
  * El viewBox encuadra sólo la escena y el SVG se ajusta al panel sin recortar
  * (meet). El cielo, el piso y la nave se extienden fuera del viewBox, con
@@ -27,7 +26,7 @@ const GLOVE = '#3b4f6e'
 const BOOT = '#46597a'
 const STEEL = '#d5e0ee'
 const STEEL_DIM = '#8fa6c4'
-const BAY = '#0b1f4a'
+const BAY = '#7998b5'
 
 const TOWER = { left: 298, right: 422, backLeft: 314, backRight: 406 }
 const LEVELS = [790, 715, 640, 565, 490, 415, 340]
@@ -41,7 +40,7 @@ type Spark = [dx: number, dy: number, delay: number, radius?: number]
 
 const WELD: Point = { x: 299, y: 706 }
 const WELD_HIGH: Point = { x: 422, y: 642 }
-const GRIND: Point = { x: 703, y: 735 }
+const GRIND: Point = { x: 703, y: 732 }
 
 const WELD_SPARKS: Spark[] = [
   [-20, -14, 0], [-26, 6, 0.16], [-12, 20, 0.34], [10, 22, 0.1],
@@ -59,20 +58,6 @@ const GRIND_SPARKS: Spark[] = [
 
 const WINDOWS = [34, 78, 150, 194, 266, 310, 382, 426, 498, 542, 614, 658, 730]
 const SECTION_POSTS = [545, 577, 609, 641, 673, 705]
-
-function zigzag(from: number, to: number, step: number, a: number, b: number, vertical: boolean) {
-  let path = ''
-  for (let at = from, index = 0; vertical ? at > to : at < to; at += step, index += 1) {
-    const next = at + step
-    path += vertical
-      ? (index % 2 ? `M${b} ${at}L${a} ${next}` : `M${a} ${at}L${b} ${next}`)
-      : (index % 2 ? `M${at} ${b}L${next} ${a}` : `M${at} ${a}L${next} ${b}`)
-  }
-  return path
-}
-
-const MAST_LATTICE = zigzag(790, 220, -22, 112, 132, true)
-const JIB_LATTICE = zigzag(40, 560, 20, 200, 216, false)
 
 function Sparks({ origin, sparks, className, fill = '#ffd27a' }: { origin: Point; sparks: Spark[]; className: string; fill?: string }) {
   return <g className={className}>
@@ -159,7 +144,7 @@ function StandingWelder() {
 
 function AssemblyTower() {
   return <g className="login-art__tower">
-    <circle cx="360" cy="262" r="64" fill="url(#login-art-dome)" />
+    <circle cx="360" cy="262" r="64" fill="url(#login-art-dome)" stroke="#879eaf" strokeWidth="1.5" />
     <path d="M300 286Q360 304 420 286" stroke="#aebdc7" strokeWidth="1.2" fill="none" opacity=".7" />
     {PANELS.map(({ index, lower, upper }) => <g key={`back-${lower}`}>
       <path d={`M${TOWER.backLeft} ${lower}V${upper}M${TOWER.backRight} ${lower}V${upper}`} stroke={panelBack(index)} strokeWidth="3" />
@@ -188,31 +173,52 @@ function AssemblyTower() {
   </g>
 }
 
-function TowerCrane() {
-  return <g className="login-art__crane">
-    <path d="M112 790V214M132 790V214" stroke={STEEL} strokeWidth="3" />
-    <path d={MAST_LATTICE} stroke={STEEL_DIM} strokeWidth="1.6" />
-    <path d="M40 200H560M40 216H560" stroke={STEEL} strokeWidth="2.6" />
-    <path d={JIB_LATTICE} stroke={STEEL_DIM} strokeWidth="1.4" />
-    <path d="M122 200V150M122 150L560 200M122 150L40 200" stroke={STEEL} strokeWidth="1.6" />
-    <rect x="44" y="216" width="42" height="24" rx="2" fill="#3a5a8c" />
-    <path d="M44 228H86" stroke="#2a4570" strokeWidth="2" />
-    <rect x="132" y="216" width="22" height="18" rx="2" fill="#2f4d7e" />
-    <rect x="138" y="220" width="12" height="8" rx="1" fill="#5ed6ff" opacity=".55" />
-    <circle className="login-art__beacon" cx="122" cy="146" r="3.2" fill="#ff5a4f" />
-    <circle className="login-art__beacon login-art__beacon--tip" cx="558" cy="196" r="2.6" fill="#ff5a4f" />
-    <g className="login-art__trolley">
-      <rect x="220" y="216" width="24" height="8" rx="2" fill="#5ed6ff" />
-      <rect className="login-art__cable" x="231.2" y="224" width="1.6" height="106" fill="#c9d6e8" />
-      <g className="login-art__load">
-        <path d="M232 330v6a4 4 0 1 1-4-4" stroke="#c9d6e8" strokeWidth="2.2" fill="none" strokeLinecap="round" />
-        <g className="login-art__beam">
-          <path d="M232 336L172 352M232 336L292 352" stroke="#9fb3cc" strokeWidth="1.4" />
-          <rect x="162" y="352" width="140" height="13" fill="#6f95cf" />
-          <path d="M162 352.8H302M162 364.2H302" stroke="#b9d0f0" strokeWidth="1.6" />
-          <path d="M190 355V362M232 355V362M274 355V362" stroke="#4d73ad" strokeWidth="1.2" />
-        </g>
-      </g>
+function WorkshopBay() {
+  return <g>
+    <path d="M-20 722V550L116 472L281 550V722Z" fill="#87a5bc" />
+    <path d="M-20 550L116 472L281 550M-20 550H281M-20 569H281" fill="none" stroke="#536f8c" strokeWidth="4" />
+    <path d="M18 548L52 512L81 548L116 476L153 548L185 513L220 548" fill="none" stroke="#687e94" strokeWidth="2.5" />
+    <path d="M24 569V722M114 569V722M207 569V722M267 569V722" stroke="#667e98" strokeWidth="5" />
+    <path d="M35 622H101M128 622H193M219 622H255" stroke="#e6f2fa" strokeWidth="6" opacity=".44" />
+    <path d="M42 633H94M135 633H186M226 633H248" stroke="#6f90aa" strokeWidth="2" />
+  </g>
+}
+
+function Fitter() {
+  return <g>
+    <path d="M-6 -48L-14 -6M9 -47L19 -6" stroke={TROUSERS} strokeWidth="12" strokeLinecap="round" />
+    <path d="M-16 -15L-8 -15M16 -16L23 -16" stroke={REFLECT} strokeWidth="2.4" />
+    <path d="M-18 -8H-9L-2 0H-23V-4ZM15 -8H24L31 0H12V-4Z" fill={BOOT} />
+    <path d="M-15 -48Q-12 -76 5 -96L24 -86Q12 -66 12 -43Z" fill={SHIRT} />
+    <path d="M1 -90L9 -94L19 -89L10 -63L11 -47L-7 -50L-4 -67Z" fill="#a97942" />
+    <path d="M-3 -64L12 -60M-5 -58L11 -54" stroke="#d9c596" strokeWidth="2.5" />
+    <path d="M8 -87L30 -68L55 -71M19 -85L36 -76L55 -77" fill="none" stroke={SLEEVE} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M31 -68L37 -69" stroke={REFLECT} strokeWidth="2.4" />
+    <circle cx="56" cy="-71" r="4.5" fill={GLOVE} />
+    <circle cx="56" cy="-77" r="4" fill={GLOVE} />
+    <path d="M17 -97Q13 -108 24 -114Q36 -118 39 -106L37 -97L29 -92L21 -94Z" fill={SKIN} />
+    <path d="M14 -105Q20 -123 33 -118Q39 -115 40 -106Z" fill="#d3a458" />
+    <path d="M12 -105L43 -103" stroke="#e6bb74" strokeWidth="2.6" strokeLinecap="round" />
+    <path d="M31 -104L40 -103L38 -99L31 -100Z" fill="#6c9ab9" />
+  </g>
+}
+
+function AssemblyBench() {
+  return <g className="login-art__assembly-crew">
+    <path d="M139 723L126 790M139 723L152 790M228 723L215 790M228 723L241 790M134 753H233" stroke="#5275a2" strokeWidth="4" strokeLinecap="round" />
+    <path d="M127 724H151M216 724H240" stroke={STEEL_DIM} strokeWidth="5" strokeLinecap="round" />
+    <path d="M132 698H252V718H132Z" fill="#345486" />
+    <path d="M132 698H252M132 718H252" stroke={STEEL} strokeWidth="3.2" />
+    <path d="M135 716L160 700L187 716L214 700L243 716M160 700V716M214 700V716" fill="none" stroke={STEEL_DIM} strokeWidth="2.4" />
+    <path d="M205 697V720H199M205 700H214" fill="none" stroke="#e5a357" strokeWidth="2.5" strokeLinecap="round" />
+    <g transform="translate(94 791) scale(.95)"><Fitter /></g>
+    <g transform="translate(280 791) scale(-.86 .86)">
+      <Kneeling>
+        <path d="M6 -80L22 -66L40 -74M16 -84L31 -76L42 -80" fill="none" stroke={SLEEVE} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M39 -74L54 -82M54 -82L58 -81L60 -85" fill="none" stroke={STEEL_DIM} strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx="40" cy="-74" r="4.6" fill={GLOVE} />
+        <circle cx="42" cy="-80" r="4.2" fill={GLOVE} />
+      </Kneeling>
     </g>
   </g>
 }
@@ -244,20 +250,24 @@ export function LoginArtwork() {
   return (
     <svg
       className="login-art"
-      viewBox="0 118 800 732"
+      viewBox="0 268 800 645"
       preserveAspectRatio="xMidYMax meet"
       aria-hidden="true"
       focusable="false"
     >
       <defs>
-        <linearGradient id="login-art-sky" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="-260" y2="800">
-          <stop offset="0" stopColor="#061634" />
-          <stop offset=".6" stopColor="#0a2152" />
-          <stop offset=".8" stopColor="#103276" />
+        <linearGradient id="login-art-sky" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="200" y2="790">
+          <stop offset="0" stopColor="#85b2dd" />
+          <stop offset=".55" stopColor="#a9cbe9" />
+          <stop offset="1" stopColor="#daeaf6" />
+        </linearGradient>
+        <linearGradient id="login-art-cloud" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stopColor="#ffffff" stopOpacity=".86" />
+          <stop offset="1" stopColor="#eaf6ff" stopOpacity=".48" />
         </linearGradient>
         <radialGradient id="login-art-horizon" cx=".5" cy=".5" r=".5">
-          <stop offset="0" stopColor="#5ed6ff" stopOpacity=".32" />
-          <stop offset="1" stopColor="#5ed6ff" stopOpacity="0" />
+          <stop offset="0" stopColor="#ffffff" stopOpacity=".48" />
+          <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
         </radialGradient>
         <radialGradient id="login-art-dome" cx=".38" cy=".32" r=".72">
           <stop offset="0" stopColor="#f7f9fa" />
@@ -276,8 +286,12 @@ export function LoginArtwork() {
         </radialGradient>
       </defs>
 
-      <rect x="-1200" y="-1300" width="3200" height="2100" fill="#061634" />
-      <rect x="-1200" y="-260" width="3200" height="1060" fill="url(#login-art-sky)" />
+      <rect x="-1200" y="-1300" width="3200" height="2100" fill="url(#login-art-sky)" />
+      <g fill="url(#login-art-cloud)">
+        <path d="M18 355Q40 340 70 345C85 320 123 320 145 340Q168 329 191 346Q224 341 247 355C185 367 93 371 18 355Z" />
+        <path d="M478 304Q508 285 550 290C565 263 609 263 636 285Q666 276 690 296Q722 294 752 308C691 321 543 321 478 304Z" />
+        <path d="M518 426Q535 414 557 417Q574 400 600 414Q624 408 650 422Q680 421 694 429Q604 439 518 426Z" opacity=".68" />
+      </g>
       <ellipse className="login-art__haze" cx="400" cy="770" rx="460" ry="130" fill="url(#login-art-horizon)" />
 
       <g className="login-art__plant">
@@ -287,13 +301,19 @@ export function LoginArtwork() {
         {WINDOWS.map((x) => <rect key={x} className="login-art__window" x={x} y="742" width="22" height="9" rx="1" />)}
       </g>
 
-      <TowerCrane />
+      <WorkshopBay />
 
-      <rect x="-1200" y="788" width="3200" height="800" fill="#050f27" />
-      <path d="M-1200 789H2000" stroke="#1e3f7a" strokeWidth="2" />
-      <path d="M-1200 840H2000" stroke="#5ed6ff" strokeWidth="2" strokeDasharray="22 18" opacity=".14" />
+      <rect x="-1200" y="788" width="3200" height="800" fill="#637c94" />
+      <path d="M-1200 789H2000" stroke="#4d657f" strokeWidth="2" />
+      <path d="M-1200 862H2000" stroke="#d7e7f5" strokeWidth="2" strokeDasharray="22 18" opacity=".55" />
+      <g fill="#334d67" opacity=".27">
+        <ellipse cx="164" cy="794" rx="119" ry="7" />
+        <ellipse cx="420" cy="794" rx="122" ry="7" />
+        <ellipse cx="653" cy="794" rx="113" ry="6" />
+      </g>
 
-      <SteelStock />
+      <g transform="translate(-107 79) scale(.9)"><SteelStock /></g>
+      <AssemblyBench />
       <g transform="translate(146.56 221.2) scale(.72)"><AssemblyTower /></g>
       <TowerSection />
 
@@ -310,7 +330,7 @@ export function LoginArtwork() {
         <Sparks origin={WELD_HIGH} sparks={WELD_HIGH_SPARKS} className="login-art__sparks login-art__sparks--high" />
       </g>
 
-      <g transform="translate(742 792) scale(-.72 .72)"><Kneeling><Grinder /></Kneeling></g>
+      <g transform="translate(744 792) scale(-.76 .76)"><Kneeling><Grinder /></Kneeling></g>
       <circle className="login-art__glow login-art__glow--grind" cx={GRIND.x} cy={GRIND.y} r="20" fill="url(#login-art-grind)" />
       <Sparks origin={GRIND} sparks={GRIND_SPARKS} className="login-art__sparks login-art__sparks--grind" fill="#ffe2a0" />
     </svg>
