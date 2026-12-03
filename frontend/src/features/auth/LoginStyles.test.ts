@@ -15,9 +15,9 @@ describe('login responsive contract', () => {
   })
 
   it('adapts the single-column form on mobile', () => {
-    expect(css).toContain('@media (max-width: 32rem)')
-    expect(css).toContain('.login-page { padding: 0; }')
-    expect(css).toContain('.login-card { padding: 1.5rem; }')
+    const mobile = css.slice(css.indexOf('@media (max-width: 56.25rem)'), css.indexOf('@media (max-width: 40rem)'))
+    expect(mobile).toContain('grid-template-columns: minmax(0, 1fr)')
+    expect(mobile).toContain('.login-card.is-sign-in { width: min(100%, 25rem); }')
   })
 
   it('leaves the form on the canvas instead of framing it', () => {
@@ -39,14 +39,22 @@ describe('login responsive contract', () => {
     expect(touch).toContain('.login-modal__close { width: 2.75rem; height: 2.75rem; }')
   })
 
-  it('draws the chamfered submit focus inside the clip', () => {
-    expect(css).toContain('clip-path: polygon(12px 0')
-    const focus = css.slice(css.indexOf('.login-submit:focus-visible {'))
-    expect(focus).toContain('outline-offset: -5px')
+  it('keeps the login notice in a reserved space above the form', () => {
+    const noticeSlot = css.slice(css.indexOf('.login-card > .login-feedback {'), css.indexOf('.login-notice {'))
+    expect(noticeSlot).toContain('min-height: 4.75rem')
   })
 
-  it('keeps the submit animation even when the system asks for less motion', () => {
-    expect(css).not.toContain('prefers-reduced-motion')
-    expect(css).not.toContain('.login-submit__label { animation: none; }')
+  it('draws a visible focus ring around the rounded submit button', () => {
+    const button = css.slice(css.indexOf('.login-submit {'), css.indexOf('.login-submit:focus-visible {'))
+    expect(button).toContain('border-radius: 8px')
+    expect(button).not.toContain('clip-path')
+    expect(css).toContain('outline-offset: 3px')
+  })
+
+  it('respects reduced motion for submission and rejection effects', () => {
+    const reducedMotion = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'))
+    expect(reducedMotion).toContain('.login-input-wrap.is-shake')
+    expect(reducedMotion).toContain('.login-submit__bar::after')
+    expect(reducedMotion).toContain('animation: none')
   })
 })

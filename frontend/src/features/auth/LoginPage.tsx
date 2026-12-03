@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type Ref } from 'react'
-import logoDark from '../../assets/tsm-core-logo-dark.png'
-import logoLight from '../../assets/tsm-core-logo-light.png'
+import '@fontsource-variable/inter/index.css'
+import '@fontsource-variable/plus-jakarta-sans/index.css'
+import '@fontsource/figtree/latin-800.css'
+import emblem from '../landing/media/emblema-104.webp'
 import { ApiClientError } from '../../shared/api/client'
 import { Icon } from '../../shared/ui/Icon'
 import { landingHref } from '../../shared/hosts'
@@ -28,6 +30,16 @@ function formatCountdown(ms: number) {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
 }
 
+const NOTICE_ICONS = {
+  error: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.5v5M12 16h.01',
+  success: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12.5l2.8 2.8L16 10',
+  info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 8h.01',
+} as const
+
+function NoticeIcon({ tone }: { tone: keyof typeof NOTICE_ICONS }) {
+  return <svg className="login-notice__icon" viewBox="0 0 24 24" aria-hidden="true"><path d={NOTICE_ICONS[tone]} /></svg>
+}
+
 function LockNotice({ lock, onExpire }: { lock: NonNullable<LoginLock>; onExpire: () => void }) {
   const [now, setNow] = useState(() => Date.now())
   const remaining = lock.until - now
@@ -43,10 +55,12 @@ function LockNotice({ lock, onExpire }: { lock: NonNullable<LoginLock>; onExpire
 
   const minutes = Math.max(1, Math.ceil(remaining / 60000))
   return <p className="login-notice is-error login-lock" role="alert">
-    <span>Demasiados intentos fallidos.</span>
-    { }
-    <span aria-hidden="true">Podrás intentarlo nuevamente en <time className="login-lock__clock">{formatCountdown(remaining)}</time></span>
-    <span className="sr-only">Podrás intentarlo nuevamente en {minutes === 1 ? '1 minuto' : `${minutes} minutos`}.</span>
+    <NoticeIcon tone="error" />
+    <span className="login-notice__text">
+      <span>Demasiados intentos fallidos.</span>
+      <span aria-hidden="true">Podrás intentarlo nuevamente en <time className="login-lock__clock">{formatCountdown(remaining)}</time></span>
+      <span className="sr-only">Podrás intentarlo nuevamente en {minutes === 1 ? '1 minuto' : `${minutes} minutos`}.</span>
+    </span>
   </p>
 }
 type SubmitPhase = 'idle' | 'pending' | 'success'
@@ -57,7 +71,7 @@ function wait(ms: number) {
   return new Promise<void>((resolve) => { window.setTimeout(resolve, ms) })
 }
 
-function PasswordInput({ id, label, value, onChange, disabled, autoComplete, inputRef, invalid = false }: {
+function PasswordInput({ id, label, value, onChange, disabled, autoComplete, inputRef, invalid = false, shake = 0 }: {
   id: string
   label: string
   value: string
@@ -66,8 +80,20 @@ function PasswordInput({ id, label, value, onChange, disabled, autoComplete, inp
   autoComplete: string
   inputRef?: Ref<HTMLInputElement>
   invalid?: boolean
+  /** Cada cambio sacude el campo una vez (intento rechazado). */
+  shake?: number
 }) {
   const [visible, setVisible] = useState(false)
+  const wrapRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const wrap = wrapRef.current
+    if (!shake || !wrap) return
+    wrap.classList.remove('is-shake')
+    void wrap.offsetWidth
+    wrap.classList.add('is-shake')
+  }, [shake])
+
   const [capsLock, setCapsLock] = useState(false)
   const hintId = `${id}-caps`
   const readCapsLock = (event: ReactKeyboardEvent<HTMLInputElement>) => {
@@ -75,7 +101,8 @@ function PasswordInput({ id, label, value, onChange, disabled, autoComplete, inp
   }
   return <div className="login-field">
     <label htmlFor={id}>{label}</label>
-    <div className="login-input-wrap">
+    <div className="login-input-wrap has-icon" ref={wrapRef}>
+      <FieldIcon kind="lock" />
       <input
         ref={inputRef}
         id={id}
@@ -106,6 +133,15 @@ function PasswordInput({ id, label, value, onChange, disabled, autoComplete, inp
     { }
     <p id={hintId} className="login-caps" aria-live="polite">{capsLock ? 'Bloq Mayús activado' : ''}</p>
   </div>
+}
+
+const FIELD_ICONS = {
+  user: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5',
+  lock: 'M7 10.5h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2zM8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3',
+} as const
+
+function FieldIcon({ kind }: { kind: keyof typeof FIELD_ICONS }) {
+  return <svg className="login-field__icon" viewBox="0 0 24 24" aria-hidden="true"><path d={FIELD_ICONS[kind]} /></svg>
 }
 
 const HEADINGS: Partial<Record<LoginMode, { title: string; subtitle: string }>> = {
@@ -150,16 +186,16 @@ function SubmitButton({ phase, label, pendingLabel, successLabel, blocked = fals
 }) {
   const text = phase === 'pending' ? pendingLabel : phase === 'success' && successLabel ? successLabel : label
 
+  const arrow = phase === 'idle' || (phase === 'success' && successLabel)
   return <button type="submit" className={`login-submit is-${phase}`} disabled={phase !== 'idle' || blocked}>
-    {
-}
     {phase === 'success' && successLabel && <span className="login-submit__sheen" aria-hidden="true" />}
     <span className="login-submit__label" key={text}>
       {text}
-      {phase === 'success' && successLabel && <svg className="login-submit__enter" viewBox="0 0 16 16" aria-hidden="true">
+      {arrow && <svg className={phase === 'success' ? 'login-submit__enter' : 'login-submit__arrow'} viewBox="0 0 16 16" aria-hidden="true">
         <path d="M2.5 8h10M8.5 4l4 4-4 4" />
       </svg>}
     </span>
+    {phase === 'pending' && <span className="login-submit__bar" aria-hidden="true" />}
   </button>
 }
 
@@ -180,6 +216,7 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
   const [isLoading, setIsLoading] = useState(false)
   const [phase, setPhase] = useState<SubmitPhase>('idle')
   const [lock, setLock] = useState<LoginLock>(null)
+  const [rejections, setRejections] = useState(0)
   const activeLock = lock && lock.username === username.trim().toLowerCase() ? lock : null
   const clearLock = useCallback(() => {
     setLock(null)
@@ -285,6 +322,10 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
             ? reason.message
             : 'No pudimos iniciar sesión en este momento. Inténtalo nuevamente.',
         })
+        if (reason instanceof ApiClientError && reason.status === 401) {
+          setInvalidField('password')
+          setRejections((count) => count + 1)
+        }
       }
       setPassword('')
       setPhase('idle')
@@ -384,139 +425,147 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
 
   const showLogin = mode === 'login' || mode === 'reset'
 
+  const feedbackNotice = mode === 'login' && activeLock
+    ? <LockNotice lock={activeLock} onExpire={clearLock} />
+    : mode !== 'reset' && feedback && <p id={FEEDBACK_ID} className={`login-notice is-${feedback.tone}`} role={feedback.tone === 'error' ? 'alert' : 'status'}>
+      <NoticeIcon tone={feedback.tone} />
+      <span className="login-notice__text">{feedback.message}</span>
+    </p>
+
   return <main className="login-page">
-    <section className="login-content" aria-labelledby="login-title" aria-hidden={mode === 'reset'}>
+    <section className="login-content" aria-labelledby="login-title" inert={mode === 'reset'}>
       <div className="login-shell">
         <aside className="login-brand">
           <LoginArtwork />
-          <div className="login-brand__identity" role="img" aria-label="TSM Core">
-            <picture>
-              <source srcSet={logoLight} media="(max-width: 768px)" width={320} height={320} />
-              <img src={logoDark} alt="" aria-hidden="true" className="login-brand__logo" width={320} height={320} />
-            </picture>
-            <p><span className="login-brand__tagline-line">Manufacturing Execution</span> <span className="login-brand__tagline-line">System</span></p>
+          <div className="login-brand__identity" role="img" aria-label="TSM Core, Manufacturing Execution System">
+            <span className="login-brand__emblem">
+              <img src={emblem} alt="" aria-hidden="true" className="login-brand__logo" width={52} height={52} />
+            </span>
+            <div className="login-brand__text">
+              <span className="login-brand__name">TSM Core</span>
+              <p>Manufacturing Execution System</p>
+            </div>
           </div>
+          <span className="login-brand__legal">© 2026 TSM Core</span>
         </aside>
 
-        {showLogin && <a className="login-home-link" href={landingHref()}>
-          <Icon name="chevronLeft" />
-          Volver al inicio
-        </a>}
+        <div className="login-panel">
+          {showLogin && <a className="login-home-link" href={landingHref()}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
+            Volver al inicio
+          </a>}
 
-        {
-}
-        <div className="login-feedback" aria-live="polite" aria-atomic="true">
-          {mode === 'login' && activeLock
-            ? <LockNotice lock={activeLock} onExpire={clearLock} />
-            : mode !== 'reset' && feedback && <p id={FEEDBACK_ID} className={`login-notice is-${feedback.tone}`} role={feedback.tone === 'error' ? 'alert' : 'status'}>
-              {feedback.message}
-            </p>}
-        </div>
+          <div className={`login-card${showLogin ? ' is-sign-in' : ''}`}>
+            <header className="login-header">
+              {showLogin ? <ShiftGreeting /> : <h1 id="login-title">{HEADINGS[mode]?.title}</h1>}
+              <p>{showLogin ? 'Ingresa a tu espacio de trabajo' : HEADINGS[mode]?.subtitle}</p>
+            </header>
 
-        <div className="login-card">
-        <header className="login-header">
-          {showLogin ? <ShiftGreeting /> : <h1 id="login-title">{HEADINGS[mode]?.title}</h1>}
-          <p>{showLogin ? 'Ingresa a tu espacio de trabajo' : HEADINGS[mode]?.subtitle}</p>
-        </header>
-
-        {mode === 'mfa' ? <form className="login-form" onSubmit={handleMfaVerify} aria-busy={isLoading} noValidate>
-          <div className="login-field">
-            <label htmlFor="mfa-code">Código de verificación</label>
-            <div className="login-input-wrap">
-              <input
-                id="mfa-code"
-                className="mfa-enroll__code"
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                value={mfaCode}
-                onChange={(event) => { setMfaCode(normalizeMfaCode(event.target.value)); setInvalidField(null) }}
-                disabled={isLoading}
-                autoFocus
-                aria-invalid={invalidField === 'mfa-code' || undefined}
-                aria-describedby={invalidField === 'mfa-code' ? FEEDBACK_ID : undefined}
-                required
-              />
+            <div className="login-feedback" aria-live="polite" aria-atomic="true">
+              {feedbackNotice}
             </div>
-          </div>
-          <SubmitButton phase={phase} label="Verificar" pendingLabel="Verificando código" successLabel="Acceso aprobado" />
-          <span className="sr-only" role="status">
-            {phase === 'pending' ? 'Verificando código' : phase === 'success' ? 'Acceso aprobado' : ''}
-          </span>
-          <button
-            type="button"
-            className="login-reset-link"
-            onClick={() => { setMode('login'); setFeedback(null); setMfaCode('') }}
-            disabled={isLoading}
-          >
-            Volver a usuario y contraseña
-          </button>
-        </form> : mode === 'mfa-setup' ? <div className="login-form">
-          <MfaEnrollment onEnabled={onLoginSuccess} fieldClassName="login-field" buttonClassName="login-submit is-idle" />
-        </div> : showLogin ? <form className="login-form" onSubmit={handleLogin} aria-busy={isLoading} noValidate>
-          <div className="login-field">
-            <label htmlFor="username">Usuario</label>
-            <div className="login-input-wrap">
-              <input
-                id="username"
-                type="text"
-                value={username}
-                onChange={(event) => { setUsername(event.target.value); setInvalidField(null) }}
+
+            {mode === 'mfa' ? <form className="login-form" onSubmit={handleMfaVerify} aria-busy={isLoading} noValidate>
+              <div className="login-field">
+                <label htmlFor="mfa-code">Código de verificación</label>
+                <div className="login-input-wrap">
+                  <input
+                    id="mfa-code"
+                    className="mfa-enroll__code"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    value={mfaCode}
+                    onChange={(event) => { setMfaCode(normalizeMfaCode(event.target.value)); setInvalidField(null) }}
+                    disabled={isLoading}
+                    autoFocus
+                    aria-invalid={invalidField === 'mfa-code' || undefined}
+                    aria-describedby={invalidField === 'mfa-code' ? FEEDBACK_ID : undefined}
+                    required
+                  />
+                </div>
+              </div>
+              <SubmitButton phase={phase} label="Verificar" pendingLabel="Verificando código" successLabel="Acceso aprobado" />
+              <span className="sr-only" role="status">
+                {phase === 'pending' ? 'Verificando código' : phase === 'success' ? 'Acceso aprobado' : ''}
+              </span>
+              <button
+                type="button"
+                className="login-reset-link"
+                onClick={() => { setMode('login'); setFeedback(null); setMfaCode('') }}
                 disabled={isLoading}
-                autoFocus={mode === 'login'}
-                autoComplete="username"
-                aria-invalid={invalidField === 'username' || undefined}
-                aria-describedby={invalidField === 'username' ? FEEDBACK_ID : undefined}
-                required
+              >
+                Volver a usuario y contraseña
+              </button>
+            </form> : mode === 'mfa-setup' ? <div className="login-form">
+              <MfaEnrollment onEnabled={onLoginSuccess} fieldClassName="login-field" buttonClassName="login-submit is-idle" />
+            </div> : showLogin ? <form className="login-form" onSubmit={handleLogin} aria-busy={isLoading} noValidate>
+              <div className="login-field">
+                <label htmlFor="username">Usuario</label>
+                <div className="login-input-wrap has-icon">
+                  <FieldIcon kind="user" />
+                  <input
+                    id="username"
+                    type="text"
+                    value={username}
+                    onChange={(event) => { setUsername(event.target.value); setInvalidField(null) }}
+                    disabled={isLoading}
+                    autoFocus={mode === 'login'}
+                    autoComplete="username"
+                    aria-invalid={invalidField === 'username' || undefined}
+                    aria-describedby={invalidField === 'username' ? FEEDBACK_ID : undefined}
+                    required
+                  />
+                </div>
+              </div>
+              <PasswordInput
+                id="password"
+                label="Contraseña"
+                value={password}
+                onChange={(value) => { setPassword(value); setInvalidField(null) }}
+                disabled={isLoading}
+                autoComplete="current-password"
+                inputRef={passwordInputRef}
+                invalid={invalidField === 'password'}
+                shake={rejections}
               />
-            </div>
+              <SubmitButton phase={phase} label="Ingresar" pendingLabel="Verificando acceso" successLabel="Acceso aprobado" blocked={activeLock !== null} />
+              <span className="sr-only" role="status">
+                {phase === 'pending' ? 'Verificando acceso' : phase === 'success' ? 'Acceso aprobado' : ''}
+              </span>
+              <button
+                type="button"
+                className="login-reset-link"
+                onClick={() => { setFeedback(null); setMode('reset') }}
+                disabled={isLoading}
+              >
+                ¿Olvidaste tu contraseña?
+              </button>
+            </form> : <form className="login-form" onSubmit={handlePasswordChange} aria-busy={isLoading} noValidate>
+              <PasswordInput
+                id="new-password"
+                label="Nueva contraseña"
+                value={password}
+                onChange={(value) => { setPassword(value); setInvalidField(null) }}
+                disabled={isLoading}
+                autoComplete="new-password"
+                invalid={invalidField === 'new-password'}
+              />
+              <PasswordInput
+                id="password-confirmation"
+                label="Confirmar contraseña"
+                value={passwordConfirmation}
+                onChange={(value) => { setPasswordConfirmation(value); setInvalidField(null) }}
+                disabled={isLoading}
+                autoComplete="new-password"
+                invalid={invalidField === 'password-confirmation'}
+              />
+              <SubmitButton phase={phase} label="Guardar y continuar" pendingLabel="Guardando" successLabel="Contraseña actualizada" />
+              <span className="sr-only" role="status">
+                {phase === 'pending' ? 'Guardando contraseña' : phase === 'success' ? 'Contraseña actualizada' : ''}
+              </span>
+            </form>}
           </div>
-          <PasswordInput
-            id="password"
-            label="Contraseña"
-            value={password}
-            onChange={(value) => { setPassword(value); setInvalidField(null) }}
-            disabled={isLoading}
-            autoComplete="current-password"
-            inputRef={passwordInputRef}
-            invalid={invalidField === 'password'}
-          />
-          <SubmitButton phase={phase} label="Ingresar" pendingLabel="Verificando acceso" successLabel="Acceso aprobado" blocked={activeLock !== null} />
-          <span className="sr-only" role="status">
-            {phase === 'pending' ? 'Verificando acceso' : phase === 'success' ? 'Acceso aprobado' : ''}
-          </span>
-          <button
-            type="button"
-            className="login-reset-link"
-            onClick={() => { setFeedback(null); setMode('reset') }}
-            disabled={isLoading}
-          >
-            ¿Olvidaste tu contraseña?
-          </button>
-        </form> : <form className="login-form" onSubmit={handlePasswordChange} aria-busy={isLoading} noValidate>
-          <PasswordInput
-            id="new-password"
-            label="Nueva contraseña"
-            value={password}
-            onChange={(value) => { setPassword(value); setInvalidField(null) }}
-            disabled={isLoading}
-            autoComplete="new-password"
-            invalid={invalidField === 'new-password'}
-          />
-          <PasswordInput
-            id="password-confirmation"
-            label="Confirmar contraseña"
-            value={passwordConfirmation}
-            onChange={(value) => { setPasswordConfirmation(value); setInvalidField(null) }}
-            disabled={isLoading}
-            autoComplete="new-password"
-            invalid={invalidField === 'password-confirmation'}
-          />
-          <SubmitButton phase={phase} label="Guardar y continuar" pendingLabel="Guardando" successLabel="Contraseña actualizada" />
-          <span className="sr-only" role="status">
-            {phase === 'pending' ? 'Guardando contraseña' : phase === 'success' ? 'Contraseña actualizada' : ''}
-          </span>
-        </form>}
         </div>
       </div>
     </section>

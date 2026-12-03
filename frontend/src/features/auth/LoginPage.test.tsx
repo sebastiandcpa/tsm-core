@@ -37,11 +37,11 @@ describe('LoginPage', () => {
     expect(screen.queryByText('Del documento de origen al avance de planta.')).toBeNull()
     expect(screen.queryByText('Acceso restringido a personal autorizado')).toBeNull()
     expect(screen.queryByRole('button', { name: /Cambiar a tema/ })).toBeNull()
-    const mark = screen.getByRole('img', { name: 'TSM Core' })
+    const mark = screen.getByRole('img', { name: 'TSM Core, Manufacturing Execution System' })
     expect(mark.querySelectorAll('img.login-brand__logo')).toHaveLength(1)
     expect(mark.querySelector('img')?.getAttribute('aria-hidden')).toBe('true')
-    expect(mark.querySelector('img')?.getAttribute('src')).toContain('tsm-core-logo-dark')
-    expect(mark.querySelector('source')?.getAttribute('srcset')).toContain('tsm-core-logo-light')
+    expect(mark.querySelector('img')?.getAttribute('src')).toContain('emblema-104.webp')
+    expect(mark.querySelector('.login-brand__name')?.textContent).toBe('TSM Core')
     expect(container.querySelector('.login-brand')).toBeTruthy()
     expect(container.querySelector('.login-card')).toBeTruthy()
   })
@@ -148,7 +148,12 @@ describe('LoginPage', () => {
     await user.type(screen.getByLabelText('Contraseña'), 'wrong')
     await user.click(screen.getByRole('button', { name: 'Ingresar' }))
 
-    expect((await screen.findByRole('alert')).textContent).toContain('Usuario o contraseña incorrectos.')
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain('Usuario o contraseña incorrectos.')
+    const password = screen.getByLabelText('Contraseña')
+    expect(password.getAttribute('aria-invalid')).toBe('true')
+    expect(password.getAttribute('aria-describedby')).toBe(alert.id)
+    expect(password.closest('.login-input-wrap')?.classList.contains('is-shake')).toBe(true)
   })
 
   it('shows the temporary lock message', async () => {
