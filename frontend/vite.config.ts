@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 
@@ -21,6 +22,14 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
         },
       },
+    },
+    // Igual que en CI (`npm test -- --maxWorkers=2 --testTimeout=15000`), para
+    // que `npm test` local dé el mismo resultado. Con un proceso por núcleo, las
+    // pantallas completas (jsdom, decenas de clics simulados) se ahogan entre
+    // sí y fallan por tiempo, no por error; solas pasan en 1–3 s.
+    test: {
+      maxWorkers: 2,
+      testTimeout: 15000,
     },
   }
 })
