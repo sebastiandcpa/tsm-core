@@ -64,7 +64,7 @@ html[data-surface='login'] {
 
 .login-content {
   /* Preserve the form's vertical position as the masthead floats above it. */
-  --login-top-space: 81px;
+  --login-top-space: 96px;
   position: relative;
   display: grid;
   min-width: 0;
@@ -85,15 +85,17 @@ html[data-surface='login'] {
   width: 100%;
   max-width: 1440px;
   margin-inline: auto;
-  padding: 14px 48px;
+  padding: 22px 48px;
 }
 
+/* Sin marco: sólo una sombra suave para que el emblema se despegue del cielo. */
 .login-brand__logo {
   display: block;
   width: 52px;
   height: 52px;
   flex: none;
   border-radius: 50%;
+  filter: drop-shadow(0 4px 10px rgb(11 23 48 / 22%));
 }
 
 .login-shell {
@@ -110,21 +112,22 @@ html[data-surface='login'] {
   background: var(--login-panel);
 }
 
+/* Secundario: no compite con «Ingresar». */
 .login-home-link {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: .5rem;
-  min-height: 48px;
-  padding: 0 .875rem;
-  border: 1.5px solid transparent;
+  gap: .375rem;
+  min-height: 36px;
+  padding: 0 .75rem;
+  border: 1px solid rgb(30 79 163 / 22%);
   border-radius: 8px;
-  background: var(--login-blue);
-  color: #ffffff;
-  font-size: .875rem;
+  background: rgb(255 255 255 / 72%);
+  color: var(--login-blue);
+  font-size: .8125rem;
   font-weight: 600;
   text-decoration: none;
-  transition: color 200ms ease, background-color 200ms ease;
+  transition: color 200ms ease, background-color 200ms ease, border-color 200ms ease;
 }
 
 .login-home-link svg,
@@ -576,7 +579,7 @@ html[data-surface='login'] {
     transform: translateY(-2px);
   }
   .login-reset-link:hover:not(:disabled) { text-decoration: underline; }
-  .login-home-link:hover { background: var(--login-blue-hover); }
+  .login-home-link:hover { background: #ffffff; border-color: var(--login-blue); }
   .login-home-link:hover svg { transform: translateX(-3px); }
 }
 
@@ -594,7 +597,7 @@ html[data-surface='login'] {
 }
 
 @media (max-width: 640px) {
-  .login-content { --login-top-space: 69px; }
+  .login-content { --login-top-space: 72px; }
   .login-masthead__inner { min-height: 68px; padding: 10px 16px; }
   .login-brand__logo { width: 44px; height: 44px; }
   .login-panel { padding: calc(var(--login-top-space) + 2rem) 1rem 2.5rem; }
