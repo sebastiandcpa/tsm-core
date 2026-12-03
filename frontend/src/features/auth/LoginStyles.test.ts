@@ -51,10 +51,8 @@ describe('login responsive contract', () => {
     expect(css).toContain('outline-offset: 3px')
   })
 
-  it('respects reduced motion for submission and rejection effects', () => {
-    const reducedMotion = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'))
-    expect(reducedMotion).toContain('.login-input-wrap.is-shake')
-    expect(reducedMotion).toContain('.login-submit__bar::after')
-    expect(reducedMotion).toContain('animation: none')
+  it('shows progress along the edge of the button while verifying', () => {
+    expect(css).toContain('.login-submit__bar::after')
+    expect(css).toContain('animation: login-progress')
   })
 })

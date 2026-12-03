@@ -352,6 +352,7 @@ html[data-surface='login'] {
 
 .login-input-wrap input[aria-invalid='true'] {
   --tsm-border-focus: var(--tsm-danger-fg);
+  --tsm-border-selected: var(--tsm-danger-fg);
   border-color: var(--tsm-danger-fg);
 }
 .login-input-wrap.has-icon input { padding-left: 2.75rem; }
@@ -394,7 +395,6 @@ html[data-surface='login'] {
   display: grid;
   align-items: center;
   min-height: 4.75rem;
-  padding-block: .6875rem;
 }
 
 .login-notice {
@@ -698,20 +698,4 @@ html[data-surface='login'] {
 @media (max-width: 32rem) {
   .login-modal__dialog footer { flex-direction: column-reverse; }
   .login-modal__dialog footer .login-submit { width: 100%; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .login-page *,
-  .login-page *::before,
-  .login-page *::after { transition: none; }
-  .login-input-wrap.is-shake,
-  .login-notice,
-  .login-submit__label,
-  .login-submit__bar::after,
-  .login-submit__enter,
-  .login-submit__sheen { animation: none; }
-  .login-submit__sheen { display: none; }
-  .login-submit:hover:not(:disabled),
-  .login-submit:active:not(:disabled),
-  .login-home-link:hover svg { transform: none; }
 }
