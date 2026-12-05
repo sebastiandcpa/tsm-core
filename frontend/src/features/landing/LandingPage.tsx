@@ -1,7 +1,7 @@
 import '@fontsource-variable/inter/index.css'
 import '@fontsource-variable/plus-jakarta-sans/index.css'
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
-import { loginHref } from '../../shared/hosts'
+import { erpAvailable, erpLoginHref, loginHref } from '../../shared/hosts'
 import { BenefitStrip, HeroDemo } from './HeroDemo'
 import { HowItWorks, type StepControl } from './HowItWorks'
 import { CompareSlider, WhyTabs } from './LandingSections'
@@ -20,6 +20,62 @@ function Brand({ size }: { size: number }) {
       <img src={emblem} alt="TSM Core" width={size} height={size} />
       <span className="lp-brand__label">Manufacturing<br />Execution System</span>
     </span>
+  )
+}
+
+/**
+ * «Ingresar» abre las dos entradas de la familia TSM Core: el MES (planta) y el
+ * ERP (gestión). El ERP aparece como próximo mientras no esté publicado.
+ */
+function EntryMenu({ login }: { login: string }) {
+  const ref = useRef<HTMLDetailsElement>(null)
+  useEffect(() => {
+    const close = (event: Event) => {
+      const menu = ref.current
+      if (!menu?.open) return
+      if (event instanceof KeyboardEvent) {
+        if (event.key !== 'Escape') return
+        menu.open = false
+        menu.querySelector('summary')?.focus()
+        return
+      }
+      if (!menu.contains(event.target as Node)) menu.open = false
+    }
+    document.addEventListener('pointerdown', close)
+    document.addEventListener('keydown', close)
+    return () => {
+      document.removeEventListener('pointerdown', close)
+      document.removeEventListener('keydown', close)
+    }
+  }, [])
+  const erp = erpAvailable()
+  return (
+    <details ref={ref} className="lp-ingreso lp-top__login">
+      <summary className="lp-btn lp-btn--white lp-ingreso__toggle">
+        Ingresar
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+      </summary>
+      <div className="lp-ingreso__panel">
+        <a className="lp-ingreso__item" href={login}>
+          <strong>TSM Core MES</strong>
+          <span>Planta: órdenes, avance, personal e informes</span>
+          <em>mes.tsmcore.com</em>
+        </a>
+        {erp ? (
+          <a className="lp-ingreso__item" href={erpLoginHref()}>
+            <strong>TSM Core ERP</strong>
+            <span>Gestión: ventas, facturación y tesorería</span>
+            <em>erp.tsmcore.com</em>
+          </a>
+        ) : (
+          <div className="lp-ingreso__item is-soon" aria-disabled="true">
+            <strong>TSM Core ERP <small>Próximamente</small></strong>
+            <span>Gestión: ventas, facturación y tesorería</span>
+            <em>erp.tsmcore.com</em>
+          </div>
+        )}
+      </div>
+    </details>
   )
 }
 
@@ -53,7 +109,7 @@ function TopBar({ login }: { login: string }) {
           <a href="#soluciones">Módulos</a>
           <a href="#faq">Preguntas</a>
         </nav>
-        <a className="lp-btn lp-btn--white lp-top__login" href={login}>Ingresar</a>
+        <EntryMenu login={login} />
       </div>
     </header>
   )
@@ -73,7 +129,7 @@ function Hero() {
             <h1 className="lp-rise lp-d2">Controla tu planta <span className="lp-grad">orden por orden</span>.</h1>
             <p className="lp-rise lp-d3">TSM Core reúne órdenes de trabajo, avance por packing list, personal, materiales e informes en un solo sistema, pensado para una planta metalmecánica.</p>
             <div className="lp-hero__ctas lp-rise lp-d4">
-              <a className="lp-btn lp-btn--white lp-btn--lg" href={login}>Ingresar a TSM Core<ArrowRight /></a>
+              <a className="lp-btn lp-btn--white lp-btn--lg" href={login}>Ingresar al MES<ArrowRight /></a>
               <a className="lp-btn lp-btn--ghost lp-btn--lg" href="#funciona">
                 <span className="lp-btn__play"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4l14 8-14 8z" /></svg></span>
                 Ver cómo funciona

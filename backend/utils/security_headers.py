@@ -10,7 +10,7 @@ Dos cosas que `app.py` no podía resolver con `setdefault` sobre una constante:
    nuevo no invalida la política y no hace falta tocar nada del frontend.
 
 2. El **reparto de indexación**. `tsmcore.com` sirve una landing pública y
-   `app.tsmcore.com` el espacio de trabajo; los dos son el mismo contenedor y
+   `mes.tsmcore.com` el espacio de trabajo del MES; los dos son el mismo contenedor y
    lo único que los distingue es el `Host`. Con una sola `X-Robots-Tag` de
    `noindex` y un `robots.txt` con `Disallow: /` para todos los hosts, la
    landing pública queda igual de invisible que la aplicación privada.

@@ -14,9 +14,13 @@ describe('landing pública', () => {
   it('presenta el MES con su acceso a la aplicación', () => {
     const { container } = render(<LandingPage />)
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Controla tu planta orden por orden.')
-    const logins = screen.getAllByRole('link', { name: /Ingresar/ })
-    expect(logins).toHaveLength(2)
-    for (const link of logins) expect(link.getAttribute('href')).toBe('/login')
+    expect(screen.getByRole('link', { name: /Ingresar al MES/ }).getAttribute('href')).toBe('/login')
+    // «Ingresar» ofrece las dos entradas de la familia: el MES y el ERP (aún próximo).
+    const menu = container.querySelector('.lp-ingreso')!
+    expect(within(menu as HTMLElement).getByRole('link', { name: /TSM Core MES/ }).getAttribute('href')).toBe('/login')
+    expect(menu.textContent).toContain('TSM Core ERP')
+    expect(menu.textContent).toContain('Próximamente')
+    expect(within(menu as HTMLElement).queryByRole('link', { name: /TSM Core ERP/ })).toBeNull()
     expect(container.querySelector('.lp-top .lp-brand__label')?.textContent).toBe('ManufacturingExecution System')
   })
 

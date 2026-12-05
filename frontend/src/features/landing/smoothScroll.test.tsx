@@ -10,7 +10,7 @@ function Page() {
   useInPageLinks(ref)
   return <div ref={ref}>
     <a href="#soluciones">Módulos</a>
-    <a href="https://app.tsmcore.com/login">Ingresar</a>
+    <a href="https://mes.tsmcore.com/login">Ingresar</a>
     <section id="soluciones">Módulos</section>
   </div>
 }

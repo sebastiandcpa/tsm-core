@@ -49,7 +49,7 @@ function AppWindow({ url, active, crumb, title, badge, children }: { url: string
 
 function CreateOrder() {
   return (
-    <AppWindow url="app.tsmcore.com/ordenes/nueva" active="Órdenes" crumb="Órdenes › Nueva" title="Nueva orden de trabajo" badge={<Chip tone="mute">Borrador</Chip>}>
+    <AppWindow url="mes.tsmcore.com/ordenes/nueva" active="Órdenes" crumb="Órdenes › Nueva" title="Nueva orden de trabajo" badge={<Chip tone="mute">Borrador</Chip>}>
       <div className="lp-form">
         <Field label="N.º de OT" value="OT de ejemplo" delay={1} />
         <Field label="Cliente" value="Cliente de ejemplo" delay={1} />
@@ -76,7 +76,7 @@ const PACKING = [
 
 function ImportPacking() {
   return (
-    <AppWindow url="app.tsmcore.com/ordenes/ot-ejemplo/packing-list" active="Órdenes" crumb="Órdenes › OT de ejemplo › Packing list" title="Importar packing list" badge={<Chip tone="run">Revisión 1</Chip>}>
+    <AppWindow url="mes.tsmcore.com/ordenes/ot-ejemplo/packing-list" active="Órdenes" crumb="Órdenes › OT de ejemplo › Packing list" title="Importar packing list" badge={<Chip tone="run">Revisión 1</Chip>}>
       <div className="lp-upload lp-rise lp-d1">
         <span className="lp-upload__type">XLS</span>
         <span className="lp-upload__info">
@@ -108,7 +108,7 @@ const PROGRESS: [string, [string, Tone][]][] = [
 
 function RecordProgress() {
   return (
-    <AppWindow url="app.tsmcore.com/produccion/ot-ejemplo" active="Producción" crumb="Producción › OT de ejemplo" title="Avance por componente" badge={<Chip tone="run">En producción</Chip>}>
+    <AppWindow url="mes.tsmcore.com/produccion/ot-ejemplo" active="Producción" crumb="Producción › OT de ejemplo" title="Avance por componente" badge={<Chip tone="run">En producción</Chip>}>
       <div className="lp-tbl lp-rise lp-d1">
         <table>
           <thead><tr><th>Componente</th><th>Corte</th><th>Perforado</th><th>Soldadura</th><th>Galv.</th></tr></thead>
@@ -143,7 +143,7 @@ const TAREO = [
 
 function StaffAndTimesheet() {
   return (
-    <AppWindow url="app.tsmcore.com/tareo" active="Tareo" crumb="Tareo › 02/12" title="Personal y tareo del día" badge={<Chip tone="ok">Marcador biométrico</Chip>}>
+    <AppWindow url="mes.tsmcore.com/tareo" active="Tareo" crumb="Tareo › 02/12" title="Personal y tareo del día" badge={<Chip tone="ok">Marcador biométrico</Chip>}>
       <div className="lp-tbl lp-rise lp-d1">
         <table>
           <thead><tr><th>Persona</th><th>Proceso</th><th>Componente</th><th>Entrada</th><th>Salida</th><th>Horas</th></tr></thead>
@@ -162,7 +162,7 @@ function StaffAndTimesheet() {
 
 function Report() {
   return (
-    <AppWindow url="app.tsmcore.com/reportes/avance" active="Reportes" crumb="Reportes › Avance por OT" title="Informe de avance · OT de ejemplo" badge={<span className="lp-mini-btn lp-mini-btn--solid">Exportar informe</span>}>
+    <AppWindow url="mes.tsmcore.com/reportes/avance" active="Reportes" crumb="Reportes › Avance por OT" title="Informe de avance · OT de ejemplo" badge={<span className="lp-mini-btn lp-mini-btn--solid">Exportar informe</span>}>
       <div className="lp-kpis">
         {[['Avance general', '64%'], ['Componentes listos', '12 de 30'], ['Fotos de planta', '24']].map(([label, value], i) => (
           <div key={label} className={`lp-kpi lp-rise lp-d${i + 1}`}><span>{label}</span><strong>{value}</strong></div>

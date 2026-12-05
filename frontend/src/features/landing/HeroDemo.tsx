@@ -81,7 +81,7 @@ export function HeroDemo() {
     <figure ref={figureRef} className="lp-demo lp-rise lp-d3" aria-label="Pantallas de TSM Core con datos de ejemplo">
       <div className="lp-demo__glow" aria-hidden="true" />
       <div className="lp-demo__app lp-bob">
-        <div className="lp-win__bar"><i /><i /><i /><span className="lp-win__url">app.tsmcore.com</span></div>
+        <div className="lp-win__bar"><i /><i /><i /><span className="lp-win__url">mes.tsmcore.com</span></div>
         <div className="lp-demo__body">
           <div className="lp-demo__side">
             <img src={emblem} alt="" width="28" height="28" />

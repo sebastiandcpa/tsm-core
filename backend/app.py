@@ -15,6 +15,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
 from utils.database_settings import apply_ssl_defaults, describe, engine_options
 from utils.http_compression import install_compression
+from utils.host_redirect import legacy_redirect_url
 from utils.logging_config import configure_structured_logging
 from utils.request_origin import cross_site_source, parse_trusted_origins
 from utils.security_headers import (
@@ -293,6 +294,15 @@ app.config['SQLALCHEMY_ENGINE_OPTIONS'] = engine_options(db_url)
 
 db.init_app(app)
 migrate.init_app(app, db)
+@app.before_request
+def redirect_legacy_app_host():
+    # app.tsmcore.com → mes.tsmcore.com (ver utils/host_redirect.py).
+    target = legacy_redirect_url(request.host, request.method, request.full_path)
+    if target:
+        return redirect(target, code=301)
+    return None
+
+
 @app.before_request
 def limit_small_json_bodies():
     # Account commands and plant updates contain bounded text, not attachments.

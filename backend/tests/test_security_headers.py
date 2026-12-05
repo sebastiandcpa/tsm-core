@@ -179,7 +179,7 @@ def test_declaring_the_public_host_also_covers_its_www_variant():
     hosts = public_hosts('tsmcore.com')
     assert hosts == {'tsmcore.com', 'www.tsmcore.com'}
     assert is_public_host('WWW.TSMCore.com', hosts) is True
-    assert is_public_host('app.tsmcore.com', hosts) is False
+    assert is_public_host('mes.tsmcore.com', hosts) is False
 
 
 def test_a_host_header_with_a_port_still_matches():
@@ -241,13 +241,13 @@ def test_the_declared_public_host_opens_only_its_root(client, monkeypatch):
     public_settings = client.get('/settings', headers={'Host': 'tsmcore.com'})
     assert public_settings.headers['X-Robots-Tag'] == PRIVATE_ROBOTS_TAG
 
-    workspace_root = client.get('/', headers={'Host': 'app.tsmcore.com'})
+    workspace_root = client.get('/', headers={'Host': 'mes.tsmcore.com'})
     assert workspace_root.headers['X-Robots-Tag'] == PRIVATE_ROBOTS_TAG
 
     public_robots = client.get('/robots.txt', headers={'Host': 'tsmcore.com'})
     assert 'Allow: /' in public_robots.get_data(as_text=True)
 
-    workspace_robots = client.get('/robots.txt', headers={'Host': 'app.tsmcore.com'})
+    workspace_robots = client.get('/robots.txt', headers={'Host': 'mes.tsmcore.com'})
     assert workspace_robots.get_data(as_text=True) == PRIVATE_ROBOTS_TXT
 
 
@@ -274,7 +274,7 @@ def test_the_sitemap_lists_the_landing_and_only_on_the_public_host(client):
     assert 'lastmod' not in body
 
     # El dominio del espacio de trabajo no tiene sitemap que ofrecer.
-    assert client.get('/sitemap.xml', headers={'Host': 'app.tsmcore.com'}).status_code == 404
+    assert client.get('/sitemap.xml', headers={'Host': 'mes.tsmcore.com'}).status_code == 404
 
 
 def test_crawler_control_files_are_not_marked_noindex_on_the_public_host():
