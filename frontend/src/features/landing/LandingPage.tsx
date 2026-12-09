@@ -1,5 +1,12 @@
-import '@fontsource-variable/inter/index.css'
-import '@fontsource-variable/plus-jakarta-sans/index.css'
+import '@fontsource/barlow/latin-500.css'
+import '@fontsource/barlow/latin-600.css'
+import '@fontsource/barlow/latin-700.css'
+import '@fontsource/ibm-plex-sans/latin-400.css'
+import '@fontsource/ibm-plex-sans/latin-500.css'
+import '@fontsource/ibm-plex-sans/latin-600.css'
+import '@fontsource/ibm-plex-sans/latin-700.css'
+import '@fontsource/ibm-plex-mono/latin-400.css'
+import '@fontsource/ibm-plex-mono/latin-500.css'
 import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { erpAvailable, erpLoginHref, loginHref } from '../../shared/hosts'
 import { ArchitectureMap } from './ArchitectureMap'
@@ -54,25 +61,22 @@ function EntryMenu({ login }: { login: string }) {
     <details ref={ref} className="lp-ingreso lp-top__login">
       <summary className="lp-btn lp-btn--white lp-ingreso__toggle">
         Ingresar
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="square" strokeLinejoin="miter" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
       </summary>
       <div className="lp-ingreso__panel">
         <a className="lp-ingreso__item" href={login}>
           <strong>TSM Core MES</strong>
           <span>Planta: órdenes, avance, personal e informes</span>
-          <em>mes.tsmcore.com</em>
         </a>
         {erp ? (
           <a className="lp-ingreso__item" href={erpLoginHref()}>
             <strong>TSM Core ERP</strong>
             <span>Gestión: ventas, facturación y tesorería</span>
-            <em>erp.tsmcore.com</em>
           </a>
         ) : (
           <div className="lp-ingreso__item is-soon" aria-disabled="true">
             <strong>TSM Core ERP <small>Próximamente</small></strong>
             <span>Gestión: ventas, facturación y tesorería</span>
-            <em>erp.tsmcore.com</em>
           </div>
         )}
       </div>
@@ -134,10 +138,7 @@ function Hero() {
             <p className="lp-rise lp-d3">TSM Core reúne dos sistemas alrededor de la orden de trabajo: el MES registra lo que pasa en la planta —avance, personal, materiales y evidencias— y el ERP ordena la gestión de la empresa: ventas, compras, tesorería e inventario.</p>
             <div className="lp-hero__ctas lp-rise lp-d4">
               <a className="lp-btn lp-btn--white lp-btn--lg" href={login}>Ingresar al MES<ArrowRight /></a>
-              <a className="lp-btn lp-btn--ghost lp-btn--lg" href="#funciona">
-                <span className="lp-btn__play"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4l14 8-14 8z" /></svg></span>
-                Ver cómo funciona
-              </a>
+              <a className="lp-btn lp-btn--ghost lp-btn--lg" href="#funciona">Ver cómo funciona</a>
             </div>
           </div>
           <HeroDemo />
@@ -187,7 +188,6 @@ function SystemCard({ system, line, state, live, modules, domain, action }: {
   return (
     <article className={`lp-fam__sys lp-fam__sys--${system.toLowerCase()} lp-reveal`} aria-labelledby={id}>
       <header className="lp-fam__head">
-        <span className="lp-fam__mark" aria-hidden="true">{system}</span>
         <div className="lp-fam__title">
           <h3 id={id}>TSM Core <b>{system}</b></h3>
           <p>{line}</p>
@@ -263,21 +263,28 @@ const Roadmap = memo(function Roadmap() {
 })
 
 const Faq = memo(function Faq() {
+  const half = Math.ceil(FAQS.length / 2)
+  const column = (items: [string, string][], offset: number) => (
+    <div className="lp-faq__list">
+      {items.map(([question, answer], i) => (
+        <details key={question} className="lp-faq__item" open={offset + i === 0}>
+          <summary><h3>{question}</h3><span className="lp-faq__icon" aria-hidden="true" /></summary>
+          <p>{answer}</p>
+        </details>
+      ))}
+    </div>
+  )
   return (
     <section id="faq" className="lp-sec">
-      <div className="lp-wrap lp-faq">
-        <header className="lp-faq__head lp-reveal">
+      <div className="lp-wrap">
+        <header className="lp-head lp-reveal">
           <p className="lp-eyebrow">Preguntas frecuentes</p>
           <h2 className="lp-h2">Antes de empezar</h2>
           <p className="lp-lead">Lo que suelen preguntar antes de trabajar con el MES y el ERP.</p>
         </header>
-        <div className="lp-faq__list lp-reveal">
-          {FAQS.map(([question, answer], i) => (
-            <details key={question} className="lp-faq__item" open={i === 0}>
-              <summary><h3>{question}</h3><span className="lp-faq__icon" aria-hidden="true" /></summary>
-              <p>{answer}</p>
-            </details>
-          ))}
+        <div className="lp-faq lp-reveal">
+          {column(FAQS.slice(0, half), 0)}
+          {column(FAQS.slice(half), half)}
         </div>
       </div>
     </section>

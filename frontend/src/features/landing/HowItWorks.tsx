@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
-import { CHECK_PATH, CheckBox } from './landingIcons'
+import { CHECK_PATH } from './landingIcons'
 import { STEPS } from './landingContent'
 import { STEP_WINDOWS } from './StepWindows'
 import { useActiveWhenVisible } from './useActiveWhenVisible'
@@ -59,7 +59,7 @@ export function HowItWorks({ controlRef }: { controlRef: RefObject<StepControl |
                   <button type="button" className="lp-how__btn" aria-pressed={on} aria-controls="lp-how-window" onClick={() => select(i)}>
                     <span className="lp-how__node">
                       {i < step
-                        ? <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-label="hecho"><path d={CHECK_PATH} /></svg>
+                        ? <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="square" strokeLinejoin="miter" aria-label="hecho"><path d={CHECK_PATH} /></svg>
                         : <span>{i + 1}</span>}
                     </span>
                     <span className="lp-how__name">{item.name}</span>
@@ -69,7 +69,7 @@ export function HowItWorks({ controlRef }: { controlRef: RefObject<StepControl |
                     <div className="lp-how__detail lp-fade">
                       <p>{item.text}</p>
                       <ul>
-                        {item.bullets.map((bullet) => <li key={bullet}><CheckBox className="lp-checkbox--cyan" />{bullet}</li>)}
+                        {item.bullets.map((bullet) => <li key={bullet}><span className="lp-how__mark" aria-hidden="true" />{bullet}</li>)}
                       </ul>
                       {auto && (
                         <span className="lp-how__timer" aria-hidden="true">
