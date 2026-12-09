@@ -27,9 +27,9 @@ describe('landing pública', () => {
 
   it('cada necesidad responde y abre su paso en «Cómo funciona»', () => {
     render(<LandingPage />)
-    const card = screen.getByRole('heading', { name: 'Saber quién te debe y cuánto' }).closest('article')!
-    expect(within(card).getByText('Oficina')).toBeTruthy()
-    const link = within(card).getByRole('link', { name: 'Verlo en el paso 5 →' })
+    const link = screen.getByRole('heading', { name: 'Saber quién te debe y cuánto' }).closest('a')!
+    expect(within(link.closest('.lp-needs__col') as HTMLElement).getByText('Oficina')).toBeTruthy()
+    expect(link.textContent).toContain('Paso 5')
     expect(link.getAttribute('href')).toBe('#funciona')
     fireEvent.click(link)
     expect(stepButton('Factura y cobra').getAttribute('aria-pressed')).toBe('true')

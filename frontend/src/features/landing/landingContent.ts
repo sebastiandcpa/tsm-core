@@ -1,19 +1,9 @@
-import revisaAvance from './media/revisa-avance-128.webp?no-inline'
-import tabletPlanta from './media/tablet-planta-128.webp?no-inline'
-import operarioPlanta from './media/operario-planta-128.webp?no-inline'
-import oficinaInforme from './media/oficina-informe-128.webp?no-inline'
 import esmerilado860 from './media/esmerilado-viga-860.webp'
 import esmerilado520 from './media/esmerilado-viga-520.webp'
 import torre860 from './media/torre-celosia-860.webp'
 import torre520 from './media/torre-celosia-520.webp'
 import pernos860 from './media/pernos-acero-860.webp'
 import pernos520 from './media/pernos-acero-520.webp'
-import moduloOrdenes from './media/modulo-ordenes-480.webp'
-import moduloPlaneamiento from './media/modulo-planeamiento-480.webp'
-import moduloAlmacen from './media/modulo-almacen-480.webp'
-import moduloPersonal from './media/modulo-personal-480.webp'
-import moduloFotografias from './media/modulo-fotografias-480.webp'
-import moduloInformes from './media/modulo-informes-480.webp'
 
 /**
  * Textos de la landing. Cada idea aparece una sola vez: «¿Qué necesitas
@@ -37,15 +27,15 @@ export const STEPS: Step[] = [
   { name: 'Factura y cobra', system: 'ERP', text: 'La factura lleva la OT, el IGV y la detracción; el cobro entra a caja o banco y la cartera se actualiza sola.', bullets: ['Factura, boleta y nota de crédito', 'IGV y detracción calculados', 'Cuentas por cobrar con su vencimiento'] },
 ]
 
-export type Need = { title: string; answer: string; step: number; image: string; area: 'Planta' | 'Oficina' }
+export type Need = { title: string; answer: string; step: number; area: 'Planta' | 'Oficina' }
 
 export const NEEDS: Need[] = [
-  { area: 'Planta', title: 'Saber cuánto le falta a cada OT', answer: 'Abres la orden y ves el porcentaje listo por peso, y qué componente o proceso va atrasado.', step: 2, image: revisaAvance },
-  { area: 'Planta', title: 'Dejar el Excel de avance', answer: 'El avance lo registra quien hace el trabajo. Ya no hay una hoja que alguien tenga que actualizar.', step: 1, image: tabletPlanta },
-  { area: 'Planta', title: 'Controlar asistencia y horas', answer: 'Sabes quién vino, a qué hora y en qué orden trabajó, con las horas del marcador y sin reconstruir cuadernos.', step: 2, image: operarioPlanta },
-  { area: 'Oficina', title: 'Facturar sin rehacer cálculos', answer: 'La factura sale con la OT, el IGV y la detracción calculados, y no se edita: se anula con nota de crédito.', step: 4, image: oficinaInforme },
-  { area: 'Oficina', title: 'Saber quién te debe y cuánto', answer: 'La cartera muestra lo pendiente y lo vencido por cliente, en soles y en dólares, con cada cobro registrado por tesorería.', step: 4, image: moduloInformes },
-  { area: 'Oficina', title: 'Comprar y pagar a tiempo', answer: 'Las compras entran al almacén con su costo y cada factura de proveedor tiene su saldo por pagar.', step: 3, image: moduloAlmacen },
+  { area: 'Planta', title: 'Saber cuánto le falta a cada OT', answer: 'Abres la orden y ves el porcentaje listo por peso, y qué componente o proceso va atrasado.', step: 2 },
+  { area: 'Planta', title: 'Dejar el Excel de avance', answer: 'El avance lo registra quien hace el trabajo. Ya no hay una hoja que alguien tenga que actualizar.', step: 1 },
+  { area: 'Planta', title: 'Controlar asistencia y horas', answer: 'Sabes quién vino, a qué hora y en qué orden trabajó, con las horas del marcador y sin reconstruir cuadernos.', step: 2 },
+  { area: 'Oficina', title: 'Facturar sin rehacer cálculos', answer: 'La factura sale con la OT, el IGV y la detracción calculados, y no se edita: se anula con nota de crédito.', step: 4 },
+  { area: 'Oficina', title: 'Saber quién te debe y cuánto', answer: 'La cartera muestra lo pendiente y lo vencido por cliente, en soles y en dólares, con cada cobro registrado por tesorería.', step: 4 },
+  { area: 'Oficina', title: 'Comprar y pagar a tiempo', answer: 'Las compras entran al almacén con su costo y cada factura de proveedor tiene su saldo por pagar.', step: 3 },
 ]
 
 export type ReasonRow = { label: string; state: string; tone: 'ok' | 'run' | 'mute' }
@@ -72,16 +62,16 @@ export const REASONS: Reason[] = [
   },
 ]
 
-export type Module = { tag: string; name: string; text: string; image: string }
+export type Module = { name: string; text: string }
 
-/** Módulos del MES, con foto. */
+/** Módulos del MES. */
 export const MES_MODULES: Module[] = [
-  { tag: 'Orden', name: 'Órdenes y producción', text: 'Componentes y procesos', image: moduloOrdenes },
-  { tag: 'Plan', name: 'Planeamiento', text: 'Secuencia y fechas', image: moduloPlaneamiento },
-  { tag: 'Material', name: 'Requerimientos y almacén', text: 'Materiales por OT', image: moduloAlmacen },
-  { tag: 'Personal', name: 'Personal y tareo', text: 'Asistencia y horas', image: moduloPersonal },
-  { tag: 'Evidencia', name: 'Fotografías de planta', text: 'Evidencia en su OT', image: moduloFotografias },
-  { tag: 'Informe', name: 'Informes y trazabilidad', text: 'Reportes por OT', image: moduloInformes },
+  { name: 'Órdenes y producción', text: 'OT, packing list y avance por componente y proceso.' },
+  { name: 'Planeamiento', text: 'Secuencia de procesos y fechas de cada orden.' },
+  { name: 'Requerimientos y almacén', text: 'Materiales pedidos y entregados por OT.' },
+  { name: 'Personal y tareo', text: 'Asistencia, horas del marcador y tareo por OT.' },
+  { name: 'Fotografías de planta', text: 'Evidencia de cada avance dentro de su orden.' },
+  { name: 'Informes y trazabilidad', text: 'Informe de la OT y fotográfico en PDF.' },
 ]
 
 /** Módulos del ERP: lo que ya está construido. */

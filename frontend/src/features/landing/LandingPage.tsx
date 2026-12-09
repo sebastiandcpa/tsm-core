@@ -1,15 +1,15 @@
 import '@fontsource-variable/inter/index.css'
 import '@fontsource-variable/plus-jakarta-sans/index.css'
-import { memo, useCallback, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { erpAvailable, erpLoginHref, loginHref } from '../../shared/hosts'
 import { ArchitectureMap } from './ArchitectureMap'
 import { BenefitStrip, HeroDemo } from './HeroDemo'
 import { HowItWorks, type StepControl } from './HowItWorks'
 import { CompareSlider, WhyTabs } from './LandingSections'
-import { LandingPhoto } from './LandingPhoto'
 import { useInPageLinks } from './smoothScroll'
 import { ArrowRight } from './landingIcons'
-import { ERP_MODULES, FAQS, MES_MODULES, NEEDS, ROADMAP } from './landingContent'
+import { ERP_MODULES, FAQS, MES_MODULES, NEEDS, ROADMAP, type Module, type Need } from './landingContent'
+import { ModuleIcon } from './moduleIcons'
 import emblem from './media/emblema-104.webp'
 import heroPhoto from './media/portada-soldadura-1200.webp'
 import heroPhotoSmall from './media/portada-soldadura-720.webp'
@@ -149,6 +149,7 @@ function Hero() {
 }
 
 const Needs = memo(function Needs({ onPickStep }: { onPickStep: (step: number) => void }) {
+  const areas: Need['area'][] = ['Planta', 'Oficina']
   return (
     <section id="quiero" className="lp-sec">
       <div className="lp-wrap">
@@ -157,16 +158,21 @@ const Needs = memo(function Needs({ onPickStep }: { onPickStep: (step: number) =
           <h2 className="lp-h2">¿Qué necesitas resolver?</h2>
         </header>
         <div className="lp-needs">
-          {NEEDS.map((need) => (
-            <article key={need.title} className={`lp-need lp-lift lp-reveal lp-need--${need.area.toLowerCase()}`}>
-              <span className="lp-need__area">{need.area}</span>
-              <div className="lp-need__top">
-                <span className="lp-need__img"><img src={need.image} alt="" width="56" height="56" loading="lazy" decoding="async" /></span>
-                <h3>{need.title}</h3>
-              </div>
-              <p>{need.answer}</p>
-              <a href="#funciona" onClick={() => onPickStep(need.step)}>Verlo en el paso {need.step + 1} →</a>
-            </article>
+          {areas.map((area) => (
+            <div key={area} className={`lp-needs__col lp-needs__col--${area.toLowerCase()} lp-reveal`}>
+              <p className="lp-needs__head"><strong>{area}</strong><span>{area === 'Planta' ? 'en el MES' : 'en el ERP'}</span></p>
+              <ol>
+                {NEEDS.filter((need) => need.area === area).map((need, i) => (
+                  <li key={need.title}>
+                    <a className="lp-need" href="#funciona" onClick={() => onPickStep(need.step)}>
+                      <span className="lp-need__num">{String(i + 1).padStart(2, '0')}</span>
+                      <span className="lp-need__body"><h3>{need.title}</h3><span>{need.answer}</span></span>
+                      <span className="lp-need__go">Paso {need.step + 1}<ArrowRight /></span>
+                    </a>
+                  </li>
+                ))}
+              </ol>
+            </div>
           ))}
         </div>
       </div>
@@ -174,7 +180,37 @@ const Needs = memo(function Needs({ onPickStep }: { onPickStep: (step: number) =
   )
 })
 
-/** Los dos sistemas de la familia, uno junto al otro. */
+function SystemCard({ system, line, state, live, modules, domain, action }: {
+  system: 'MES' | 'ERP'; line: string; state: string; live: boolean; modules: Module[]; domain: string; action: ReactNode
+}) {
+  const id = `lp-fam-${system.toLowerCase()}`
+  return (
+    <article className={`lp-fam__sys lp-fam__sys--${system.toLowerCase()} lp-reveal`} aria-labelledby={id}>
+      <header className="lp-fam__head">
+        <span className="lp-fam__mark" aria-hidden="true">{system}</span>
+        <div className="lp-fam__title">
+          <h3 id={id}>TSM Core <b>{system}</b></h3>
+          <p>{line}</p>
+        </div>
+        <span className={`lp-fam__state${live ? ' is-live' : ''}`}><i aria-hidden="true" />{state}</span>
+      </header>
+      <ul className="lp-fam__mods">
+        {modules.map((module) => (
+          <li key={module.name}>
+            <ModuleIcon name={module.name} />
+            <span><strong>{module.name}</strong><span>{module.text}</span></span>
+          </li>
+        ))}
+      </ul>
+      <div className="lp-fam__foot">
+        <code>{domain}</code>
+        {action}
+      </div>
+    </article>
+  )
+}
+
+/** Los dos sistemas de la familia, con la misma estructura uno junto al otro. */
 const Family = memo(function Family({ login }: { login: string }) {
   const erp = erpAvailable()
   return (
@@ -186,49 +222,16 @@ const Family = memo(function Family({ login }: { login: string }) {
           <p className="lp-lead">Cada uno con su acceso, sus usuarios y sus permisos, y la orden de trabajo como referencia común entre los dos.</p>
         </header>
         <div className="lp-fam">
-          <article className="lp-fam__sys lp-fam__sys--mes lp-reveal" aria-labelledby="lp-fam-mes">
-            <header className="lp-fam__head">
-              <div>
-                <h3 id="lp-fam-mes">TSM Core <b>MES</b></h3>
-                <p>Lo que se fabrica, quién lo hace y cuánto falta para terminar.</p>
-              </div>
-              <span className="lp-fam__state is-live">En uso</span>
-            </header>
-            <div className="lp-fam__mods">
-              {MES_MODULES.map((module) => (
-                <div key={module.name} className="lp-module lp-lift">
-                  <LandingPhoto src={module.image} alt="" loading="lazy" decoding="async" className="lp-module__photo" />
-                  <span className="lp-module__veil" aria-hidden="true" />
-                  <span className="lp-module__tag">{module.tag}</span>
-                  <div className="lp-module__text"><h4>{module.name}</h4><span>{module.text}</span></div>
-                </div>
-              ))}
-            </div>
-            <div className="lp-fam__foot">
-              <span>mes.tsmcore.com</span>
-              <a className="lp-btn lp-btn--white" href={login}>Ingresar al MES<ArrowRight /></a>
-            </div>
-          </article>
-          <article className="lp-fam__sys lp-fam__sys--erp lp-reveal" aria-labelledby="lp-fam-erp">
-            <header className="lp-fam__head">
-              <div>
-                <h3 id="lp-fam-erp">TSM Core <b>ERP</b></h3>
-                <p>Lo que se vende, se compra, se cobra y se paga, con su respaldo.</p>
-              </div>
-              <span className={`lp-fam__state${erp ? ' is-live' : ''}`}>{erp ? 'En línea' : 'Próximamente en línea'}</span>
-            </header>
-            <ul className="lp-fam__list">
-              {ERP_MODULES.map(([name, text]) => (
-                <li key={name}><strong>{name}</strong><span>{text}</span></li>
-              ))}
-            </ul>
-            <div className="lp-fam__foot">
-              <span>erp.tsmcore.com</span>
-              {erp
-                ? <a className="lp-btn lp-btn--ink" href={erpLoginHref()}>Ingresar al ERP<ArrowRight /></a>
-                : <span className="lp-fam__soon">Pronto en línea</span>}
-            </div>
-          </article>
+          <SystemCard
+            system="MES" line="Lo que se fabrica, quién lo hace y cuánto falta para terminar." state="En uso" live
+            modules={MES_MODULES} domain="mes.tsmcore.com"
+            action={<a className="lp-btn lp-btn--white" href={login}>Ingresar al MES<ArrowRight /></a>}
+          />
+          <SystemCard
+            system="ERP" line="Lo que se vende, se compra, se cobra y se paga, con su respaldo." state={erp ? 'En línea' : 'Próximamente en línea'} live={erp}
+            modules={ERP_MODULES.map(([name, text]) => ({ name, text }))} domain="erp.tsmcore.com"
+            action={erp ? <a className="lp-btn lp-btn--ink" href={erpLoginHref()}>Ingresar al ERP<ArrowRight /></a> : <span className="lp-fam__soon">Pronto en línea</span>}
+          />
         </div>
       </div>
     </section>
@@ -244,15 +247,16 @@ const Roadmap = memo(function Roadmap() {
           <h2 className="lp-h2">De la planta a la empresa completa</h2>
           <p className="lp-lead">Primero la planta, luego la oficina. Lo que todavía falta se presenta como próximo, nunca como hecho.</p>
         </header>
-        <div className="lp-road">
-          <div className="lp-road__dash" aria-hidden="true" />
-          {ROADMAP.map((item) => (
-            <div key={item.when} className={`lp-road__item lp-reveal${item.current ? ' is-now' : ''}`}>
+        <ol className="lp-road">
+          {ROADMAP.map((item, i) => (
+            <li key={item.when} className={`lp-road__step lp-road__step--${i} lp-reveal${item.current ? ' is-now' : ''}`}>
+              <span className="lp-road__node" aria-hidden="true" />
               <span className="lp-road__when">{item.when}</span>
-              <div className="lp-road__card lp-lift"><h3>{item.name}</h3><p>{item.text}</p></div>
-            </div>
+              <h3>{item.name}</h3>
+              <p>{item.text}</p>
+            </li>
           ))}
-        </div>
+        </ol>
       </div>
     </section>
   )
@@ -260,15 +264,19 @@ const Roadmap = memo(function Roadmap() {
 
 const Faq = memo(function Faq() {
   return (
-    <section id="faq" className="lp-sec lp-sec--compact">
-      <div className="lp-wrap">
-        <header className="lp-head lp-head--faq lp-reveal">
+    <section id="faq" className="lp-sec">
+      <div className="lp-wrap lp-faq">
+        <header className="lp-faq__head lp-reveal">
           <p className="lp-eyebrow">Preguntas frecuentes</p>
           <h2 className="lp-h2">Antes de empezar</h2>
+          <p className="lp-lead">Lo que suelen preguntar antes de trabajar con el MES y el ERP.</p>
         </header>
-        <div className="lp-faq">
-          {FAQS.map(([question, answer]) => (
-            <div key={question} className="lp-faq__item lp-reveal"><h3>{question}</h3><p>{answer}</p></div>
+        <div className="lp-faq__list lp-reveal">
+          {FAQS.map(([question, answer], i) => (
+            <details key={question} className="lp-faq__item" open={i === 0}>
+              <summary><h3>{question}</h3><span className="lp-faq__icon" aria-hidden="true" /></summary>
+              <p>{answer}</p>
+            </details>
           ))}
         </div>
       </div>
