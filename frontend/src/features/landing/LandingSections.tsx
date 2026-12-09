@@ -27,7 +27,7 @@ export function WhyTabs() {
       <div className="lp-wrap lp-stack">
         <header className="lp-head lp-head--tight lp-reveal">
           <p className="lp-eyebrow">Por qué TSM Core</p>
-          <h2 className="lp-h2">Hecho para tu planta, no adaptado</h2>
+          <h2 className="lp-h2">¿Por qué TSM Core?</h2>
         </header>
         <div role="tablist" aria-label="Razones" className="lp-tabs" onKeyDown={onKey}>
           {REASONS.map((item, i) => (
@@ -127,8 +127,8 @@ export function CompareSlider() {
       <div className="lp-wrap lp-stack">
         <header className="lp-head lp-head--tight lp-reveal">
           <p className="lp-eyebrow">Antes y después</p>
-          <h2 className="lp-h2">Del Excel suelto a la OT bajo control</h2>
-          <p className="lp-lead">Arrastra la barra.</p>
+          <h2 className="lp-h2">Lo que cambia en tu planta</h2>
+          <p className="lp-lead">Arrastra la barra para comparar el trabajo con hojas sueltas y con TSM Core.</p>
         </header>
         <div
           ref={stageRef}

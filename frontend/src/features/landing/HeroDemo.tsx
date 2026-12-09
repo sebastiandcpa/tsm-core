@@ -129,8 +129,8 @@ export function HeroDemo() {
 }
 
 const BENEFITS = [
-  ['Avance real, desde la planta', 'Informes por OT sin armarlos', 'Cada pieza rastreada'],
-  ['IGV y detracción calculados', 'Cartera por cobrar al día', 'Cada operación con responsable'],
+  ['Avance real, registrado en planta', 'Informes por OT sin armarlos a mano', 'Trazabilidad de cada pieza'],
+  ['Facturas con IGV y detracción', 'Cartera por cobrar al día', 'Cada operación con su responsable'],
 ]
 
 /** Franja inferior de la portada: dos juegos de beneficios que se alternan. */

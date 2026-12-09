@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import LandingPage from './LandingPage'
+import { ARCH_AUTO_MS } from './ArchitectureMap'
 import { STEP_AUTO_MS } from './HowItWorks'
 import { DEMO_TICK_MS } from './demoTimeline'
 
@@ -13,7 +14,7 @@ const stepButton = (name: string) => screen.getByRole('button', { name: new RegE
 describe('landing pública', () => {
   it('presenta la familia MES + ERP con su acceso', () => {
     const { container } = render(<LandingPage />)
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Controla cada OT, del corte a la cobranza.')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Producción y gestión, en una sola plataforma.')
     for (const link of screen.getAllByRole('link', { name: /Ingresar al MES/ })) expect(link.getAttribute('href')).toBe('/login')
     // «Ingresar» ofrece las dos entradas de la familia: el MES y el ERP (aún próximo).
     const menu = container.querySelector('.lp-ingreso')!
@@ -21,14 +22,14 @@ describe('landing pública', () => {
     expect(menu.textContent).toContain('TSM Core ERP')
     expect(menu.textContent).toContain('Próximamente')
     expect(within(menu as HTMLElement).queryByRole('link', { name: /TSM Core ERP/ })).toBeNull()
-    expect(container.querySelector('.lp-top .lp-brand__label')?.textContent).toBe('MES y ERP parametalmecánica')
+    expect(container.querySelector('.lp-top .lp-brand__label')?.textContent).toBe('PlataformaMES + ERP')
   })
 
   it('cada necesidad responde y abre su paso en «Cómo funciona»', () => {
     render(<LandingPage />)
-    const card = screen.getByRole('heading', { name: 'No sabes quién te debe' }).closest('article')!
+    const card = screen.getByRole('heading', { name: 'Saber quién te debe y cuánto' }).closest('article')!
     expect(within(card).getByText('Oficina')).toBeTruthy()
-    const link = within(card).getByRole('link', { name: 'Ver paso 5 →' })
+    const link = within(card).getByRole('link', { name: 'Verlo en el paso 5 →' })
     expect(link.getAttribute('href')).toBe('#funciona')
     fireEvent.click(link)
     expect(stepButton('Factura y cobra').getAttribute('aria-pressed')).toBe('true')
@@ -55,9 +56,9 @@ describe('landing pública', () => {
   it('las pestañas de «Por qué» cambian el panel y se recorren con flechas', () => {
     render(<LandingPage />)
     const tabs = screen.getAllByRole('tab')
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['Hecho para metalmecánica', 'La OT como raíz', 'Cada quien, lo suyo'])
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Pensado para producir', 'La OT como raíz', 'Cada quien, lo suyo'])
     fireEvent.click(tabs[2])
-    expect(screen.getByRole('tabpanel').textContent).toContain('Cada uno ve lo suyo. Todo queda registrado.')
+    expect(screen.getByRole('tabpanel').textContent).toContain('Quién, qué, cuándo, y solo lo que le toca.')
     fireEvent.keyDown(tabs[2], { key: 'ArrowRight' })
     expect(screen.getAllByRole('tab')[0].getAttribute('aria-selected')).toBe('true')
   })
@@ -91,5 +92,17 @@ describe('landing pública', () => {
     expect(new Set(questions).size).toBe(questions.length)
     const footer = within(container.querySelector('footer')!)
     expect(footer.getAllByRole('link').map((link) => link.textContent)).toEqual(['Cómo funciona', 'Dos sistemas'])
+  })
+
+  it('el mapa de arquitectura muestra qué registra cada módulo y se queda en el elegido', () => {
+    const { container } = render(<LandingPage />)
+    const map = container.querySelector('#arquitectura') as HTMLElement
+    fireEvent.click(within(map).getByRole('button', { name: 'Tesorería' }))
+    expect(within(map).getByText(/cobros, pagos parciales y transferencias/)).toBeTruthy()
+    expect(map.querySelector('.lp-arch__fields li.is-on')?.textContent).toBe('Cobros y pagos')
+    act(() => { vi.advanceTimersByTime(ARCH_AUTO_MS * 3) })
+    expect(within(map).getByRole('button', { name: 'Tesorería' }).getAttribute('aria-pressed')).toBe('true')
+    // Dice lo que aún no existe: el enlace automático entre los dos sistemas.
+    expect(map.textContent).toContain('el enlace automático está en la hoja de ruta')
   })
 })
