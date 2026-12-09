@@ -1,11 +1,7 @@
-import '@fontsource/barlow/latin-500.css'
 import '@fontsource/barlow/latin-600.css'
-import '@fontsource/barlow/latin-700.css'
 import '@fontsource/ibm-plex-sans/latin-400.css'
-import '@fontsource/ibm-plex-sans/latin-500.css'
 import '@fontsource/ibm-plex-sans/latin-600.css'
 import '@fontsource/ibm-plex-sans/latin-700.css'
-import '@fontsource/ibm-plex-mono/latin-400.css'
 import '@fontsource/ibm-plex-mono/latin-500.css'
 import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { erpAvailable, erpLoginHref, loginHref } from '../../shared/hosts'
@@ -354,6 +350,18 @@ export default function LandingPage() {
     const root = document.documentElement
     root.classList.add('lp-page')
     return () => root.classList.remove('lp-page')
+  }, [])
+
+  // Las animaciones continuas solo corren en la parte de la página que se ve:
+  // fuera de la pantalla se pausan y no gastan procesador ni batería.
+  useEffect(() => {
+    const host = rootRef.current
+    if (!host || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) entry.target.classList.toggle('lp-off', !entry.isIntersecting)
+    }, { rootMargin: '200px 0px' })
+    host.querySelectorAll('.lp-hero, main > section').forEach((section) => observer.observe(section))
+    return () => observer.disconnect()
   }, [])
 
   return (
