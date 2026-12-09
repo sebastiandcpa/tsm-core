@@ -110,8 +110,8 @@ function TopBar({ login }: { login: string }) {
         <a href="#inicio" className="lp-top__home" aria-label="TSM Core, inicio"><Brand size={52} /></a>
         <nav aria-label="Secciones" className="lp-top__nav">
           <a href="#funciona">Cómo funciona</a>
-          <a href="#soluciones">Dos sistemas</a>
           <a href="#porque">Por qué TSM Core</a>
+          <a href="#soluciones">Dos sistemas</a>
           <a href="#faq">Preguntas</a>
         </nav>
         <EntryMenu login={login} />
@@ -263,15 +263,33 @@ const Roadmap = memo(function Roadmap() {
 })
 
 const Faq = memo(function Faq() {
+  const [open, setOpen] = useState<number | null>(0)
   const half = Math.ceil(FAQS.length / 2)
-  const column = (items: [string, string][], offset: number) => (
+  const column = (offset: number) => (
     <div className="lp-faq__list">
-      {items.map(([question, answer], i) => (
-        <details key={question} className="lp-faq__item" open={offset + i === 0}>
-          <summary><h3>{question}</h3><span className="lp-faq__icon" aria-hidden="true" /></summary>
-          <p>{answer}</p>
-        </details>
-      ))}
+      {FAQS.slice(offset, offset + half).map(([question, answer], i) => {
+        const index = offset + i
+        const isOpen = open === index
+        return (
+          <div key={question} className={`lp-faq__item${isOpen ? ' is-open' : ''}`}>
+            <h3>
+              <button
+                type="button"
+                id={`lp-faq-q${index}`}
+                aria-expanded={isOpen}
+                aria-controls={`lp-faq-a${index}`}
+                onClick={() => setOpen(isOpen ? null : index)}
+              >
+                <span>{question}</span>
+                <span className="lp-faq__icon" aria-hidden="true" />
+              </button>
+            </h3>
+            <div className="lp-faq__answer" id={`lp-faq-a${index}`} role="region" aria-labelledby={`lp-faq-q${index}`}>
+              <div><p>{answer}</p></div>
+            </div>
+          </div>
+        )
+      })}
     </div>
   )
   return (
@@ -283,8 +301,8 @@ const Faq = memo(function Faq() {
           <p className="lp-lead">Lo que suelen preguntar antes de trabajar con el MES y el ERP.</p>
         </header>
         <div className="lp-faq lp-reveal">
-          {column(FAQS.slice(0, half), 0)}
-          {column(FAQS.slice(half), half)}
+          {column(0)}
+          {column(half)}
         </div>
       </div>
     </section>

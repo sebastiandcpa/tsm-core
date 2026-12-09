@@ -116,5 +116,6 @@ export const FAQS: [string, string][] = [
   ['¿Y si el cliente cambia el packing list?', 'Subes la nueva versión como otra revisión. La anterior no se borra y lo ya avanzado conserva su historial.'],
   ['¿Se puede borrar una factura o un pago?', 'No. Una factura se anula con nota de crédito y un movimiento se corrige con el contrario, así el historial siempre cuadra.'],
   ['¿Sirve desde el celular o la tablet?', 'Sí. Las pantallas de planta se acomodan a pantallas pequeñas para registrar donde se trabaja; la oficina se usa mejor en PC.'],
+  ['¿Queda registro de quién hizo cada cambio?', 'Sí. Cada avance, foto y movimiento queda con el usuario que lo registró, así siempre se sabe quién hizo qué y cuándo.'],
   ['¿En qué formato salen los informes?', 'Los informes de la OT y el fotográfico se generan en PDF; la asistencia y el tareo se descargan en Excel.'],
 ]

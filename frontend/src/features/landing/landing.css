@@ -748,17 +748,10 @@ html.lp-page body { overflow-x: clip; overflow-y: visible; }
 /* ---------- Preguntas: acordeón con encabezado fijo */
 .lp-faq__list { border-top: 1px solid var(--lp-line); }
 .lp-faq__item { border-bottom: 1px solid var(--lp-line); }
-.lp-faq__item summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 20px 4px; cursor: pointer; }
-.lp-faq__item summary::-webkit-details-marker { display: none; }
-.lp-faq__item summary:focus-visible { outline: 2px solid var(--lp-blue); outline-offset: 2px; border-radius: 4px; }
 .lp-faq__item h3 { font-family: var(--lp-head-font); font-size: 18px; font-weight: 700; letter-spacing: -.005em; transition: color .2s; }
-.lp-faq__item summary:hover h3 { color: var(--lp-blue); }
 .lp-faq__icon { position: relative; flex: none; width: 30px; height: 30px; border-radius: 50%; border: 1px solid #cfd7e2; transition: transform .25s, background-color .25s, border-color .25s; }
 .lp-faq__icon::before, .lp-faq__icon::after { content: ''; position: absolute; left: 50%; top: 50%; width: 11px; height: 1.6px; margin: -.8px 0 0 -5.5px; border-radius: 1px; background: var(--lp-ink); transition: background-color .25s; }
 .lp-faq__icon::after { transform: rotate(90deg); }
-.lp-faq__item[open] .lp-faq__icon { transform: rotate(45deg); background: var(--lp-ink); border-color: var(--lp-ink); }
-.lp-faq__item[open] .lp-faq__icon::before, .lp-faq__item[open] .lp-faq__icon::after { background: #ffffff; }
-.lp-faq__item p { padding: 0 56px 22px 4px; font-size: 15.5px; line-height: 1.65; color: var(--lp-text); animation: lp-fade .35s ease both; }
 
 @media (max-width: 1000px) {
   .lp-fam { grid-template-columns: minmax(0, 1fr); }
@@ -782,7 +775,6 @@ html.lp-page body { overflow-x: clip; overflow-y: visible; }
   .lp-fam__title h3 { font-size: 22px; }
   .lp-fam__mods { grid-template-columns: minmax(0, 1fr); }
   .lp-faq__item h3 { font-size: 16.5px; }
-  .lp-faq__item p { padding-right: 8px; }
 }
 
 
@@ -860,13 +852,9 @@ html.lp-page body { overflow-x: clip; overflow-y: visible; }
 .lp-fam__head { grid-template-columns: minmax(0, 1fr) auto; }
 .lp-faq__icon { width: 20px; height: 20px; border: 0; border-radius: 0; }
 .lp-faq__icon::before, .lp-faq__icon::after { width: 14px; height: 1.5px; margin: -.75px 0 0 -7px; border-radius: 0; }
-.lp-faq__item[open] .lp-faq__icon { background: none; }
-.lp-faq__item[open] .lp-faq__icon::before, .lp-faq__item[open] .lp-faq__icon::after { background: var(--lp-blue); }
 
 /* Preguntas: dos columnas para verlas todas a la vez */
 .lp-faq { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 48px; align-items: start; }
-.lp-faq__item summary { padding: 18px 2px; }
-.lp-faq__item p { padding: 0 36px 20px 2px; font-size: 15px; }
 @media (max-width: 1100px) { .lp-hero__copy h1 { font-size: 60px; } }
 @media (max-width: 900px) {
   .lp-faq { grid-template-columns: minmax(0, 1fr); }
@@ -875,3 +863,34 @@ html.lp-page body { overflow-x: clip; overflow-y: visible; }
 }
 @media (max-width: 640px) { .lp-hero__copy h1 { font-size: 42px; } }
 .lp .lp-btn { font-weight: 600; }
+
+/* Dos sistemas en laptop: las dos tarjetas caben enteras en una pantalla */
+@media (min-width: 1181px) and (max-height: 960px) {
+  #soluciones { padding-top: 28px; padding-bottom: 36px; scroll-margin-top: 81px; }
+  #soluciones .lp-head { margin-bottom: 22px; }
+  #soluciones .lp-h2 { font-size: 38px; }
+  #soluciones .lp-lead { margin-top: 6px; font-size: 15.5px; }
+  .lp-fam__sys { padding: 22px 24px; gap: 16px; }
+  .lp-fam__title h3 { font-size: 24px; }
+  .lp-fam__title p { margin-top: 3px; font-size: 14px; }
+  .lp-fam__mods li { padding: 11px 14px; gap: 10px; }
+  .lp-fam__mods strong { font-size: 14.5px; }
+  .lp-fam__mods li > span { gap: 1px; }
+  .lp-fam__mods li > span > span { font-size: 13px; line-height: 1.4; }
+}
+
+/* Preguntas: botón que abre y cierra con animación */
+.lp-faq__item h3 { margin: 0; font-size: inherit; }
+.lp-faq__item button { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 2px; cursor: pointer; font-family: var(--lp-head-font); font-size: 18.5px; font-weight: 600; line-height: 1.3; color: var(--lp-ink); transition: color .2s; }
+.lp-faq__item button:hover, .lp-faq__item.is-open button { color: var(--lp-blue); }
+.lp-faq__item button:focus-visible { outline: 2px solid var(--lp-blue); outline-offset: 2px; }
+.lp-faq__icon { transition: transform .35s cubic-bezier(.2, .7, .2, 1); }
+.lp-faq__icon::before, .lp-faq__icon::after { background: currentColor; }
+.lp-faq__item.is-open .lp-faq__icon { transform: rotate(45deg); }
+.lp-faq__answer { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .38s cubic-bezier(.2, .7, .2, 1); }
+.lp-faq__item.is-open .lp-faq__answer { grid-template-rows: 1fr; }
+.lp-faq__answer > div { overflow: hidden; min-height: 0; }
+.lp-faq__answer p { margin: 0; padding: 0 36px 20px 2px; font-size: 15px; line-height: 1.65; color: var(--lp-text); opacity: 0; transform: translateY(-6px); transition: opacity .25s ease, transform .35s cubic-bezier(.2, .7, .2, 1); }
+.lp-faq__item.is-open .lp-faq__answer p { opacity: 1; transform: none; transition-delay: .08s; }
+.lp-faq__item:not(.is-open) .lp-faq__answer { visibility: hidden; transition: grid-template-rows .38s cubic-bezier(.2, .7, .2, 1), visibility 0s .38s; }
+@media (max-width: 640px) { .lp-faq__item button { font-size: 16.5px; } .lp-faq__answer p { padding-right: 8px; } }
