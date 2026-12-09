@@ -129,8 +129,8 @@ export function HeroDemo() {
 }
 
 const BENEFITS = [
-  ['Registros al día, desde la planta', 'Informes automatizados por OT', 'Avance real, sin planillas'],
-  ['Trazabilidad de cada pieza', 'Sin doble digitación', 'Decisiones con datos del turno'],
+  ['Avance real, registrado en planta', 'Informes por OT sin armarlos a mano', 'Trazabilidad de cada pieza'],
+  ['Facturas con IGV y detracción', 'Cartera por cobrar al día', 'Cada operación con su responsable'],
 ]
 
 /** Franja inferior de la portada: dos juegos de beneficios que se alternan. */
@@ -148,7 +148,7 @@ export function BenefitStrip() {
   return (
     <div ref={stripRef} className="lp-strip">
       <div className="lp-wrap lp-strip__inner">
-        <span className="lp-strip__label">Beneficios de un MES</span>
+        <span className="lp-strip__label">{set === 0 ? 'En la planta' : 'En la oficina'}</span>
         <ul key={set} className="lp-strip__list lp-fade">
           {BENEFITS[set].map((benefit) => (
             <li key={benefit}>

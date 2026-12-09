@@ -8,7 +8,7 @@ import { CompareSlider, WhyTabs } from './LandingSections'
 import { LandingPhoto } from './LandingPhoto'
 import { useInPageLinks } from './smoothScroll'
 import { ArrowRight } from './landingIcons'
-import { FAQS, MODULES, NEEDS, ROADMAP } from './landingContent'
+import { ERP_MODULES, FAQS, MES_MODULES, NEEDS, ROADMAP } from './landingContent'
 import emblem from './media/emblema-104.webp'
 import heroPhoto from './media/portada-soldadura-1200.webp'
 import heroPhotoSmall from './media/portada-soldadura-720.webp'
@@ -18,7 +18,7 @@ function Brand({ size }: { size: number }) {
   return (
     <span className="lp-brand">
       <img src={emblem} alt="TSM Core" width={size} height={size} />
-      <span className="lp-brand__label">Manufacturing<br />Execution System</span>
+      <span className="lp-brand__label">MES y ERP para<br />metalmecánica</span>
     </span>
   )
 }
@@ -105,8 +105,8 @@ function TopBar({ login }: { login: string }) {
         <a href="#inicio" className="lp-top__home" aria-label="TSM Core, inicio"><Brand size={52} /></a>
         <nav aria-label="Secciones" className="lp-top__nav">
           <a href="#funciona">Cómo funciona</a>
+          <a href="#soluciones">Dos sistemas</a>
           <a href="#porque">Por qué TSM Core</a>
-          <a href="#soluciones">Módulos</a>
           <a href="#faq">Preguntas</a>
         </nav>
         <EntryMenu login={login} />
@@ -126,8 +126,8 @@ function Hero() {
         <TopBar login={login} />
         <section id="inicio" className="lp-hero__grid">
           <div className="lp-hero__copy">
-            <h1 className="lp-rise lp-d2">Controla tu planta <span className="lp-grad">orden por orden</span>.</h1>
-            <p className="lp-rise lp-d3">TSM Core reúne órdenes de trabajo, avance por packing list, personal, materiales e informes en un solo sistema, pensado para una planta metalmecánica.</p>
+            <h1 className="lp-rise lp-d2">La planta y la oficina, <span className="lp-hero__em">en un solo sistema</span>.</h1>
+            <p className="lp-rise lp-d3">TSM Core une el MES de planta y el ERP de gestión alrededor de la orden de trabajo: del packing list al avance, y de la compra a la factura y la cobranza.</p>
             <div className="lp-hero__ctas lp-rise lp-d4">
               <a className="lp-btn lp-btn--white lp-btn--lg" href={login}>Ingresar al MES<ArrowRight /></a>
               <a className="lp-btn lp-btn--ghost lp-btn--lg" href="#funciona">
@@ -149,12 +149,13 @@ const Needs = memo(function Needs({ onPickStep }: { onPickStep: (step: number) =
     <section id="quiero" className="lp-sec">
       <div className="lp-wrap">
         <header className="lp-head lp-reveal">
-          <p className="lp-eyebrow">Para cada área de la planta</p>
+          <p className="lp-eyebrow">Para la planta y para la oficina</p>
           <h2 className="lp-h2">¿Qué necesitas resolver?</h2>
         </header>
         <div className="lp-needs">
           {NEEDS.map((need) => (
-            <article key={need.title} className="lp-need lp-lift lp-reveal">
+            <article key={need.title} className={`lp-need lp-lift lp-reveal lp-need--${need.area.toLowerCase()}`}>
+              <span className="lp-need__area">{need.area}</span>
               <div className="lp-need__top">
                 <span className="lp-need__img"><img src={need.image} alt="" width="56" height="56" loading="lazy" decoding="async" /></span>
                 <h3>{need.title}</h3>
@@ -169,24 +170,61 @@ const Needs = memo(function Needs({ onPickStep }: { onPickStep: (step: number) =
   )
 })
 
-const Modules = memo(function Modules() {
+/** Los dos sistemas de la familia, uno junto al otro. */
+const Family = memo(function Family({ login }: { login: string }) {
+  const erp = erpAvailable()
   return (
-    <section id="soluciones" className="lp-sec">
+    <section id="soluciones" className="lp-sec lp-fam-sec">
       <div className="lp-wrap">
         <header className="lp-head lp-reveal">
-          <p className="lp-eyebrow">Módulos</p>
-          <h2 className="lp-h2">Todo el flujo de la OT en un solo MES</h2>
-          <p className="lp-lead">Cada módulo trabaja sobre la misma orden de trabajo: lo que se registra en uno ya está en los demás.</p>
+          <p className="lp-eyebrow">Una familia, dos sistemas</p>
+          <h2 className="lp-h2">La planta en el MES, la oficina en el ERP</h2>
+          <p className="lp-lead">Cada uno con su acceso y sus roles, y la orden de trabajo como referencia común.</p>
         </header>
-        <div className="lp-modules">
-          {MODULES.map((module) => (
-            <article key={module.name} className="lp-module lp-lift lp-reveal">
-              <LandingPhoto src={module.image} alt="" loading="lazy" decoding="async" className="lp-module__photo" />
-              <span className="lp-module__veil" aria-hidden="true" />
-              <span className="lp-module__tag">{module.tag}</span>
-              <div className="lp-module__text"><h3>{module.name}</h3><span>{module.text}</span></div>
-            </article>
-          ))}
+        <div className="lp-fam">
+          <article className="lp-fam__sys lp-fam__sys--mes lp-reveal" aria-labelledby="lp-fam-mes">
+            <header className="lp-fam__head">
+              <div>
+                <h3 id="lp-fam-mes">TSM Core <b>MES</b></h3>
+                <p>Lo que se fabrica, quién lo hace y cuánto falta.</p>
+              </div>
+              <span className="lp-fam__state is-live">En uso</span>
+            </header>
+            <div className="lp-fam__mods">
+              {MES_MODULES.map((module) => (
+                <div key={module.name} className="lp-module lp-lift">
+                  <LandingPhoto src={module.image} alt="" loading="lazy" decoding="async" className="lp-module__photo" />
+                  <span className="lp-module__veil" aria-hidden="true" />
+                  <span className="lp-module__tag">{module.tag}</span>
+                  <div className="lp-module__text"><h4>{module.name}</h4><span>{module.text}</span></div>
+                </div>
+              ))}
+            </div>
+            <div className="lp-fam__foot">
+              <span>mes.tsmcore.com</span>
+              <a className="lp-btn lp-btn--white" href={login}>Ingresar al MES<ArrowRight /></a>
+            </div>
+          </article>
+          <article className="lp-fam__sys lp-fam__sys--erp lp-reveal" aria-labelledby="lp-fam-erp">
+            <header className="lp-fam__head">
+              <div>
+                <h3 id="lp-fam-erp">TSM Core <b>ERP</b></h3>
+                <p>Lo que se vende, se compra, se cobra y se paga.</p>
+              </div>
+              <span className={`lp-fam__state${erp ? ' is-live' : ''}`}>{erp ? 'En línea' : 'Próximamente en línea'}</span>
+            </header>
+            <ul className="lp-fam__list">
+              {ERP_MODULES.map(([name, text]) => (
+                <li key={name}><strong>{name}</strong><span>{text}</span></li>
+              ))}
+            </ul>
+            <div className="lp-fam__foot">
+              <span>erp.tsmcore.com</span>
+              {erp
+                ? <a className="lp-btn lp-btn--ink" href={erpLoginHref()}>Ingresar al ERP<ArrowRight /></a>
+                : <span className="lp-fam__soon">Se publica en cuanto esté listo para la empresa</span>}
+            </div>
+          </article>
         </div>
       </div>
     </section>
@@ -199,8 +237,8 @@ const Roadmap = memo(function Roadmap() {
       <div className="lp-wrap">
         <header className="lp-head lp-reveal">
           <p className="lp-eyebrow">Hoja de ruta</p>
-          <h2 className="lp-h2">Del control de planta al ERP</h2>
-          <p className="lp-lead">Empieza por la planta; las áreas de gestión se suman sobre los mismos datos.</p>
+          <h2 className="lp-h2">De la planta a la empresa completa</h2>
+          <p className="lp-lead">Primero la planta, luego la oficina; lo que falta se dice como próximo, no como hecho.</p>
         </header>
         <div className="lp-road">
           <div className="lp-road__dash" aria-hidden="true" />
@@ -242,7 +280,7 @@ function Footer() {
         <p>© 2026 TSM Core · Technology for Smart Manufacturing</p>
         <nav aria-label="Pie de página">
           <a href="#funciona">Cómo funciona</a>
-          <a href="#soluciones">Módulos</a>
+          <a href="#soluciones">Dos sistemas</a>
         </nav>
       </div>
     </footer>
@@ -254,6 +292,7 @@ export default function LandingPage() {
   const pickStep = useCallback((step: number) => stepControl.current?.(step), [])
   const rootRef = useRef<HTMLDivElement>(null)
   useInPageLinks(rootRef)
+  const login = loginHref()
 
   // Mientras la landing está montada la página se desplaza con el documento
   // (no con `body`, como en la aplicación); los enlaces internos bajan con
@@ -272,7 +311,7 @@ export default function LandingPage() {
         <HowItWorks controlRef={stepControl} />
         <WhyTabs />
         <CompareSlider />
-        <Modules />
+        <Family login={login} />
         <Roadmap />
         <Faq />
       </main>

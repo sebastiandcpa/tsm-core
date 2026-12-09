@@ -27,7 +27,7 @@ export function WhyTabs() {
       <div className="lp-wrap lp-stack">
         <header className="lp-head lp-head--tight lp-reveal">
           <p className="lp-eyebrow">Por qué TSM Core</p>
-          <h2 className="lp-h2">¿Por qué un MES como <span className="lp-grad-ink">TSM Core</span>?</h2>
+          <h2 className="lp-h2">¿Por qué TSM Core?</h2>
         </header>
         <div role="tablist" aria-label="Razones" className="lp-tabs" onKeyDown={onKey}>
           {REASONS.map((item, i) => (
@@ -51,7 +51,7 @@ export function WhyTabs() {
             <h3>{reason.name}</h3>
             <p className="lp-why__claim">{reason.claim}</p>
             <p className="lp-why__text">{reason.text}</p>
-            <a className="lp-btn lp-btn--blue" href="#soluciones">Ver los módulos</a>
+            <a className="lp-btn lp-btn--ink" href="#soluciones">Ver los dos sistemas</a>
           </div>
           <div className="lp-why__visual">
             <LandingPhoto
@@ -139,7 +139,7 @@ export function CompareSlider() {
           onPointerCancel={stop}
         >
           <div className="lp-cmp__before" aria-hidden="true">
-            <span className="lp-cmp__tag lp-cmp__tag--before">Sin un MES</span>
+            <span className="lp-cmp__tag lp-cmp__tag--before">Sin TSM Core</span>
             <div className="lp-cmp__sheet">
               <div className="lp-cmp__sheet-bar"><span>avance_torre_FINAL_v3 (2).xlsx</span><span>Solo lectura</span></div>
               <div className="lp-cmp__cells">
@@ -203,8 +203,8 @@ export function CompareSlider() {
             max={100}
             step={1}
             value={position}
-            aria-label="Comparar sin un MES y con TSM Core"
-            aria-valuetext={`${position}% del ancho muestra la planta sin un MES`}
+            aria-label="Comparar la planta sin TSM Core y con TSM Core"
+            aria-valuetext={`${position}% del ancho muestra la planta sin TSM Core`}
             onChange={(event) => { setPosition(Number(event.target.value)); setTouched(true) }}
           />
         </div>

@@ -13,6 +13,10 @@ La landing usa el mismo logotipo completo de engranaje que la aplicación, recol
 
 La página usa como referencias concretas las planchas estructurales, barras, ángulos, pernería, arandelas, cable y herrajes de una torre ventada y un monopolo plegado. Las imágenes son conceptuales, no una OT concreta ni una conexión certificada. Evitar atribuir gestión de inventario completo, costes laborales, tiempos o resultados que el producto no acredita.
 
+## Actualización 2026-12-08: familia MES + ERP
+
+El dueño reposicionó la landing: TSM Core son dos sistemas de la misma familia, el MES (planta, mes.tsmcore.com, en uso) y el ERP (oficina, erp.tsmcore.com, construido y aún no en línea). Mensaje: «La planta y la oficina, en un solo sistema». El recorrido «Cómo funciona» cruza los dos sistemas (OT, packing list, avance y personal en el MES; compras y factura con cobro en el ERP) y la sección «Una familia, dos sistemas» sí enumera los módulos de cada uno, por decisión del dueño. Lo que falta (ERP en línea, envío a SUNAT, conexión automática MES–ERP, contabilidad) se dice como próximo, nunca como hecho. Visual: se conserva el diseño, pero el azul marino pasa a negro grafito (portada, cómo funciona, panel del MES, etapa actual de la hoja de ruta, pie y botones principales en fondo claro) para dar más seriedad; el azul y el cian quedan como acentos. El pie sigue sin «Ingresar» ni «Preguntas».
+
 ## Direction contract
 
 THESIS: Un editorial de fabricación que une la materia física con los datos necesarios para seguir cada orden.

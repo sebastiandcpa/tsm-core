@@ -134,55 +134,80 @@ function RecordProgress() {
   )
 }
 
-const TAREO = [
-  ['Soldador 1', 'Soldadura', 'Montante M-01', '07:02', '16:05', '8.0'],
-  ['Soldador 2', 'Soldadura', 'Montante M-01', '07:05', '16:00', '8.0'],
-  ['Armador 1', 'Armado', 'Diagonal D-07', '07:10', '15:40', '7.5'],
-  ['Cortador 1', 'Corte', 'Placa base PB-01', '06:58', '16:01', '8.0'],
+const ERP_MODULES = ['Ventas', 'Compras', 'Tesorería', 'Inventario', 'Maestros']
+
+/** Ventana del ERP: como en la aplicación, los módulos van en una barra superior. */
+function ErpWindow({ url, active, crumb, title, badge, children }: { url: string; active: string; crumb: string; title: string; badge: ReactNode; children: ReactNode }) {
+  return (
+    <div className="lp-win lp-win--erp lp-fade">
+      <div className="lp-win__bar"><i /><i /><i /><span className="lp-win__url">{url}</span><span className="lp-win__note">Datos de ejemplo</span></div>
+      <div className="lp-erp__top">
+        <span className="lp-erp__brand">TSM Core <b>ERP</b></span>
+        <span className="lp-erp__user">Asistente de {active === 'Ventas' ? 'ventas' : 'compras'}</span>
+      </div>
+      <div className="lp-erp__mods">
+        {ERP_MODULES.map((item) => <span key={item} className={item === active ? 'is-on' : undefined}>{item}</span>)}
+      </div>
+      <div className="lp-win__main lp-erp__main">
+        <span className="lp-win__crumb">{crumb}</span>
+        <div className="lp-win__title"><strong>{title}</strong>{badge}</div>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+const PURCHASE = [
+  ['Ángulo L75×6 · barra 6 m', '40', '182.00', '7,280.00'],
+  ['Plancha 12 mm · 1.2 × 2.4 m', '6', '940.00', '5,640.00'],
+  ['Perno 5/8" × 2" galvanizado', '500', '1.10', '550.00'],
 ]
 
-function StaffAndTimesheet() {
+function PurchaseAndPay() {
   return (
-    <AppWindow url="mes.tsmcore.com/tareo" active="Tareo" crumb="Tareo › 02/12" title="Personal y tareo del día" badge={<Chip tone="ok">Marcador biométrico</Chip>}>
-      <div className="lp-tbl lp-rise lp-d1">
+    <ErpWindow url="erp.tsmcore.com/compras" active="Compras" crumb="Compras › Factura de proveedor" title="F002-00004581" badge={<Chip tone="ok">Registrada</Chip>}>
+      <div className="lp-erp__facts lp-rise lp-d1">
+        <span><em>Proveedor</em>Proveedor de ejemplo</span>
+        <span><em>Almacén</em>Almacén principal</span>
+        <span><em>Vence</em>30 días</span>
+      </div>
+      <div className="lp-tbl lp-rise lp-d2">
         <table>
-          <thead><tr><th>Persona</th><th>Proceso</th><th>Componente</th><th>Entrada</th><th>Salida</th><th>Horas</th></tr></thead>
+          <thead><tr><th>Producto</th><th>Cant.</th><th>Valor unit.</th><th>Valor</th></tr></thead>
           <tbody>
-            {TAREO.map(([person, process, part, start, end, hours]) => (
-              <tr key={person}><td>{person}</td><td>{process}</td><td>{part}</td><td>{start}</td><td>{end}</td><td><strong>{hours}</strong></td></tr>
-            ))}
+            {PURCHASE.map(([name, qty, unit, total]) => <tr key={name}><td>{name}</td><td>{qty}</td><td>{unit}</td><td>{total}</td></tr>)}
           </tbody>
         </table>
-        <div className="lp-tbl__sum"><span>Horas cargadas a la OT</span><strong>31.5 h</strong></div>
+        <div className="lp-tbl__sum"><span>Total con IGV</span><strong>S/ 15,894.60</strong></div>
       </div>
-      <p className="lp-win__hint lp-rise lp-d4">Dos personas en el mismo proceso comparten una sola fila de avance.</p>
-    </AppWindow>
+      <div className="lp-oks lp-rise lp-d4">
+        {['Ingresó al kardex', 'Cuenta por pagar creada', 'Detracción aparte'].map((text) => <span key={text}><CheckBox size={15} icon={9} className="lp-checkbox--ok" />{text}</span>)}
+      </div>
+    </ErpWindow>
   )
 }
 
-function Report() {
+function InvoiceAndCollect() {
   return (
-    <AppWindow url="mes.tsmcore.com/reportes/avance" active="Reportes" crumb="Reportes › Avance por OT" title="Informe de avance · OT de ejemplo" badge={<span className="lp-mini-btn lp-mini-btn--solid">Exportar informe</span>}>
-      <div className="lp-kpis">
-        {[['Avance general', '64%'], ['Componentes listos', '12 de 30'], ['Fotos de planta', '24']].map(([label, value], i) => (
-          <div key={label} className={`lp-kpi lp-rise lp-d${i + 1}`}><span>{label}</span><strong>{value}</strong></div>
-        ))}
+    <ErpWindow url="erp.tsmcore.com/ventas" active="Ventas" crumb="Ventas › Comprobantes" title="F001-00000002" badge={<span className="lp-erp__chips"><Chip tone="ok">Emitida</Chip><Chip tone="warn">SUNAT: pendiente de envío</Chip></span>}>
+      <div className="lp-erp__facts lp-rise lp-d1">
+        <span><em>Cliente</em>Cliente de ejemplo</span>
+        <span><em>Orden de trabajo</em>OT de ejemplo</span>
+        <span><em>Forma de pago</em>Crédito · 30 días</span>
       </div>
-      <div className="lp-tbl lp-rise lp-d3">
-        <table>
-          <thead><tr><th>Proceso</th><th>Avance</th><th>Última actualización</th></tr></thead>
-          <tbody>
-            <tr><td>Corte</td><td><Meter value={96} color="#16a36a" /></td><td>Hoy 09:15</td></tr>
-            <tr><td>Soldadura</td><td><Meter value={64} color="#1e4fa3" /></td><td>Hoy 10:42</td></tr>
-            <tr><td>Galvanizado</td><td><Meter value={31} color="#3aa8f0" /></td><td>Ayer 17:30</td></tr>
-          </tbody>
-        </table>
+      <div className="lp-erp__doc lp-rise lp-d2">
+        <div className="lp-erp__line"><span>Fabricación de torre ventada de 30 m</span><strong>48,000.00</strong></div>
+        <div className="lp-erp__totals">
+          <span>IGV 18%</span><strong>8,640.00</strong>
+          <span>Importe total</span><strong className="is-total">S/ 56,640.00</strong>
+          <span>Detracción 12%</span><strong>6,796.80</strong>
+        </div>
       </div>
-      <div className="lp-win__foot lp-rise lp-d5"><span>Generado con los datos registrados en planta.</span><span className="lp-mini-btn">Página de seguimiento</span></div>
-    </AppWindow>
+      <div className="lp-saved lp-rise lp-d4"><CheckBox size={15} icon={9} className="lp-checkbox--ok" />Cobro en banco S/ 49,843.20 · pendiente S/ 0.00 · registrado por Tesorería</div>
+    </ErpWindow>
   )
 }
 
-export const STEP_WINDOWS = [CreateOrder, ImportPacking, RecordProgress, StaffAndTimesheet, Report]
+export const STEP_WINDOWS = [CreateOrder, ImportPacking, RecordProgress, PurchaseAndPay, InvoiceAndCollect]
 
 export { Meter }

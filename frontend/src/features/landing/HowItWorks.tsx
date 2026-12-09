@@ -46,8 +46,8 @@ export function HowItWorks({ controlRef }: { controlRef: RefObject<StepControl |
       <div className="lp-wrap lp-sec lp-how-sec__inner">
         <header className="lp-head lp-head--tight lp-reveal">
           <p className="lp-eyebrow">Cómo funciona</p>
-          <h2 className="lp-h2">De la OT al informe, en cinco pasos</h2>
-          <p className="lp-lead">Así avanza una orden de trabajo dentro de TSM Core.</p>
+          <h2 className="lp-h2">De la planta a la cobranza, en cinco pasos</h2>
+          <p className="lp-lead">Así recorre una orden de trabajo los dos sistemas de TSM Core.</p>
         </header>
         <div className="lp-how">
           <ol className="lp-how__list">
@@ -59,6 +59,7 @@ export function HowItWorks({ controlRef }: { controlRef: RefObject<StepControl |
                   <button type="button" className="lp-how__btn" aria-pressed={on} aria-controls="lp-how-window" onClick={() => select(i)}>
                     <span className="lp-how__node">{i < step ? '✓' : i + 1}</span>
                     <span className="lp-how__name">{item.name}</span>
+                    <span className={`lp-how__sys lp-how__sys--${item.system.toLowerCase()}`}>{item.system}</span>
                   </button>
                   {on && (
                     <div className="lp-how__detail lp-fade">

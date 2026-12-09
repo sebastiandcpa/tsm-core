@@ -19,25 +19,33 @@ import moduloInformes from './media/modulo-informes-480.webp'
  * Textos de la landing. Cada idea aparece una sola vez: «¿Qué necesitas
  * resolver?» cuenta el resultado, «Cómo funciona» el cómo, y las demás
  * secciones no repiten lo que ya dicen esas dos.
+ *
+ * TSM Core son dos sistemas de la misma familia: el MES (planta) y el ERP
+ * (oficina). Lo que el ERP aún no hace —enviar a SUNAT, estar en línea, la
+ * conexión automática con el MES— se dice como próximo, nunca como hecho.
  */
 
-export type Step = { name: string; text: string; bullets: string[] }
+export type System = 'MES' | 'ERP'
+
+export type Step = { name: string; system: System; text: string; bullets: string[] }
 
 export const STEPS: Step[] = [
-  { name: 'Crea la OT', text: 'Cliente, descripción, sede, fechas y responsable. Con eso la orden queda lista para recibir su packing list.', bullets: ['Número de OT único', 'Cliente, sede y fechas en un solo lugar', 'Responsable desde el inicio'] },
-  { name: 'Importa el packing list', text: 'Sube el Excel tal como lo tienes: TSM Core reconoce las columnas, valida las piezas y guarda una revisión confirmada.', bullets: ['Validación de piezas y columnas', 'Estructura y pernería por separado', 'Una revisión nueva no borra la anterior'] },
-  { name: 'Registra el avance', text: 'Cada componente y proceso guarda su avance desde la planta, a medida que se trabaja.', bullets: ['Por componente y proceso', 'Queda quién lo registró y cuándo', 'Sin duplicar filas por trabajador'] },
-  { name: 'Asigna personal y tareo', text: 'Varias personas participan en cada proceso; la asistencia llega del marcador y las horas se cargan a la OT.', bullets: ['Varias personas por proceso', 'Entrada y salida desde el marcador', 'Horas cargadas a la OT'] },
-  { name: 'Informe y seguimiento', text: 'El informe sale de los mismos datos, sin armarlo a mano, y el avance se puede seguir por OT.', bullets: ['Sale de los datos ya registrados', 'Avance por proceso y componente', 'Página de seguimiento por OT'] },
+  { name: 'Crea la OT', system: 'MES', text: 'Cliente, descripción, sede, fechas y responsable. Con eso la orden queda lista para recibir su packing list.', bullets: ['Número de OT único', 'Cliente, sede y fechas en un solo lugar', 'Responsable desde el inicio'] },
+  { name: 'Importa el packing list', system: 'MES', text: 'Sube el Excel tal como lo tienes: TSM Core reconoce las columnas, valida las piezas y guarda una revisión confirmada.', bullets: ['Validación de piezas y columnas', 'Estructura y pernería por separado', 'Una revisión nueva no borra la anterior'] },
+  { name: 'Registra avance y personal', system: 'MES', text: 'Cada componente y proceso guarda su avance desde la planta, con las personas que participaron y las horas del marcador.', bullets: ['Por componente y proceso', 'Personal y horas cargados a la OT', 'Queda quién lo registró y cuándo'] },
+  { name: 'Registra compras y paga', system: 'ERP', text: 'La factura del proveedor entra una sola vez: el material pasa al almacén con su costo y queda la cuenta por pagar.', bullets: ['Ingreso al almacén con kardex valorizado', 'Pagos parciales desde caja o banco', 'Detracción depositada aparte'] },
+  { name: 'Factura y cobra', system: 'ERP', text: 'La factura lleva la OT, el IGV y la detracción; el cobro entra a caja o banco y la cartera se actualiza sola.', bullets: ['Factura, boleta y nota de crédito', 'IGV y detracción calculados', 'Cuentas por cobrar con su vencimiento'] },
 ]
 
-export type Need = { title: string; answer: string; step: number; image: string }
+export type Need = { title: string; answer: string; step: number; image: string; area: 'Planta' | 'Oficina' }
 
 export const NEEDS: Need[] = [
-  { title: 'Saber cuánto le falta a cada OT', answer: 'Abres la orden y ves el porcentaje listo por peso, y qué componente o proceso va atrasado.', step: 2, image: revisaAvance },
-  { title: 'Dejar el Excel de avance', answer: 'El avance lo registra quien hace el trabajo. Ya no hay una hoja que alguien tenga que actualizar.', step: 1, image: tabletPlanta },
-  { title: 'Controlar asistencia y horas', answer: 'Sabes quién vino, a qué hora y en qué orden trabajó, sin reconstruir cuadernos.', step: 3, image: operarioPlanta },
-  { title: 'Entregar el informe sin armarlo a mano', answer: 'Lo exportas cuando te lo piden: ya trae el avance, el personal y las fotos.', step: 4, image: oficinaInforme },
+  { area: 'Planta', title: 'Saber cuánto le falta a cada OT', answer: 'Abres la orden y ves el porcentaje listo por peso, y qué componente o proceso va atrasado.', step: 2, image: revisaAvance },
+  { area: 'Planta', title: 'Dejar el Excel de avance', answer: 'El avance lo registra quien hace el trabajo. Ya no hay una hoja que alguien tenga que actualizar.', step: 1, image: tabletPlanta },
+  { area: 'Planta', title: 'Controlar asistencia y horas', answer: 'Sabes quién vino, a qué hora y en qué orden trabajó, sin reconstruir cuadernos.', step: 2, image: operarioPlanta },
+  { area: 'Oficina', title: 'Facturar sin rehacer cálculos', answer: 'La factura sale con la OT, el IGV y la detracción calculados, y no se edita: se anula con nota de crédito.', step: 4, image: oficinaInforme },
+  { area: 'Oficina', title: 'Saber quién te debe y cuánto', answer: 'La cartera muestra lo pendiente y lo vencido por cliente, en soles y en dólares.', step: 4, image: moduloInformes },
+  { area: 'Oficina', title: 'Comprar y pagar a tiempo', answer: 'Las compras entran al almacén con su costo y cada factura de proveedor tiene su saldo por pagar.', step: 3, image: moduloAlmacen },
 ]
 
 export type ReasonRow = { label: string; state: string; tone: 'ok' | 'run' | 'mute' }
@@ -46,27 +54,28 @@ export type Reason = { name: string; claim: string; text: string; image: string;
 export const REASONS: Reason[] = [
   {
     name: 'Hecho para metalmecánica', claim: 'Habla el idioma de tu taller.',
-    text: 'Packing lists, marcas, procesos y revisiones. No es un ERP genérico adaptado: nació en una planta que fabrica torres y estructuras.',
+    text: 'Packing lists, marcas, procesos y revisiones en la planta; IGV, detracciones y kardex en la oficina. No es un sistema genérico adaptado: nació en una planta que fabrica torres y estructuras.',
     image: esmerilado860, imageSmall: esmerilado520, alt: 'Operario esmerilando una viga de acero en taller.',
     card: 'Procesos de la OT', rows: [{ label: 'Corte', state: 'Listo', tone: 'ok' }, { label: 'Plegado', state: 'En curso', tone: 'run' }, { label: 'Soldadura', state: 'Pendiente', tone: 'mute' }],
   },
   {
     name: 'La OT como raíz', claim: 'Todo cuelga de la orden de trabajo.',
-    text: 'Cada registro sabe a qué orden, componente y proceso pertenece. Nada queda suelto en correos o planillas.',
+    text: 'En la planta, cada registro sabe a qué orden, componente y proceso pertenece. En la oficina, la factura lleva esa misma OT. Nada queda suelto en correos o planillas.',
     image: torre860, imageSmall: torre520, alt: 'Torre metálica de celosía.',
-    card: 'Orden de trabajo', rows: [{ label: 'Packing List', state: 'Rev. confirmada', tone: 'ok' }, { label: 'Requerimientos', state: '3 abiertos', tone: 'run' }, { label: 'Fotografías', state: '24', tone: 'mute' }],
+    card: 'Orden de trabajo', rows: [{ label: 'Packing List', state: 'Rev. confirmada', tone: 'ok' }, { label: 'Avance', state: '64%', tone: 'run' }, { label: 'Factura', state: 'Por emitir', tone: 'mute' }],
   },
   {
-    name: 'Trazabilidad completa', claim: 'Quién, qué, cuándo y en qué proceso.',
-    text: 'Cada combinación de componente y proceso guarda su avance, el personal que participó y la evidencia fotográfica.',
+    name: 'Cada quien, lo suyo', claim: 'Quién, qué, cuándo, y solo lo que le toca.',
+    text: 'Cada área tiene jefe y asistente con permisos distintos: quien registra cobros no ve los saldos de los bancos. Cada avance, factura y pago guarda quién lo hizo.',
     image: pernos860, imageSmall: pernos520, alt: 'Pernos y tuercas de acero.',
-    card: 'Historial del componente', rows: [{ label: 'Corte · 12 und', state: 'Registrado', tone: 'ok' }, { label: 'Soldadura · 6 und', state: 'Registrado', tone: 'ok' }, { label: 'Foto de planta', state: 'Adjunta', tone: 'mute' }],
+    card: 'Registro de operaciones', rows: [{ label: 'Avance · Soldadura', state: 'Soldador 1', tone: 'ok' }, { label: 'Factura F001', state: 'Ventas', tone: 'ok' }, { label: 'Cobro en banco', state: 'Tesorería', tone: 'mute' }],
   },
 ]
 
 export type Module = { tag: string; name: string; text: string; image: string }
 
-export const MODULES: Module[] = [
+/** Módulos del MES, con foto. */
+export const MES_MODULES: Module[] = [
   { tag: 'Orden', name: 'Órdenes y producción', text: 'Componentes y procesos', image: moduloOrdenes },
   { tag: 'Plan', name: 'Planeamiento', text: 'Secuencia y fechas', image: moduloPlaneamiento },
   { tag: 'Material', name: 'Requerimientos y almacén', text: 'Materiales por OT', image: moduloAlmacen },
@@ -75,19 +84,30 @@ export const MODULES: Module[] = [
   { tag: 'Informe', name: 'Informes y trazabilidad', text: 'Reportes por OT', image: moduloInformes },
 ]
 
+/** Módulos del ERP: lo que ya está construido. */
+export const ERP_MODULES: [string, string][] = [
+  ['Ventas y facturación', 'Facturas, boletas y notas de crédito con IGV y detracción.'],
+  ['Compras', 'Facturas de proveedores con ingreso al almacén.'],
+  ['Tesorería', 'Cajas, bancos, cobros, pagos y transferencias.'],
+  ['Por cobrar y por pagar', 'Saldos, vencimientos y pagos parciales.'],
+  ['Inventario y kardex', 'Kardex valorizado con las operaciones de la tabla 12 de SUNAT.'],
+  ['Usuarios y roles', 'Jefe y asistente por área; queda quién hizo cada operación.'],
+]
+
 export const ROADMAP = [
-  { when: 'Hoy', name: 'MES de planta', text: 'Los módulos de arriba, ya en uso en planta, del packing list al informe.', current: true },
-  { when: 'Siguiente', name: 'ERP de la empresa', text: 'Compras, ventas y cotizaciones, costos por OT, contabilidad y planilla.', current: false },
+  { when: 'Hoy', name: 'MES de planta', text: 'En uso en planta: de la OT y su packing list al avance, el tareo y el informe.', current: true },
+  { when: 'Construido', name: 'ERP de gestión', text: 'Ventas, compras, tesorería e inventario ya funcionan; pronto en línea en erp.tsmcore.com.', current: false },
+  { when: 'Siguiente', name: 'SUNAT y contabilidad', text: 'Envío de comprobantes por OSE/PSE, asientos contables y la OT conectada entre los dos sistemas.', current: false },
 ]
 
 export const FAQS: [string, string][] = [
-  ['¿Necesito instalar algo?', 'No. Se usa desde el navegador con tu usuario; no hay programas que instalar en cada equipo.'],
-  ['¿Cada persona ve todo?', 'No. Cada usuario entra con su cuenta y su rol: producción, almacén, oficina o administración ven y editan solo lo que les corresponde.'],
-  ['¿Y las OT que ya están en marcha?', 'Registras el avance que ya tienen y desde ahí el sistema sigue. No inventa fechas ni registros pasados.'],
-  ['¿Sirve desde el celular o la tablet?', 'Sí. Se abre en el navegador del equipo y las pantallas de planta se acomodan a pantallas pequeñas, para registrar donde se trabaja.'],
+  ['¿El MES y el ERP son lo mismo?', 'Son dos sistemas de la misma familia. El MES lleva la planta y el ERP la oficina; cada uno tiene su dirección y sus usuarios.'],
+  ['¿Necesito instalar algo?', 'No. Los dos se usan desde el navegador con tu usuario; no hay programas que instalar en cada equipo.'],
+  ['¿Cada persona ve todo?', 'No. Cada usuario entra con su rol y ve solo lo que le corresponde: una asistente de tesorería cobra, pero no ve los saldos ni paga.'],
+  ['¿El ERP emite facturas electrónicas?', 'Emite facturas, boletas y notas de crédito con IGV y detracción. El envío a SUNAT por un OSE/PSE está en camino; mientras tanto quedan pendientes de envío.'],
   ['¿Puedo seguir usando mi Excel de packing list?', 'Sí. Lo subes tal como lo tienes y, antes de guardarlo, ves qué piezas se reconocieron y qué falta corregir.'],
   ['¿Y si el cliente cambia el packing list?', 'Subes la nueva versión como otra revisión. La anterior no se borra y lo ya avanzado conserva su historial.'],
+  ['¿Se puede borrar una factura o un pago?', 'No. Una factura se anula con nota de crédito y un movimiento se corrige con el contrario, así el historial siempre cuadra.'],
+  ['¿Sirve desde el celular o la tablet?', 'Sí. Las pantallas de planta se acomodan a pantallas pequeñas para registrar donde se trabaja; la oficina se usa mejor en PC.'],
   ['¿En qué formato salen los informes?', 'Los informes de la OT y el fotográfico se generan en PDF; la asistencia y el tareo se descargan en Excel.'],
-  ['¿Dónde guardo planos y documentos?', 'En su OT: PDF, Word, Excel, planos DWG o DXF y fotos quedan junto a la orden a la que pertenecen.'],
-  ['¿Y si alguien olvida su contraseña?', 'La pide desde la pantalla de acceso con «¿Olvidaste tu contraseña?» y un administrador se la restablece.'],
 ]
