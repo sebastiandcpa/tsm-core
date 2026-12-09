@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { DEMO_COUNT_DELAY_MS, DEMO_COUNT_MS, DEMO_CYCLE, DEMO_MIX_MS, DEMO_TICK_MS, demoFrame, type DemoEvent } from './demoTimeline'
 import { useActiveWhenVisible } from './useActiveWhenVisible'
 import { CHECK_PATH } from './landingIcons'
+import type { System } from './landingContent'
 import emblem from './media/emblema-104.webp'
 
 const NAV = ['Dashboard', 'Órdenes', 'Producción', 'Planeamiento', 'Almacén', 'Reportes']
@@ -128,39 +129,27 @@ export function HeroDemo() {
   )
 }
 
-const BENEFITS = [
-  ['Avance real, registrado en planta', 'Informes por OT sin armarlos a mano', 'Trazabilidad de cada pieza'],
-  ['Facturas con IGV y detracción', 'Cartera por cobrar al día', 'Cada operación con su responsable'],
+const BENEFITS: [System, string][] = [
+  ['MES', 'Avance real, registrado en planta'],
+  ['MES', 'Informes por OT sin armarlos a mano'],
+  ['MES', 'Trazabilidad de cada pieza'],
+  ['ERP', 'Facturas con IGV y detracción'],
+  ['ERP', 'Cartera por cobrar al día'],
+  ['ERP', 'Cada operación con su responsable'],
 ]
 
-/** Franja inferior de la portada: dos juegos de beneficios que se alternan. */
+/** Franja inferior de la portada: una cinta que recorre lo que resuelve cada sistema. */
 export function BenefitStrip() {
-  const stripRef = useRef<HTMLDivElement>(null)
-  const active = useActiveWhenVisible(stripRef)
-  const [set, setSet] = useState(0)
-
-  useEffect(() => {
-    if (!active) return
-    const timer = window.setInterval(() => setSet((value) => (value + 1) % BENEFITS.length), DEMO_TICK_MS)
-    return () => window.clearInterval(timer)
-  }, [active])
-
+  const list = (copy: boolean) => (
+    <ul className="lp-strip__list" aria-hidden={copy || undefined}>
+      {BENEFITS.map(([system, text]) => (
+        <li key={text}><span className={`lp-strip__sys lp-strip__sys--${system.toLowerCase()}`}>{system}</span>{text}</li>
+      ))}
+    </ul>
+  )
   return (
-    <div ref={stripRef} className="lp-strip">
-      <div className="lp-wrap lp-strip__inner">
-        <span className="lp-strip__label">{set === 0 ? 'En la planta' : 'En la oficina'}</span>
-        <ul key={set} className="lp-strip__list lp-fade">
-          {BENEFITS[set].map((benefit) => (
-            <li key={benefit}>
-              <span className="lp-strip__check"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={CHECK_PATH} /></svg></span>
-              {benefit}
-            </li>
-          ))}
-        </ul>
-        <span className="lp-strip__dots" aria-hidden="true">
-          {BENEFITS.map((_, i) => <span key={i} className={i === set ? 'is-on' : undefined} />)}
-        </span>
-      </div>
+    <div className="lp-strip">
+      <div className="lp-strip__track">{list(false)}{list(true)}</div>
     </div>
   )
 }

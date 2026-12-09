@@ -242,15 +242,6 @@ html.lp-page body { overflow-x: clip; overflow-y: visible; }
 .lp-demo__proc { display: flex; flex-direction: column; gap: 4px; }
 .lp-demo__proc > div { display: flex; justify-content: space-between; font-size: 12px; }
 
-.lp-strip { position: relative; border-top: 1px solid var(--lp-black-line); background: rgba(0, 0, 0, .55); }
-.lp-strip__inner { padding-top: 14px; padding-bottom: 14px; display: flex; align-items: center; gap: 24px; }
-.lp-strip__label { flex: none; font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--lp-cyan); padding-right: 24px; border-right: 1px solid rgba(255, 255, 255, .16); }
-.lp-strip__list { flex: 1; min-width: 0; list-style: none; padding: 0; display: flex; justify-content: space-around; gap: 10px 28px; flex-wrap: wrap; }
-.lp-strip__list li { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; color: rgba(255, 255, 255, .85); white-space: nowrap; }
-.lp-strip__check { width: 18px; height: 18px; border-radius: 4px; border: 1px solid rgba(94, 214, 255, .55); display: grid; place-items: center; flex: none; color: var(--lp-cyan); }
-.lp-strip__dots { flex: none; display: flex; gap: 6px; }
-.lp-strip__dots span { width: 18px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .25); transition: background .4s; }
-.lp-strip__dots span.is-on { background: var(--lp-cyan); }
 
 /* ---------- ¿Qué necesitas resolver? */
 
@@ -263,7 +254,7 @@ html.lp-page body { overflow-x: clip; overflow-y: visible; }
 .lp-how__btn:hover { background: rgba(255, 255, 255, .05); }
 .lp-how__list li.is-on .lp-how__btn { background: rgba(255, 255, 255, .06); border-color: rgba(94, 214, 255, .35); }
 .lp-how__node { width: 30px; height: 30px; border-radius: 8px; flex: none; display: grid; place-items: center; font-family: var(--lp-head-font); font-weight: 800; font-size: 13px; background: var(--lp-navy-2); color: #ffffff; border: 2px solid rgba(255, 255, 255, .25); transition: background .35s, color .35s, border-color .35s; }
-.lp-how__list li.is-done .lp-how__node { background: var(--lp-blue); border-color: var(--lp-blue-2); }
+.lp-how__list li.is-done .lp-how__node { background: rgba(94, 214, 255, .1); border-color: rgba(94, 214, 255, .45); color: var(--lp-cyan); }
 .lp-how__list li.is-on .lp-how__node { background: var(--lp-cyan); color: var(--lp-navy); border-color: var(--lp-cyan); }
 .lp-how__name { font-family: var(--lp-head-font); font-size: 15.5px; font-weight: 500; color: rgba(255, 255, 255, .6); transition: color .3s; }
 .lp-how__list li.is-on .lp-how__name { font-weight: 700; color: #ffffff; }
@@ -422,10 +413,6 @@ html.lp-page body { overflow-x: clip; overflow-y: visible; }
   .lp-top__login { margin-left: auto; }
   .lp-hero__grid { padding: 32px 24px 36px; gap: 40px; }
   .lp-hero__copy h1 { font-size: 48px; }
-  .lp-strip__inner { flex-wrap: wrap; gap: 10px 20px; }
-  .lp-strip__label { border-right: 0; padding-right: 0; }
-  .lp-strip__list { justify-content: flex-start; flex-basis: 100%; order: 3; }
-  .lp-strip__dots { margin-left: auto; }
   .lp-how__list { max-width: none; }
   .lp-why { padding: 28px; gap: 28px; }
   /* En tablet la tabla del comparador no cabe junto al menú lateral. */
@@ -452,7 +439,6 @@ html.lp-page body { overflow-x: clip; overflow-y: visible; }
   .lp-demo__app { grid-column: 1; }
   .lp-demo__live, .lp-demo__procs { grid-column: 1; grid-row: auto; }
   .lp-demo__side { display: none; }
-  .lp-strip__list li { white-space: normal; }
   .lp-how__detail { padding-left: 14px; }
   .lp-win__grid { grid-template-columns: minmax(0, 1fr); min-height: 0; }
   .lp-win__side, .lp-win__note { display: none; }
@@ -653,14 +639,14 @@ html.lp-page body { overflow-x: clip; overflow-y: visible; }
 
 .lp-press { position: relative; animation: lp-press .4s ease calc(var(--at) + .05s) both; }
 @keyframes lp-press { 0%, 100% { transform: none; } 40% { transform: scale(.92); box-shadow: 0 0 0 7px rgba(30, 79, 163, .18); } }
-.lp-cursor { position: absolute; right: -4px; bottom: -14px; z-index: 3; width: 20px; height: 20px; fill: #0a0d12; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: round; pointer-events: none; opacity: 0; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .35)); animation: lp-cursor 1.7s cubic-bezier(.45, .05, .2, 1) calc(var(--at) - .85s) both; }
+.lp-cursor { position: absolute; right: 2px; bottom: -14px; z-index: 3; width: 20px; height: 20px; fill: #0a0d12; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: round; pointer-events: none; opacity: 0; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .35)); animation: lp-cursor 1.7s cubic-bezier(.45, .05, .2, 1) calc(var(--at) - .85s) both; }
 @keyframes lp-cursor {
   0% { opacity: 0; transform: translate(-170px, -120px); }
   12% { opacity: 1; }
   50% { transform: none; }
   55% { transform: scale(.8); }
   62% { transform: none; opacity: 1; }
-  100% { opacity: 0; transform: translate(16px, 12px); }
+  100% { opacity: 0; transform: none; }
 }
 
 .lp-toast { margin-top: 12px; display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 8px; background: #0a0d12; color: #ffffff; font-size: 12px; font-weight: 600; box-shadow: 0 12px 26px rgba(0, 0, 0, .2); opacity: 0; animation: lp-toast .5s cubic-bezier(.2, .8, .2, 1) var(--at) forwards; }
@@ -804,4 +790,56 @@ html.lp-page body { overflow-x: clip; overflow-y: visible; }
   .lp-fam__mods { grid-template-columns: minmax(0, 1fr); }
   .lp-faq__item h3 { font-size: 16.5px; }
   .lp-faq__item p { padding-right: 8px; }
+}
+
+
+/* ---------- Pasos: guía con línea de avance */
+.lp-how__list li { position: relative; }
+.lp-how__list li:not(:last-child)::before { content: ''; position: absolute; left: 28px; top: 44px; bottom: -8px; width: 2px; margin-left: -1px; border-radius: 1px; background: rgba(255, 255, 255, .1); }
+.lp-how__list li.is-done::before { background: rgba(94, 214, 255, .5); }
+.lp-how__list li.is-on:not(:last-child)::before { background: linear-gradient(180deg, rgba(94, 214, 255, .5), rgba(255, 255, 255, .1)); }
+.lp-how__node { position: relative; z-index: 1; font-family: var(--lp-mono); font-size: 12.5px; font-weight: 700; background: #0b0f16; border: 1.5px solid rgba(255, 255, 255, .2); color: rgba(255, 255, 255, .7); }
+.lp-how__list li.is-done .lp-how__name { color: rgba(255, 255, 255, .78); }
+
+/* ---------- Franja de la portada: cinta en movimiento */
+.lp-strip { position: relative; overflow: hidden; border-top: 1px solid var(--lp-black-line); background: rgba(0, 0, 0, .55); -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+.lp-strip__track { display: flex; width: max-content; animation: lp-marquee 48s linear infinite; }
+.lp-strip:hover .lp-strip__track { animation-play-state: paused; }
+@keyframes lp-marquee { to { transform: translateX(-50%); } }
+.lp .lp-strip__list { display: flex; flex: none; margin: 0; padding: 0; list-style: none; }
+.lp-strip__list li { display: inline-flex; align-items: center; gap: 12px; padding: 16px 28px; font-size: 14.5px; font-weight: 600; white-space: nowrap; color: rgba(255, 255, 255, .86); }
+.lp-strip__list li::after { content: ''; width: 5px; height: 5px; margin-left: 28px; transform: rotate(45deg); background: rgba(94, 214, 255, .55); }
+.lp-strip__sys { font-family: var(--lp-mono); font-size: 10.5px; font-weight: 700; letter-spacing: .08em; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(94, 214, 255, .5); color: var(--lp-cyan); }
+.lp-strip__sys--erp { border-color: rgba(255, 255, 255, .85); background: #ffffff; color: var(--lp-ink); }
+@media (max-width: 640px) {
+  .lp-strip__list li { padding: 12px 18px; font-size: 13px; }
+  .lp-strip__list li::after { margin-left: 18px; }
+}
+
+/* ---------- Ajustes por dispositivo */
+/* Laptop chica y tablet horizontal: la portada se apila para que el demo no se apriete. */
+@media (max-width: 1100px) {
+  .lp-hero__grid { grid-template-columns: minmax(0, 1fr); gap: 40px; }
+  .lp-hero__copy { max-width: 720px; }
+  .lp-demo { justify-self: center; max-width: 720px; }
+}
+/* Celular: las tablas de las ventanas caben enteras, sin desplazarse de lado. */
+@media (max-width: 640px) {
+  .lp-tbl { overflow-x: visible; }
+  .lp-tbl table { table-layout: auto; }
+  .lp-tbl th, .lp-tbl td { padding: 6px 5px; font-size: 11px; white-space: normal; vertical-align: top; }
+  .lp-tbl th:first-child, .lp-tbl td:first-child { padding-left: 8px; }
+  .lp-tbl .lp-chip { font-size: 9.5px; padding: 1px 4px; }
+  .lp-tbl__sum { font-size: 11.5px; }
+  .lp-win__main { padding: 12px 10px; }
+  .lp-erp__totals { gap: 4px 16px; }
+  .lp-toast { font-size: 11.5px; align-items: flex-start; }
+  .lp-erp__collect { flex-wrap: wrap; }
+  .lp-erp__collect .lp-press { margin-left: auto; }
+}
+@media (max-width: 1180px) {
+  .lp-fam { grid-template-columns: minmax(0, 1fr); max-width: 760px; margin: 0 auto; }
+}
+@media (max-width: 900px) {
+  .lp-how__list li.is-on::before { display: none; }
 }
