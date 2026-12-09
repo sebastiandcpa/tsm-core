@@ -26,7 +26,7 @@ function Brand({ size }: { size: number }) {
   return (
     <span className="lp-brand">
       <img src={emblem} alt="TSM Core" width={size} height={size} />
-      <span className="lp-brand__label">Plataforma<br />MES + ERP</span>
+      <span className="lp-brand__label">Technology for<br />Smart Manufacturing</span>
     </span>
   )
 }
@@ -332,7 +332,7 @@ function Footer() {
           </div>
         </div>
         <div className="lp-foot__bar">
-          <p>© 2026 TSM Core · Technology for Smart Manufacturing</p>
+          <p>© 2026 TSM Core. Todos los derechos reservados.</p>
           <a href="#inicio" className="lp-foot__up">Volver arriba <span aria-hidden="true">↑</span></a>
         </div>
       </div>

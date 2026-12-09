@@ -22,7 +22,7 @@ describe('landing pública', () => {
     expect(menu.textContent).toContain('TSM Core ERP')
     expect(menu.textContent).toContain('Próximamente')
     expect(within(menu as HTMLElement).queryByRole('link', { name: /TSM Core ERP/ })).toBeNull()
-    expect(container.querySelector('.lp-top .lp-brand__label')?.textContent).toBe('PlataformaMES + ERP')
+    expect(container.querySelector('.lp-top .lp-brand__label')?.textContent).toBe('Technology forSmart Manufacturing')
   })
 
   it('cada necesidad responde y abre su paso en «Cómo funciona»', () => {

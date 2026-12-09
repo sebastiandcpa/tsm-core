@@ -911,4 +911,4 @@ html.lp-page body { overflow-x: clip; overflow-y: visible; }
   .lp-foot__bar { flex-direction: column; align-items: flex-start; }
 }
 .lp .lp-foot .lp-brand__label { display: block; }
-.lp .lp-arch__note { margin: 56px auto 0; }
+.lp .lp-arch__note { margin: 36px auto 0; padding-top: 14px; }
