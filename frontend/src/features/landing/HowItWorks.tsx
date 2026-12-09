@@ -47,7 +47,7 @@ export function HowItWorks({ controlRef }: { controlRef: RefObject<StepControl |
         <header className="lp-head lp-head--tight lp-reveal">
           <p className="lp-eyebrow">Cómo funciona</p>
           <h2 className="lp-h2">De la planta a la cobranza, en cinco pasos</h2>
-          <p className="lp-lead">Así recorre una orden de trabajo los dos sistemas de TSM Core.</p>
+          <p className="lp-lead">Una OT, dos sistemas, ninguna planilla suelta.</p>
         </header>
         <div className="lp-how">
           <ol className="lp-how__list">

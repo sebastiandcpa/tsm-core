@@ -126,8 +126,9 @@ function Hero() {
         <TopBar login={login} />
         <section id="inicio" className="lp-hero__grid">
           <div className="lp-hero__copy">
-            <h1 className="lp-rise lp-d2">La planta y la oficina, <span className="lp-hero__em">en un solo sistema</span>.</h1>
-            <p className="lp-rise lp-d3">TSM Core une el MES de planta y el ERP de gestión alrededor de la orden de trabajo: del packing list al avance, y de la compra a la factura y la cobranza.</p>
+            <p className="lp-hero__kicker lp-rise lp-d1"><span>MES</span><span>ERP</span>Para metalmecánica</p>
+            <h1 className="lp-rise lp-d2">Controla cada OT, <span className="lp-hero__em">del corte a la cobranza</span>.</h1>
+            <p className="lp-rise lp-d3">MES para la planta. ERP para la oficina. Avance, personal, compras, facturas y cobros bajo la misma orden de trabajo.</p>
             <div className="lp-hero__ctas lp-rise lp-d4">
               <a className="lp-btn lp-btn--white lp-btn--lg" href={login}>Ingresar al MES<ArrowRight /></a>
               <a className="lp-btn lp-btn--ghost lp-btn--lg" href="#funciona">
@@ -149,8 +150,8 @@ const Needs = memo(function Needs({ onPickStep }: { onPickStep: (step: number) =
     <section id="quiero" className="lp-sec">
       <div className="lp-wrap">
         <header className="lp-head lp-reveal">
-          <p className="lp-eyebrow">Para la planta y para la oficina</p>
-          <h2 className="lp-h2">¿Qué necesitas resolver?</h2>
+          <p className="lp-eyebrow">Planta y oficina</p>
+          <h2 className="lp-h2">¿Qué te está frenando hoy?</h2>
         </header>
         <div className="lp-needs">
           {NEEDS.map((need) => (
@@ -161,7 +162,7 @@ const Needs = memo(function Needs({ onPickStep }: { onPickStep: (step: number) =
                 <h3>{need.title}</h3>
               </div>
               <p>{need.answer}</p>
-              <a href="#funciona" onClick={() => onPickStep(need.step)}>Verlo en el paso {need.step + 1} →</a>
+              <a href="#funciona" onClick={() => onPickStep(need.step)}>Ver paso {need.step + 1} →</a>
             </article>
           ))}
         </div>
@@ -179,14 +180,14 @@ const Family = memo(function Family({ login }: { login: string }) {
         <header className="lp-head lp-reveal">
           <p className="lp-eyebrow">Una familia, dos sistemas</p>
           <h2 className="lp-h2">La planta en el MES, la oficina en el ERP</h2>
-          <p className="lp-lead">Cada uno con su acceso y sus roles, y la orden de trabajo como referencia común.</p>
+          <p className="lp-lead">Dos sistemas, cada uno con sus usuarios y permisos. El mismo número de OT en los dos.</p>
         </header>
         <div className="lp-fam">
           <article className="lp-fam__sys lp-fam__sys--mes lp-reveal" aria-labelledby="lp-fam-mes">
             <header className="lp-fam__head">
               <div>
                 <h3 id="lp-fam-mes">TSM Core <b>MES</b></h3>
-                <p>Lo que se fabrica, quién lo hace y cuánto falta.</p>
+                <p>Qué se fabrica, quién lo hace y cuánto falta.</p>
               </div>
               <span className="lp-fam__state is-live">En uso</span>
             </header>
@@ -209,7 +210,7 @@ const Family = memo(function Family({ login }: { login: string }) {
             <header className="lp-fam__head">
               <div>
                 <h3 id="lp-fam-erp">TSM Core <b>ERP</b></h3>
-                <p>Lo que se vende, se compra, se cobra y se paga.</p>
+                <p>Qué se vende, qué se compra, quién debe y a quién pagar.</p>
               </div>
               <span className={`lp-fam__state${erp ? ' is-live' : ''}`}>{erp ? 'En línea' : 'Próximamente en línea'}</span>
             </header>
@@ -222,10 +223,29 @@ const Family = memo(function Family({ login }: { login: string }) {
               <span>erp.tsmcore.com</span>
               {erp
                 ? <a className="lp-btn lp-btn--ink" href={erpLoginHref()}>Ingresar al ERP<ArrowRight /></a>
-                : <span className="lp-fam__soon">Se publica en cuanto esté listo para la empresa</span>}
+                : <span className="lp-fam__soon">Pronto en línea</span>}
             </div>
           </article>
         </div>
+      </div>
+    </section>
+  )
+})
+
+/** Franja negra: la propuesta en tres golpes. */
+const STATEMENT: [string, string][] = [
+  ['Una OT.', 'Del packing list a la factura, el mismo número.'],
+  ['Dos sistemas.', 'MES en la planta, ERP en la oficina.'],
+  ['Todo registrado.', 'Quién, qué y cuándo, en cada movimiento.'],
+]
+
+const Statement = memo(function Statement() {
+  return (
+    <section className="lp-statement" aria-label="TSM Core en tres ideas">
+      <div className="lp-wrap lp-statement__grid">
+        {STATEMENT.map(([big, small]) => (
+          <div key={big} className="lp-statement__item lp-reveal"><strong>{big}</strong><span>{small}</span></div>
+        ))}
       </div>
     </section>
   )
@@ -237,8 +257,8 @@ const Roadmap = memo(function Roadmap() {
       <div className="lp-wrap">
         <header className="lp-head lp-reveal">
           <p className="lp-eyebrow">Hoja de ruta</p>
-          <h2 className="lp-h2">De la planta a la empresa completa</h2>
-          <p className="lp-lead">Primero la planta, luego la oficina; lo que falta se dice como próximo, no como hecho.</p>
+          <h2 className="lp-h2">Lo que funciona hoy y lo que sigue</h2>
+          <p className="lp-lead">Lo hecho está hecho. Lo que falta, lo decimos.</p>
         </header>
         <div className="lp-road">
           <div className="lp-road__dash" aria-hidden="true" />
@@ -260,7 +280,7 @@ const Faq = memo(function Faq() {
       <div className="lp-wrap">
         <header className="lp-head lp-head--faq lp-reveal">
           <p className="lp-eyebrow">Preguntas frecuentes</p>
-          <h2 className="lp-h2">Antes de empezar</h2>
+          <h2 className="lp-h2">Preguntas directas</h2>
         </header>
         <div className="lp-faq">
           {FAQS.map(([question, answer]) => (
@@ -311,6 +331,7 @@ export default function LandingPage() {
         <HowItWorks controlRef={stepControl} />
         <WhyTabs />
         <CompareSlider />
+        <Statement />
         <Family login={login} />
         <Roadmap />
         <Faq />

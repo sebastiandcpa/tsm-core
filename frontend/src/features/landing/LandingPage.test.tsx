@@ -13,7 +13,7 @@ const stepButton = (name: string) => screen.getByRole('button', { name: new RegE
 describe('landing pública', () => {
   it('presenta la familia MES + ERP con su acceso', () => {
     const { container } = render(<LandingPage />)
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('La planta y la oficina, en un solo sistema.')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Controla cada OT, del corte a la cobranza.')
     for (const link of screen.getAllByRole('link', { name: /Ingresar al MES/ })) expect(link.getAttribute('href')).toBe('/login')
     // «Ingresar» ofrece las dos entradas de la familia: el MES y el ERP (aún próximo).
     const menu = container.querySelector('.lp-ingreso')!
@@ -26,9 +26,9 @@ describe('landing pública', () => {
 
   it('cada necesidad responde y abre su paso en «Cómo funciona»', () => {
     render(<LandingPage />)
-    const card = screen.getByRole('heading', { name: 'Saber quién te debe y cuánto' }).closest('article')!
+    const card = screen.getByRole('heading', { name: 'No sabes quién te debe' }).closest('article')!
     expect(within(card).getByText('Oficina')).toBeTruthy()
-    const link = within(card).getByRole('link', { name: 'Verlo en el paso 5 →' })
+    const link = within(card).getByRole('link', { name: 'Ver paso 5 →' })
     expect(link.getAttribute('href')).toBe('#funciona')
     fireEvent.click(link)
     expect(stepButton('Factura y cobra').getAttribute('aria-pressed')).toBe('true')
@@ -57,7 +57,7 @@ describe('landing pública', () => {
     const tabs = screen.getAllByRole('tab')
     expect(tabs.map((tab) => tab.textContent)).toEqual(['Hecho para metalmecánica', 'La OT como raíz', 'Cada quien, lo suyo'])
     fireEvent.click(tabs[2])
-    expect(screen.getByRole('tabpanel').textContent).toContain('Quién, qué, cuándo, y solo lo que le toca.')
+    expect(screen.getByRole('tabpanel').textContent).toContain('Cada uno ve lo suyo. Todo queda registrado.')
     fireEvent.keyDown(tabs[2], { key: 'ArrowRight' })
     expect(screen.getAllByRole('tab')[0].getAttribute('aria-selected')).toBe('true')
   })
