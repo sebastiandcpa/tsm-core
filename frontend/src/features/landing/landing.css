@@ -912,3 +912,4 @@ html.lp-page body { overflow-x: clip; overflow-y: visible; }
 }
 .lp .lp-foot .lp-brand__label { display: block; }
 .lp .lp-arch__note { margin: 36px auto 0; padding-top: 14px; }
+.lp .lp-ingreso__panel { z-index: 5; } .lp .lp-progress { z-index: 1; }
