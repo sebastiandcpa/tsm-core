@@ -4,13 +4,13 @@ import { STEPS } from './landingContent'
 import { STEP_WINDOWS } from './StepWindows'
 import { useActiveWhenVisible } from './useActiveWhenVisible'
 
-export const STEP_AUTO_MS = 5000
+export const STEP_AUTO_MS = 6500
 
 export type StepControl = (index: number) => void
 
 /**
  * «Cómo funciona»: pasos en columna y la ventana del paso activo.
- * Avanza sola cada cinco segundos mientras está en pantalla; en cuanto la
+ * Avanza sola cada seis segundos y medio mientras está en pantalla; en cuanto la
  * persona elige un paso (aquí o desde «¿Qué necesitas resolver?») se queda
  * quieta en ese paso.
  */

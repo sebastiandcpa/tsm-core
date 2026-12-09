@@ -58,7 +58,7 @@ export const ArchitectureMap = memo(function ArchitectureMap() {
         </header>
         <div className="lp-arch lp-reveal">
           {column('MES')}
-          <div className="lp-arch__core lp-spot" data-spot="">
+          <div className="lp-arch__core">
             <div className="lp-arch__core-head">
               <span>Orden de trabajo</span>
               <code>OT de ejemplo</code>

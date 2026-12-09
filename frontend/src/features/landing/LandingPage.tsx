@@ -1,6 +1,6 @@
 import '@fontsource-variable/inter/index.css'
 import '@fontsource-variable/plus-jakarta-sans/index.css'
-import { memo, useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { erpAvailable, erpLoginHref, loginHref } from '../../shared/hosts'
 import { ArchitectureMap } from './ArchitectureMap'
 import { BenefitStrip, HeroDemo } from './HeroDemo'
@@ -121,12 +121,11 @@ function Hero() {
   const login = loginHref()
   return (
     <div className="lp-fold">
-      <div className="lp-hero" data-spot="">
+      <div className="lp-hero">
         <img className="lp-hero__photo" src={heroPhoto} srcSet={`${heroPhotoSmall} 720w, ${heroPhoto} 1200w`} sizes="100vw" alt="" aria-hidden="true" decoding="async" fetchPriority="low" />
         <div className="lp-hero__veil" aria-hidden="true" />
         <div className="lp-hero__halo" aria-hidden="true" />
         <div className="lp-mesh" aria-hidden="true" />
-        <div className="lp-hero__spot" aria-hidden="true" />
         <TopBar login={login} />
         <section id="inicio" className="lp-hero__grid">
           <div className="lp-hero__copy">
@@ -159,7 +158,7 @@ const Needs = memo(function Needs({ onPickStep }: { onPickStep: (step: number) =
         </header>
         <div className="lp-needs">
           {NEEDS.map((need) => (
-            <article key={need.title} data-spot="" className={`lp-need lp-spot lp-lift lp-reveal lp-need--${need.area.toLowerCase()}`}>
+            <article key={need.title} className={`lp-need lp-lift lp-reveal lp-need--${need.area.toLowerCase()}`}>
               <span className="lp-need__area">{need.area}</span>
               <div className="lp-need__top">
                 <span className="lp-need__img"><img src={need.image} alt="" width="56" height="56" loading="lazy" decoding="async" /></span>
@@ -210,7 +209,7 @@ const Family = memo(function Family({ login }: { login: string }) {
               <a className="lp-btn lp-btn--white" href={login}>Ingresar al MES<ArrowRight /></a>
             </div>
           </article>
-          <article className="lp-fam__sys lp-fam__sys--erp lp-spot lp-reveal" data-spot="" aria-labelledby="lp-fam-erp">
+          <article className="lp-fam__sys lp-fam__sys--erp lp-reveal" aria-labelledby="lp-fam-erp">
             <header className="lp-fam__head">
               <div>
                 <h3 id="lp-fam-erp">TSM Core <b>ERP</b></h3>
@@ -250,7 +249,7 @@ const Roadmap = memo(function Roadmap() {
           {ROADMAP.map((item) => (
             <div key={item.when} className={`lp-road__item lp-reveal${item.current ? ' is-now' : ''}`}>
               <span className="lp-road__when">{item.when}</span>
-              <div className="lp-road__card lp-spot lp-lift" data-spot=""><h3>{item.name}</h3><p>{item.text}</p></div>
+              <div className="lp-road__card lp-lift"><h3>{item.name}</h3><p>{item.text}</p></div>
             </div>
           ))}
         </div>
@@ -269,7 +268,7 @@ const Faq = memo(function Faq() {
         </header>
         <div className="lp-faq">
           {FAQS.map(([question, answer]) => (
-            <div key={question} className="lp-faq__item lp-spot lp-reveal" data-spot=""><h3>{question}</h3><p>{answer}</p></div>
+            <div key={question} className="lp-faq__item lp-reveal"><h3>{question}</h3><p>{answer}</p></div>
           ))}
         </div>
       </div>
@@ -292,16 +291,6 @@ function Footer() {
   )
 }
 
-/** Lleva la posición del puntero a `--mx`/`--my` del elemento con `data-spot` que está debajo. */
-function followPointer(event: PointerEvent<HTMLDivElement>) {
-  if (event.pointerType !== 'mouse') return
-  const target = (event.target as Element).closest<HTMLElement>('[data-spot]')
-  if (!target) return
-  const box = target.getBoundingClientRect()
-  target.style.setProperty('--mx', `${event.clientX - box.left}px`)
-  target.style.setProperty('--my', `${event.clientY - box.top}px`)
-}
-
 export default function LandingPage() {
   const stepControl = useRef<StepControl | null>(null)
   const pickStep = useCallback((step: number) => stepControl.current?.(step), [])
@@ -319,7 +308,7 @@ export default function LandingPage() {
   }, [])
 
   return (
-    <div className="lp" ref={rootRef} onPointerMove={followPointer}>
+    <div className="lp" ref={rootRef}>
       <Hero />
       <main>
         <Needs onPickStep={pickStep} />
