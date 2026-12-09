@@ -100,7 +100,7 @@ describe('landing pública', () => {
     expect(faq.getByRole('button', { name: '¿El MES y el ERP son lo mismo?' }).getAttribute('aria-expanded')).toBe('false')
     expect(new Set(questions).size).toBe(questions.length)
     const footer = within(container.querySelector('footer')!)
-    expect(footer.getAllByRole('link').map((link) => link.textContent)).toEqual(['Cómo funciona', 'Dos sistemas'])
+    expect(footer.getAllByRole('link').map((link) => link.textContent)).toEqual(['Cómo funciona', 'Por qué TSM Core', 'Dos sistemas', 'Hoja de ruta', 'Volver arriba ↑'])
   })
 
   it('el mapa de arquitectura muestra qué registra cada módulo y se queda en el elegido', () => {

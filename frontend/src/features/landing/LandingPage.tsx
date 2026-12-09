@@ -312,13 +312,29 @@ const Faq = memo(function Faq() {
 function Footer() {
   return (
     <footer className="lp-foot">
-      <div className="lp-wrap lp-foot__inner">
-        <Brand size={40} />
-        <p>© 2026 TSM Core · Technology for Smart Manufacturing</p>
-        <nav aria-label="Pie de página">
-          <a href="#funciona">Cómo funciona</a>
-          <a href="#soluciones">Dos sistemas</a>
-        </nav>
+      <div className="lp-wrap">
+        <div className="lp-foot__top">
+          <div className="lp-foot__about">
+            <Brand size={44} />
+            <p>Dos sistemas alrededor de la orden de trabajo: el MES lleva la planta y el ERP, la oficina.</p>
+          </div>
+          <nav className="lp-foot__col" aria-label="Pie de página">
+            <h2>Recorrido</h2>
+            <a href="#funciona">Cómo funciona</a>
+            <a href="#porque">Por qué TSM Core</a>
+            <a href="#soluciones">Dos sistemas</a>
+            <a href="#crecer">Hoja de ruta</a>
+          </nav>
+          <div className="lp-foot__col">
+            <h2>Sistemas</h2>
+            <p className="lp-foot__sys"><span>TSM Core MES</span><em className="is-live">En uso</em></p>
+            <p className="lp-foot__sys"><span>TSM Core ERP</span><em>Próximamente</em></p>
+          </div>
+        </div>
+        <div className="lp-foot__bar">
+          <p>© 2026 TSM Core · Technology for Smart Manufacturing</p>
+          <a href="#inicio" className="lp-foot__up">Volver arriba <span aria-hidden="true">↑</span></a>
+        </div>
       </div>
     </footer>
   )
