@@ -39,23 +39,35 @@ html :is(.module-kpis, .orders-catalog-kpis) > .is-progress { background: var(--
 html :is(.module-kpis, .orders-catalog-kpis) > .is-positive { background: var(--tsm-success-bg); }
 html :is(.module-kpis, .orders-catalog-kpis) > .is-warning { background: var(--tsm-warning-bg); }
 html :is(.module-kpis, .orders-catalog-kpis) > .is-danger { background: var(--tsm-danger-bg); }
-/* El total, sobre placa oscura. */
-html :is(.module-kpis, .orders-catalog-kpis) > :first-child { background: var(--tsm-brand-plate); }
-html :is(.module-kpis, .orders-catalog-kpis) > :first-child strong { color: var(--tsm-fg-on-plate); }
-html :is(.module-kpis, .orders-catalog-kpis) > :first-child :is(.module-kpis__label, .orders-catalog-kpis__label, small) { color: color-mix(in srgb, var(--tsm-fg-on-plate) 66%, transparent); }
+/* El total, sobre placa oscura (azul profundo en modo oscuro). «html body» gana al .is-selected de orders.css. */
+html body :is(.module-kpis, .orders-catalog-kpis) > :first-child { background: var(--tsm-kpi-total-bg); }
+html body :is(.module-kpis, .orders-catalog-kpis) > :first-child strong { color: var(--tsm-kpi-total-fg); }
+html body :is(.module-kpis, .orders-catalog-kpis) > :first-child :is(.module-kpis__label, .orders-catalog-kpis__label, small, span) { color: var(--tsm-kpi-total-muted); }
 /* Pasar el mouse o elegir: apenas un tono más y una línea fina abajo; los colores no cambian. */
 html :is(.module-kpis, .orders-catalog-kpis) > button:hover:not(:disabled) { border: 0; box-shadow: inset 0 0 0 999px rgb(15 23 42 / .025); transform: none; }
 html :is(.module-kpis, .orders-catalog-kpis) > .is-selected { border: 0; box-shadow: inset 0 -2px 0 var(--tsm-fg-default); }
 html :is(.module-kpis, .orders-catalog-kpis) > .is-selected:hover:not(:disabled) { box-shadow: inset 0 -2px 0 var(--tsm-fg-default), inset 0 0 0 999px rgb(15 23 42 / .025); }
-html :is(.module-kpis, .orders-catalog-kpis) > :first-child.is-selected { box-shadow: inset 0 -2px 0 var(--tsm-brand-solid); }
+html body :is(.module-kpis, .orders-catalog-kpis) > :first-child.is-selected { box-shadow: inset 0 -2px 0 var(--tsm-brand-solid); }
 html :is(.module-kpis, .orders-catalog-kpis) > :first-child:hover:not(:disabled) { box-shadow: inset 0 0 0 999px rgb(255 255 255 / .04); }
 html :is(.module-kpis, .orders-catalog-kpis) > .is-selected :is(.module-kpis__label, .orders-catalog-kpis__label) { color: var(--tsm-fg-subtle); }
-html :is(.module-kpis, .orders-catalog-kpis) > :first-child.is-selected :is(.module-kpis__label, .orders-catalog-kpis__label) { color: color-mix(in srgb, var(--tsm-fg-on-plate) 66%, transparent); }
-html :is(.module-kpis, .orders-catalog-kpis) > :not(:first-child).is-selected strong { color: var(--tsm-fg-default); }
-html :is(.module-kpis, .orders-catalog-kpis) > :first-child.is-selected strong { color: var(--tsm-fg-on-plate); }
+html body :is(.module-kpis, .orders-catalog-kpis) > :first-child.is-selected :is(.module-kpis__label, .orders-catalog-kpis__label, small, span) { color: var(--tsm-kpi-total-muted); }
+html body :is(.module-kpis, .orders-catalog-kpis) > :not(:first-child) strong { color: var(--tsm-fg-default); }
+html body :is(.module-kpis, .orders-catalog-kpis) > :first-child.is-selected strong { color: var(--tsm-kpi-total-fg); }
 html :is(.module-kpis, .orders-catalog-kpis) > button:focus-visible { z-index: 1; outline: 2px solid var(--tsm-border-focus); outline-offset: -2px; }
 @media (max-width: 600px) {
   html :is(.module-kpis, .orders-catalog-kpis) > :is(button, div) { min-height: 68px; padding: 9px 11px; }
   html :is(.module-kpis, .orders-catalog-kpis) strong { font-size: 20px; }
 }
 
+
+/* Modo oscuro: los fondos de estado a media intensidad, para que la franja no se vea como manchas de color. Vale
+   también para el resumen de Producción y el Dashboard. */
+html[data-theme="oscuro"] body :is(.module-kpis, .orders-catalog-kpis) > .is-progress,
+html[data-theme="oscuro"] body .summary-cell.is-progress { background: color-mix(in srgb, var(--tsm-progress-bg) 45%, var(--tsm-bg-surface)); }
+html[data-theme="oscuro"] body :is(.module-kpis, .orders-catalog-kpis) > .is-positive,
+html[data-theme="oscuro"] body .summary-cell.is-positive { background: color-mix(in srgb, var(--tsm-success-bg) 45%, var(--tsm-bg-surface)); }
+html[data-theme="oscuro"] body :is(.module-kpis, .orders-catalog-kpis) > .is-warning,
+html[data-theme="oscuro"] body .summary-cell.is-warning,
+html[data-theme="oscuro"] body .dashboard-kpi.is-warning { background: color-mix(in srgb, var(--tsm-warning-bg) 45%, var(--tsm-bg-surface)); }
+html[data-theme="oscuro"] body :is(.module-kpis, .orders-catalog-kpis) > .is-danger,
+html[data-theme="oscuro"] body .summary-cell.is-danger { background: color-mix(in srgb, var(--tsm-danger-bg) 45%, var(--tsm-bg-surface)); }

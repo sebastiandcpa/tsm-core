@@ -36,6 +36,11 @@
   --tsm-brand-solid: var(--acento);
   --tsm-brand-strong: var(--acento-fuerte);
   --tsm-brand-plate: var(--bloque);
+  /* Tarjeta del total en las franjas de indicadores: oscura en claro y, en oscuro, azul profundo (no se invierte a
+     claro como la placa, que se vería como una tarjeta encendida). */
+  --tsm-kpi-total-bg: var(--bloque);
+  --tsm-kpi-total-fg: var(--bloque-texto);
+  --tsm-kpi-total-muted: color-mix(in srgb, var(--bloque-texto) 68%, transparent);
 
   --tsm-success-fg: var(--conforme);
   --tsm-success-bg: var(--conforme-suave);
@@ -87,6 +92,9 @@
 
 :root[data-theme="oscuro"] {
   color-scheme: dark;
+  --tsm-kpi-total-bg: var(--acento-suave);
+  --tsm-kpi-total-fg: var(--tinta);
+  --tsm-kpi-total-muted: color-mix(in srgb, var(--tinta) 70%, transparent);
 
   --tsm-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='%23a9b0bd'%3E%3Cpath d='M16 22 6 12 7.4 10.6 16 19.2 24.6 10.6 26 12z'/%3E%3C/svg%3E");
 

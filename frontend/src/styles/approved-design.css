@@ -86,10 +86,10 @@ html .summary-strip span { color: var(--tsm-fg-subtle); font-size: var(--tsm-typ
 html .summary-strip span i { width: 5px; height: 5px; }
 html .summary-strip strong { margin-top: 5px; font-size: 22px; font-weight: 700; letter-spacing: -.03em; }
 html .summary-strip small { margin-top: 4px; color: var(--tsm-fg-subtle); font-size: var(--tsm-type-caption); font-weight: 500; }
-html .summary-cell--dark { background: var(--tsm-brand-plate); }
+html .summary-cell--dark { background: var(--tsm-kpi-total-bg); }
 html .summary-cell--dark span,
-html .summary-cell--dark small { color: rgba(247, 249, 250, .66); }
-html .summary-cell--dark strong { color: var(--tsm-fg-on-plate); }
+html .summary-cell--dark small { color: var(--tsm-kpi-total-muted); }
+html .summary-cell--dark strong { color: var(--tsm-kpi-total-fg); }
 html .summary-cell.is-active { background: var(--tsm-bg-selected); }
 html .summary-cell.is-progress { background: var(--tsm-progress-bg); }
 html .summary-cell.is-positive { background: var(--tsm-success-bg); }

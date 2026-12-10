@@ -50,15 +50,15 @@
 
 .summary-cell--filter.summary-cell--dark,
 .summary-cell--filter.summary-cell--dark:hover,
-.summary-cell--filter.summary-cell--dark.is-selected { background: var(--tsm-brand-plate); }
+.summary-cell--filter.summary-cell--dark.is-selected { background: var(--tsm-kpi-total-bg); }
 .summary-cell--filter.summary-cell--dark { margin: 0; padding-left: 14px; }
 .summary-cell--filter.summary-cell--dark:hover { filter: brightness(1.12); }
 .summary-cell--filter.summary-cell--dark.is-selected { box-shadow: inset 0 0 0 2px var(--tsm-fg-brand); }
-.summary-cell--filter.summary-cell--dark.is-selected strong { color: var(--tsm-fg-on-plate); }
+.summary-cell--filter.summary-cell--dark.is-selected strong { color: var(--tsm-kpi-total-fg); }
 .summary-cell--filter.summary-cell--dark span,
 .summary-cell--filter.summary-cell--dark small,
 .summary-cell--filter.summary-cell--dark.is-selected span,
-.summary-cell--filter.summary-cell--dark.is-selected small { color: rgba(247, 249, 250, .82); }
+.summary-cell--filter.summary-cell--dark.is-selected small { color: var(--tsm-kpi-total-muted); }
 
 .summary-cell.is-active { background: var(--tsm-bg-selected); }
 .summary-cell.is-active strong { color: var(--tsm-fg-brand); }

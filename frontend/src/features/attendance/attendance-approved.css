@@ -68,10 +68,10 @@
 .attendance-metric__label i.is-justified { background: var(--att-excused); }
 .attendance-metric__label i.is-extra { background: var(--att-out); }
 .attendance-metric__label .icon { margin-left: auto; color: var(--tsm-fg-subtle); }
-.attendance-page .attendance-summary > .summary-cell--dark { background: var(--tsm-brand-plate); }
-.attendance-page .attendance-summary > .summary-cell--dark > strong { color: var(--tsm-fg-on-plate); }
+.attendance-page .attendance-summary > .summary-cell--dark { background: var(--tsm-kpi-total-bg); }
+.attendance-page .attendance-summary > .summary-cell--dark > strong { color: var(--tsm-kpi-total-fg); }
 .attendance-page .attendance-summary > .summary-cell--dark > span,
-.attendance-page .attendance-summary > .summary-cell--dark > small { color: color-mix(in srgb, var(--tsm-fg-on-plate) 80%, transparent); }
+.attendance-page .attendance-summary > .summary-cell--dark > small { color: var(--tsm-kpi-total-muted); }
 .attendance-page .attendance-summary > :last-child { border-inline-end: 0; }
 .attendance-duration { display: flex; align-items: baseline; gap: 6px; }
 .attendance-duration > span { white-space: nowrap; }
