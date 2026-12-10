@@ -87,3 +87,11 @@ backups/
 # Resultados de Playwright (TSM-QA-002)
 frontend/test-results/
 frontend/playwright-report/
+
+# Herramientas locales de cada equipo (se quedan en el disco, no en el repositorio)
+.claude/
+.agents/
+.ai/
+/.impeccable/
+skills-lock.json
+/CLAUDE.md
