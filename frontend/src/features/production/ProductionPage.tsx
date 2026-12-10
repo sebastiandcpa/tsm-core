@@ -79,7 +79,7 @@ export function ProductionPage() {
     <section className="page tracking-page" aria-label="Seguimiento general de producción" aria-busy={loading || undefined}>
       <header className="page-header">
         <div>
-          <h1 className="page-title">Producción</h1>
+          <h1 className="page-title">Seguimiento de producción</h1>
           <p className="page-subtitle">{moduleDescription('/production')}</p>
         </div>
         {plantView ? null : canGenerateReports ? <Link className="button button--secondary" to="/production/informes-generales">Informes generales</Link> : <span className="page-header__note"><Icon name="production" /> Seguimiento de planta</span>}

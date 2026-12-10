@@ -606,7 +606,7 @@ export function DashboardPage() {
   ]
 
   return <section className={`page dashboard-page ${loading ? 'is-refreshing' : ''}`} aria-labelledby="dashboard-title" aria-busy={loading}>
-    <ModuleHeader title="Dashboard" id="dashboard-title" description={moduleDescription('/dashboard')} className="dashboard-header" actions={<>
+    <ModuleHeader title="Resumen de planta" id="dashboard-title" description={moduleDescription('/dashboard')} className="dashboard-header" actions={<>
         <Freshness at={loadedAt} loading={loading} />
         <button type="button" className="button button--secondary" disabled={loading} onClick={() => setRefreshToken((token) => token + 1)}><Icon name="refresh" /> {loading ? 'Actualizando…' : 'Actualizar'}</button>
       </>} />

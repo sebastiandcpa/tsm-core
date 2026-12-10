@@ -456,7 +456,7 @@ export function PlanningPage() {
   const shownBoard = board && riskFilter ? { ...board, items: items.filter((item) => item.risk === riskFilter) } : board
 
   return <section className="page planning-page" aria-label="Planeamiento de producción">
-    <ModuleHeader title="Planeamiento" id="planning-title" description={moduleDescription('/planning')} />
+    <ModuleHeader title="Plan de fabricación" id="planning-title" description={moduleDescription('/planning')} />
     {board && !error && <ModuleKpis label="Señales de planeamiento" busy={loading} total={items.length}
       selected={riskFilter} onSelect={(id) => setRiskFilter(id === riskFilter || id === 'all' ? '' : id as PlanningRisk)}
       items={[

@@ -68,7 +68,7 @@ export function ReportsPage() {
     <div className="page reports-page">
       <header className="page-header">
         <div>
-          <h1 className="page-title">Reportes</h1>
+          <h1 className="page-title">Informes por OT</h1>
           <p className="page-subtitle">{moduleDescription('/reports')}</p>
         </div>
         <span className="page-header__note">
