@@ -15,6 +15,7 @@ import './styles/approved-design-base.css'
 import './styles/ui-preferences.css'
 import './styles/select-picker.css'
 import './styles/field-focus.css'
+import './styles/kpis-como-dashboard.css'
 
 const SharedPackingProgressPage = lazy(() => import('./features/production/SharedPackingProgressPage'))
 const SharedOrderProgressPage = lazy(() => import('./features/production/SharedOrderProgressPage'))
