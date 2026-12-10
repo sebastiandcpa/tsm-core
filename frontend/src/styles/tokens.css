@@ -150,9 +150,9 @@
   --tsm-label-weight: 600;
   --tsm-label-tracking: .01em;
 
-  /* Bloques rectos: sin redondeos (solo emblema, avatar y punto de estado, con --radio-circulo). */
-  --tsm-radius-control: 0;
-  --tsm-radius-field: 0;
+  /* Paneles rectos; botones y campos con esquinas suaves (pedido del 2026-12-10, como el ingreso). */
+  --tsm-radius-control: 6px;
+  --tsm-radius-field: 6px;
   --tsm-radius-panel: 0;
   --tsm-radius: 0;
   --tsm-radius-workspace-panel: 0;

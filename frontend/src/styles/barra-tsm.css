@@ -109,7 +109,10 @@ html:root:not([data-nav='rail']) .appbar__brand:hover { opacity: 1; }
   html:root:not([data-nav='rail']) .appbar__search.is-open > button { color: var(--tinta-suave); }
   html:root:not([data-nav='rail']) .appbar__search-toggle { display: grid; }
   html:root:not([data-nav='rail']) .appbar__right { margin-left: auto; }
-  html:root:not([data-nav='rail']) .appbar__admin { display: grid; place-items: center; border-radius: 4px; }
+  html:root:not([data-nav='rail']) .appbar__admin { display: grid; place-items: center; }
+  /* Al pasar el mouse: un cuadro de 36 px con esquinas suaves alrededor del ícono o del avatar, no un bloque gris. */
+  html:root:not([data-nav='rail']) :is(.appbar__right .appbar__icon, .appbar__user) { border-radius: 6px; }
+  html:root:not([data-nav='rail']) .appbar__user { width: 36px; min-width: 36px; padding: 0; justify-content: center; }
   html:root:not([data-nav='rail']) .appbar__admin.is-active { background: var(--nav-activo-fondo); box-shadow: inset 0 0 0 1px var(--nav-activo-borde); }
 
   /* Usuario: avatar en bloque del color del sistema (esquinas apenas redondeadas), nombre y rol al lado. */

@@ -82,8 +82,8 @@
 /* Cambio entre menú arriba y al costado: cada módulo se traslada a su nuevo lugar
    (nombres view-transition en AppSidebar); logo, herramientas y contenido se mueven aparte. */
 .appbar__brand { view-transition-name: tsm-brand; }
-.appbar__right { view-transition-name: tsm-appbar-tools; }
-.appbar__search { view-transition-name: tsm-appbar-search; }
+/* Las herramientas de la derecha y la búsqueda no llevan nombre propio: no se mueven al cambiar de barra, y con
+   nombre la animación las recortaba por arriba (la imagen se ajustaba desde la izquierda con otra medida). */
 .app-main { view-transition-name: tsm-main; }
 .prefs-menu__panel { view-transition-name: tsm-prefs-panel; }
 ::view-transition-group(*) { animation-duration: 420ms; animation-timing-function: cubic-bezier(.22, .8, .24, 1); }
