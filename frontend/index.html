@@ -3,47 +3,31 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>TSM Core | MES y ERP</title>
-    <meta data-public-meta name="description" content="TSM Core reúne el MES de planta y el ERP de gestión alrededor de la orden de trabajo: avance, personal, materiales, compras, facturación y tesorería en una sola plataforma." />
-    <meta data-public-meta property="og:type" content="website" />
-    <meta data-public-meta property="og:locale" content="es_PE" />
-    <meta data-public-meta property="og:title" content="TSM Core | MES y ERP" />
-    <meta data-public-meta property="og:description" content="Producción y gestión en una sola plataforma: el MES registra la planta y el ERP ordena ventas, compras, tesorería e inventario." />
-    <meta data-public-meta property="og:url" content="https://tsmcore.com/" />
-    <meta data-public-meta property="og:image" content="https://tsmcore.com/assets/og-tsm-core.jpg" />
-    <meta data-public-meta property="og:image:width" content="1200" />
-    <meta data-public-meta property="og:image:height" content="630" />
-    <meta data-public-meta property="og:image:alt" content="Chispas sobre acero en un taller metalmecánico" />
-    <meta data-public-meta name="twitter:card" content="summary_large_image" />
-    <link data-public-meta rel="canonical" href="https://tsmcore.com/" />
+    <title>Acceso | TSM Core</title>
     <link data-app-icon rel="icon" href="/src/assets/favicon.ico" sizes="any" />
     <link data-app-icon rel="icon" type="image/png" href="/src/assets/favicon.png" sizes="64x64" />
     <link data-app-icon rel="icon" type="image/png" href="/src/assets/favicon-dark.png" sizes="64x64" media="(prefers-color-scheme: dark)" />
     <link data-app-icon rel="apple-touch-icon" href="/src/assets/apple-touch-icon.png" />
     <script>
       (function () {
-        var landingView = location.pathname === '/' && location.hostname !== 'app.tsmcore.com';
         function meta(key, value) {
           var element = document.createElement('meta');
           element.name = key;
           element.content = value;
           document.head.appendChild(element);
         }
-        meta('theme-color', landingView ? '#061634' : '#182832');
+        meta('theme-color', '#182832');
         // TSM-FE-002: la sesión se consulta mientras baja el JavaScript, no
         // después; App.tsx la toma una sola vez y, si falla, pregunta de nuevo.
         var sharedView = /^\/(avance-compartido|avance-ot|detalle-ot|o)(\/|$)/.test(location.pathname);
-        if (!landingView && !sharedView && window.fetch) {
+        if (!sharedView && window.fetch) {
           try {
             window.__tsmSession = fetch('/api/v1/auth/me', { credentials: 'include', headers: { Accept: 'application/json' } });
             window.__tsmSession.catch(function () {});
           } catch (error) { window.__tsmSession = undefined; }
         }
-        if (!landingView) {
-          document.title = 'Acceso | TSM Core';
-          document.querySelectorAll('[data-public-meta]').forEach(function (element) { element.remove(); });
-          meta('robots', 'noindex, nofollow, noarchive, nosnippet');
-        }
+        // La portada pública es tsm-core-web; el MES no se indexa.
+        meta('robots', 'noindex, nofollow, noarchive, nosnippet');
         try {
           var stored = localStorage.getItem('tsm.theme');
           document.documentElement.setAttribute('data-theme', stored === 'dark' ? 'dark' : 'light');

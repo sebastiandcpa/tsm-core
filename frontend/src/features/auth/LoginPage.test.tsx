@@ -23,7 +23,7 @@ afterEach(() => {
 describe('LoginPage', () => {
   it('ofrece volver a la landing, pero no en el cambio obligatorio de contraseña', () => {
     render(<LoginPage onLoginSuccess={vi.fn()} />)
-    expect(screen.getByRole('link', { name: 'Volver al inicio' }).getAttribute('href')).toBe('/')
+    expect(screen.getByRole('link', { name: 'Volver al inicio' }).getAttribute('href')).toBe('https://tsmcore.com/')
     cleanup()
     render(<LoginPage onLoginSuccess={vi.fn()} initialMode="change-password" />)
     expect(screen.queryByRole('link', { name: 'Volver al inicio' })).toBeNull()

@@ -1,7 +1,7 @@
 # Fotografía conceptual de cabecera
 
 `editorial-fabricacion.webp` reutiliza los píxeles de
-`frontend/src/features/landing/media/plancha-cuerpo-proceso-ai-640.webp`.
+`frontend/src/features/landing/media/plancha-cuerpo-proceso-ai-640.webp` (la portada, que desde el 2026-12-10 vive en el repo `tsm-core-web`).
 Su origen está documentado en el `PROCEDENCIA.md` de la landing y en el
 archivo compañero `editorial-fabricacion.webp.json`, generado por el
 registro de procedencia. El archivo de imagen conserva todos sus bytes.

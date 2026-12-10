@@ -5,11 +5,9 @@ import { ApiClientError } from '../shared/api/client'
 import { ErrorState, LoadingState } from '../shared/ui/PageState'
 import type { AuthContext } from '../shared/types'
 import { LoginPage } from '../features/auth/LoginPage'
-import { appUrlFor, isAppHost, isLandingHost } from '../shared/hosts'
+import { appUrlFor, isLandingHost } from '../shared/hosts'
 
 const AuthenticatedApp = lazy(() => import('./AuthenticatedApp'))
-
-const LandingPage = lazy(() => import('../features/landing/LandingPage'))
 
 const HOME_PATH = '/'
 
@@ -18,22 +16,16 @@ const LOGIN_PATH = '/login'
 function PublicEntry({ initialMode }: { initialMode?: 'change-password' | 'mfa-setup' }) {
   const location = useLocation()
   const navigate = useNavigate()
-  const forced = initialMode !== undefined
-  const showLanding = !forced && !isAppHost() && location.pathname === HOME_PATH
   useEffect(() => {
-    if (showLanding) return
-    if (location.pathname === LOGIN_PATH) return
+    // tsmcore.com es la portada (repo tsm-core-web); lo que llegue aquí con ese
+    // dominio se manda a la misma ruta en mes.tsmcore.com.
     if (isLandingHost()) {
       window.location.replace(appUrlFor(location.pathname, location.search, location.hash))
       return
     }
+    if (location.pathname === LOGIN_PATH) return
     navigate(LOGIN_PATH, { replace: true })
-  }, [showLanding, location.pathname, location.search, location.hash, navigate])
-  if (showLanding) return (
-    <Suspense fallback={<div className="standalone-state" />}>
-      <LandingPage />
-    </Suspense>
-  )
+  }, [location.pathname, location.search, location.hash, navigate])
   return (
     <LoginPage
       initialMode={initialMode}
@@ -43,25 +35,18 @@ function PublicEntry({ initialMode }: { initialMode?: 'change-password' | 'mfa-s
 }
 
 export default function App() {
-  const landingOnly = isLandingHost() && window.location.pathname === '/'
   const [auth, setAuth] = useState<AuthContext | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
   useEffect(() => {
-    if (landingOnly) return
     const controller = new AbortController(); setError(null)
     getCurrentSession(controller.signal).then(setAuth).catch((reason: unknown) => {
       if (reason instanceof DOMException && reason.name === 'AbortError') return
       setError(reason instanceof ApiClientError ? reason.message : 'No se pudo validar la sesión.')
     })
     return () => controller.abort()
-  }, [reloadKey, landingOnly])
+  }, [reloadKey])
 
-  if (landingOnly) return (
-    <Suspense fallback={<div className="standalone-state" />}>
-      <LandingPage />
-    </Suspense>
-  )
   if (error) return <div className="standalone-state"><ErrorState message={error} retry={() => setReloadKey((key) => key + 1)} /></div>
   if (!auth) return <div className="standalone-state"><LoadingState label="Validando sesión" /></div>
   if (!auth.authenticated || !auth.user) return <PublicEntry />
