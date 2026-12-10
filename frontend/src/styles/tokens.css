@@ -249,7 +249,7 @@
   --control-height: var(--tsm-control-height-lg);
   --shadow-surface: var(--tsm-shadow-panel);
   /* Foco ligero en todo TSM Core: un halo suave del color de marca, sin anillo doble. */
-  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--tsm-border-focus) 22%, transparent);
+  --focus-ring: 0 0 0 1px var(--tsm-border-focus);
 
   font-family: var(--tsm-font-ui);
   font-synthesis: none;

@@ -1,10 +1,10 @@
 /* Foco de los campos donde se ingresan datos (todo TSM Core).
-   Antes: contorno azul de 2 px separado del campo (o anillo doble). Ahora: borde de marca
-   suave y un halo de 3 px pegado al campo. Los campos sin borde propio (búsquedas dentro de
+   El borde se vuelve azul vivo de 2 px (borde + contorno de 1 px pegado), sin halo claro
+   alrededor (pedido 2026-12-10). Los campos sin borde propio (búsquedas dentro de
    una barra, celdas de hora) siguen sin anillo porque su contorno ya es «none». */
 html body :is(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']), textarea, select):is(:focus, :focus-visible) {
   border-color: var(--tsm-border-focus) !important;
-  outline-width: 3px !important;
+  outline-width: 1px !important;
   outline-offset: 0 !important;
-  outline-color: color-mix(in srgb, var(--tsm-border-focus) 22%, transparent) !important;
+  outline-color: var(--tsm-border-focus) !important;
 }
