@@ -178,7 +178,9 @@ def _address_lock(normalized_username, ip_address, now):
         .filter(
             AuthSecurityEvent.normalized_username == normalized_username,
             AuthSecurityEvent.ip_address == ip_address,
-            AuthSecurityEvent.event_type == LOGIN_SUCCESS_EVENT,
+            # Cambiar la contraseña con el código del correo también vuelve a
+            # empezar la cuenta de fallos de esa dirección.
+            AuthSecurityEvent.event_type.in_((LOGIN_SUCCESS_EVENT, 'PASSWORD_RESET_CODE_USED')),
             AuthSecurityEvent.created_at > since,
         )
         .scalar()

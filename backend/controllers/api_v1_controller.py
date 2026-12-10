@@ -59,6 +59,7 @@ from services.auth_security_service import (
     record_mfa_login_success,
     request_password_reset,
 )
+from services import password_reset_codes
 from services import mfa_service
 from services.work_order_service import (
     WorkOrderConflict,
@@ -132,6 +133,12 @@ PASSWORD_RESET_IP_RATE_LIMIT = os.environ.get(
 PASSWORD_RESET_USERNAME_RATE_LIMIT = os.environ.get(
     'PASSWORD_RESET_USERNAME_RATE_LIMIT',
     '3 per hour',
+)
+#: Intentos de escribir el código desde una dirección; cada código además se
+#: anula tras ``ATTEMPTS_PER_CODE`` fallos.
+PASSWORD_RESET_CODE_CONFIRM_RATE_LIMIT = os.environ.get(
+    'PASSWORD_RESET_CODE_CONFIRM_RATE_LIMIT',
+    '20 per hour',
 )
 #: Client-side revalidation window; keeps a 4-8 user deployment from
 #: re-aggregating the whole period on a short polling loop.
@@ -1352,6 +1359,64 @@ def create_password_reset_request():
     }), 202
 
 
+def _submitted_identifier_rate_key():
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        data = {}
+    value = data.get('username')
+    return f'reset-code:{(value.strip().lower() if isinstance(value, str) else "") or "missing"}'
+
+
+@api_v1_bp.get('/auth/password-reset-code')
+def password_reset_code_availability():
+    """Si el ingreso puede ofrecer el código por correo (si no, la solicitud al administrador)."""
+    return jsonify({'data': {'available': password_reset_codes.available()}})
+
+
+@api_v1_bp.post('/auth/password-reset-code')
+@limiter.limit(PASSWORD_RESET_IP_RATE_LIMIT)
+@limiter.limit(PASSWORD_RESET_USERNAME_RATE_LIMIT, key_func=_submitted_identifier_rate_key)
+def request_password_reset_code():
+    data = request.get_json(silent=True) or {}
+    identifier = data.get('username') if isinstance(data, dict) else None
+    if not isinstance(identifier, str) or not identifier.strip():
+        return api_error('MISSING_USERNAME', 'Escribe tu usuario o tu correo.', 400)
+    if len(identifier.strip()) > 120:
+        return api_error('INVALID_REQUEST', 'El usuario o correo es demasiado largo.', 400)
+    try:
+        password_reset_codes.request_code(identifier)
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception('api_v1_password_reset_code_failed')
+        return api_error(
+            'PASSWORD_RESET_UNAVAILABLE',
+            'No pudimos enviar el código en este momento. Inténtalo nuevamente.',
+            500,
+        )
+    return jsonify({'data': {
+        'message': 'Si la cuenta tiene un correo registrado, le enviamos un código.',
+    }}), 202
+
+
+@api_v1_bp.post('/auth/password-reset-code/confirm')
+@limiter.limit(PASSWORD_RESET_CODE_CONFIRM_RATE_LIMIT)
+def confirm_password_reset_code():
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        data = {}
+    result, message = password_reset_codes.reset_with_code(
+        data.get('username'),
+        data.get('code'),
+        data.get('password') or '',
+        data.get('password_confirmation') or '',
+    )
+    if result == 'validation':
+        return api_error('VALIDATION', message, 400)
+    if result != 'success':
+        return api_error('INVALID_RESET_CODE', message, 400)
+    return jsonify({'data': {'success': True}})
+
+
 @api_v1_bp.get('/auth/password-reset-requests')
 @api_permission_required('users.manage')
 def list_password_reset_requests():
@@ -1673,6 +1738,7 @@ def users_collection():
         # Presencia: activo ahora / pestaña abierta sin uso / desconectado.
         # Misma respuesta protegida, una consulta más.
         presencia = presence_by_user([u.id for u in users])
+        correos = password_reset_codes.emails_by_user([u.id for u in users])
         return jsonify({
             'data': {
                 'users': [
@@ -1689,6 +1755,7 @@ def users_collection():
                             if u.id in ultimo_acceso else None
                         ),
                         'presencia': presencia[u.id],
+                        'email': correos.get(u.id),
                     }
                     for u in users
                 ],
@@ -1747,6 +1814,14 @@ def create_user():
 
     if Usuario.query.filter(func.lower(Usuario.username) == username).first():
         return api_error('DUPLICATE', 'El usuario ya existe.', 409)
+    email = data.get('email')
+    if email is not None and not isinstance(email, str):
+        return api_error('VALIDATION', 'El correo debe ser texto.', 400)
+    email_problem = password_reset_codes.email_error(email)
+    if email_problem:
+        return api_error('VALIDATION', email_problem, 400)
+    if password_reset_codes.email_in_use_by_other(email, None):
+        return api_error('DUPLICATE_EMAIL', 'Ese correo ya es de otro usuario.', 409)
 
     roles = (
         RolSistema.query
@@ -1770,6 +1845,7 @@ def create_user():
         db.session.flush()
         # Sólo las cuentas nuevas ven el recorrido de bienvenida al entrar.
         onboarding_service.assign_welcome(user)
+        password_reset_codes.set_email(user, email)
         _record_user_event('USUARIO_CREADO', user, despues=_user_snapshot(user))
         db.session.commit()
         return jsonify({
@@ -1832,6 +1908,16 @@ def update_user(user_id):
     if existing:
         return api_error('DUPLICATE', 'El usuario ya existe.', 409)
 
+    email_sent = 'email' in data
+    email = data.get('email')
+    if email is not None and not isinstance(email, str):
+        return api_error('VALIDATION', 'El correo debe ser texto.', 400)
+    email_problem = password_reset_codes.email_error(email)
+    if email_problem:
+        return api_error('VALIDATION', email_problem, 400)
+    if password_reset_codes.email_in_use_by_other(email, user_id):
+        return api_error('DUPLICATE_EMAIL', 'Ese correo ya es de otro usuario.', 409)
+
     if user.id == current_user.id:
         existing_keys = {r.clave for r in user.roles}
         if set(role_keys) != existing_keys or not activo:
@@ -1854,6 +1940,8 @@ def update_user(user_id):
         user.activo = activo
         if new_password:
             user.password_hash = generate_password_hash(new_password)
+        if email_sent:
+            password_reset_codes.set_email(user, email)
         from services import audit_trail
         audit_trail.record_change(
             'USUARIO_MODIFICADO', entidad_tipo='usuario', entidad_id=user.id,
@@ -1898,6 +1986,8 @@ _ACCOUNT_ONLY_USER_TABLES = frozenset({
     'auth_user_presence',
     'auth_sessions',
     'auth_mfa_factors',
+    'auth_user_emails',
+    'auth_password_reset_codes',
     # Estado personal de la campana: qué recibió, qué silenció, qué vio. No es
     # autoría de nada; la confirmación de lectura de un mensaje sí lo es y por
     # eso no está aquí.

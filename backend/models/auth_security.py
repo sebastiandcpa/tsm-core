@@ -137,3 +137,40 @@ class AuthMfaFactor(db.Model):
     last_used_step = db.Column(db.BigInteger, nullable=True)
     failed_attempts = db.Column(db.Integer, nullable=False, default=0, server_default='0')
     locked_until = db.Column(db.DateTime(timezone=True), nullable=True)
+
+
+class AuthUserEmail(db.Model):
+    """Correo de la cuenta, sólo para recuperar la contraseña.
+
+    Vive fuera de ``usuarios`` (tabla congelada), igual que el resto del
+    estado de autenticación. Un correo pertenece a una sola cuenta.
+    """
+
+    __tablename__ = 'auth_user_emails'
+
+    user_id = db.Column(
+        db.Integer,
+        db.ForeignKey('usuarios.id', ondelete='CASCADE'),
+        primary_key=True,
+    )
+    email = db.Column(db.String(120), nullable=False, unique=True)
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False)
+
+
+class AuthPasswordResetCode(db.Model):
+    """Código de un solo uso enviado al correo; sólo se guarda su hash."""
+
+    __tablename__ = 'auth_password_reset_codes'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(
+        db.Integer,
+        db.ForeignKey('usuarios.id', ondelete='CASCADE'),
+        nullable=False,
+        index=True,
+    )
+    code_hash = db.Column(db.String(255), nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False)
+    expires_at = db.Column(db.DateTime(timezone=True), nullable=False)
+    attempts = db.Column(db.Integer, nullable=False, default=0, server_default='0')
+    used_at = db.Column(db.DateTime(timezone=True), nullable=True)
