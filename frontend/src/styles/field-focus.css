@@ -1,10 +1,52 @@
-/* Foco de los campos donde se ingresan datos (todo TSM Core).
-   El borde se vuelve azul vivo de 2 px (borde + contorno de 1 px pegado), sin halo claro
-   alrededor (pedido 2026-12-10). Los campos sin borde propio (búsquedas dentro de
-   una barra, celdas de hora) siguen sin anillo porque su contorno ya es «none». */
-html body :is(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']), textarea, select):is(:focus, :focus-visible) {
+/* Foco de los campos donde se escribe (todo TSM Core, pedido 2026-12-10).
+   El borde se vuelve azul vivo de 2 px (borde + sombra de 1 px pegada), sin halo claro alrededor.
+   Va con !important y «html body» porque varias pantallas quitaban el contorno de sus campos. */
+:root { --tsm-field-focus: 0 0 0 1px var(--tsm-border-focus); }
+
+html body :is(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='color']), textarea, select):is(:focus, :focus-visible) {
   border-color: var(--tsm-border-focus) !important;
-  outline-width: 1px !important;
-  outline-offset: 0 !important;
-  outline-color: var(--tsm-border-focus) !important;
+  outline: none !important;
+  box-shadow: var(--tsm-field-focus) !important;
+}
+
+/* Campos sin borde propio dentro de una caja (búsquedas, rangos de fecha u hora, selectores de barra):
+   la caja es la que toma el borde azul, no el campo de adentro. */
+html body :is(
+  .appbar__search,
+  .toolbar-search,
+  .toolbar-select,
+  .planning-search,
+  .matrix-search,
+  .labor-ledger__search,
+  .ot-progress__search,
+  .photo-inbox__search-field,
+  .orders-date-range__field,
+  .attendance-time-range,
+  .cover-editor__range
+) :is(input, select):is(:focus, :focus-visible) {
+  box-shadow: none !important;
+}
+
+html body :is(
+  .appbar__search,
+  .toolbar-search,
+  .toolbar-select,
+  .planning-search,
+  .matrix-search,
+  .labor-ledger__search,
+  .ot-progress__search,
+  .photo-inbox__search-field,
+  .orders-date-range__field,
+  .attendance-time-range,
+  .cover-editor__range
+):focus-within {
+  border-color: var(--tsm-border-focus) !important;
+  border-radius: var(--tsm-radius-control) !important;
+  outline: none !important;
+  box-shadow: var(--tsm-field-focus) !important;
+}
+
+/* Las cajas de búsqueda y selectores de barra, con las mismas esquinas suaves que los campos. */
+html body :is(.toolbar-search, .toolbar-select, .planning-search, .matrix-search, .labor-ledger__search, .ot-progress__search, .photo-inbox__search-field) {
+  border-radius: var(--tsm-radius-control);
 }
