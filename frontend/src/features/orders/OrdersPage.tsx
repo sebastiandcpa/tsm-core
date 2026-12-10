@@ -10,6 +10,9 @@ import { ApiErrorState, EmptyState, SkeletonTable } from '../../shared/ui/PageSt
 import { StatusBadge } from '../../shared/ui/StatusBadge'
 import type { OrderLifecycleDates, OrderListItem, OrderNote } from './types'
 import type { PageMeta } from '../../shared/types'
+import { recall, remember } from '../../shared/api/memory'
+
+type RememberedOrders = { data: OrderListItem[]; meta: PageMeta; summary: OrderCatalogSummary }
 import { useCan } from '../../shared/session'
 import { orderPath } from './orderRef'
 import { OrderNoteIndicator } from './components/OrderNoteIndicator'
@@ -200,14 +203,15 @@ export function OrdersPage() {
   const returnState = { ordersReturnTo: `/orders${params.size ? `?${params}` : ''}` }
   const canCreateOt = useCan('ot.create')
   const canEditNotes = useCan('ot.note.edit')
-  const [orders, setOrders] = useState<OrderListItem[]>([])
-  const [meta, setMeta] = useState<PageMeta | null>(null)
-  const [summary, setSummary] = useState<OrderCatalogSummary | null>(null)
+  const memoryKey = `orders:${JSON.stringify([page, pageSize, view, search, status, startFrom, startTo])}`
+  const [orders, setOrders] = useState<OrderListItem[]>(() => recall<RememberedOrders>(memoryKey)?.data ?? [])
+  const [meta, setMeta] = useState<PageMeta | null>(() => recall<RememberedOrders>(memoryKey)?.meta ?? null)
+  const [summary, setSummary] = useState<OrderCatalogSummary | null>(() => recall<RememberedOrders>(memoryKey)?.summary ?? null)
   const [searchInput, setSearchInput] = useState(search)
-  const [settledQuery, setSettledQuery] = useState<string | null>(null)
-  const [error, setError] = useState<Error | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const queryKey = JSON.stringify([page, pageSize, view, search, status, startFrom, startTo, reloadKey])
+  const [settledQuery, setSettledQuery] = useState<string | null>(() => recall(memoryKey) ? queryKey : null)
+  const [error, setError] = useState<Error | null>(null)
   const loading = settledQuery !== queryKey
   const [previewId, setPreviewId] = useState<number | null>(null)
   const previewTrigger = useRef<HTMLButtonElement | null>(null)
@@ -240,9 +244,17 @@ export function OrdersPage() {
   useEffect(() => {
     const controller = new AbortController()
     setError(null)
+    const remembered = recall<RememberedOrders>(memoryKey)
+    if (remembered) {
+      setOrders(remembered.data)
+      setMeta(remembered.meta)
+      setSummary(remembered.summary)
+      setSettledQuery(queryKey)
+    }
     getOrders({ page, pageSize, search, status, startFrom, startTo, includeOperational: view === 'table' }, controller.signal)
       .then((response) => {
         if (controller.signal.aborted) return
+        remember<RememberedOrders>(memoryKey, { data: response.data, meta: response.meta, summary: response.summary })
         setOrders(response.data)
         setMeta(response.meta)
         setSummary(response.summary)

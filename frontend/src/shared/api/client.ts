@@ -1,5 +1,6 @@
 import type { ApiErrorBody } from '../types'
 import { recordRequest } from '../diagnostics'
+import { forgetAll } from './memory'
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
 
@@ -103,6 +104,8 @@ async function request<T>(method: string, path: string, init: RequestInit, timeo
   if (apiError) {
     throw new ApiClientError(apiError.code, apiError.message, response.status, apiError.details, requestId)
   }
+  // Algo se guardó (o se entró/salió): lo recordado por las pantallas puede estar viejo.
+  if (method !== 'GET') forgetAll()
   return body as T
 }
 

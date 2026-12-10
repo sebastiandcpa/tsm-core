@@ -10,6 +10,7 @@ import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { useCan } from '../../shared/session'
 import './reports.css'
 import { orderReportsPath, productionOrderPath } from '../orders/orderRef'
+import { recall, remember } from '../../shared/api/memory'
 
 export const REPORT_ROWS_STEP = 50
 
@@ -29,22 +30,22 @@ const AVAILABLE_REPORTS = [
 ] as const
 
 export function ReportsPage() {
-  const [orders, setOrders] = useState<ReportOrder[]>([])
+  const [orders, setOrders] = useState<ReportOrder[]>(() => recall<ReportOrder[]>('reports:orders') ?? [])
   const [query, setQuery] = useState('')
   // TSM-FE-004: la búsqueda recorre todas las OT, pero la tabla dibuja de a
   // REPORT_ROWS_STEP filas para no armar miles de filas de una vez.
   const [visibleCount, setVisibleCount] = useState(REPORT_ROWS_STEP)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(() => !recall('reports:orders'))
   const [error, setError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const canGenerate = useCan('reports.generate')
 
   useEffect(() => {
     const controller = new AbortController()
-    setLoading(true)
+    setLoading(!recall('reports:orders'))
     setError(null)
     getReportsOrders(controller.signal)
-      .then((response) => setOrders(response.data))
+      .then((response) => setOrders(remember('reports:orders', response.data)))
       .catch((reason: unknown) => {
         if (reason instanceof DOMException && reason.name === 'AbortError') return
         setError(reason instanceof ApiClientError ? reason.message : 'No se pudieron cargar las órdenes de reportes.')

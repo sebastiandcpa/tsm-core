@@ -14,6 +14,7 @@ import type {
   ProductionTrackingAttention,
   ProductionTrackingData,
 } from './types'
+import { recall, remember } from '../../shared/api/memory'
 
 const emptyData: ProductionTrackingData = {
   summary: {
@@ -45,18 +46,21 @@ export function ProductionPage() {
   const canRecord = useCan('production.progress.record')
   const canManage = useCan('production.edit')
   const plantView = canRecord && !canManage
-  const [data, setData] = useState(emptyData)
+  const [data, setData] = useState(() => recall<typeof emptyData>('production:all:') ?? emptyData)
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [attention, setAttention] = useState<ProductionTrackingAttention>('all')
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(() => !recall('production:all:'))
   const [error, setError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
-    const controller = new AbortController(); setLoading(true); setError(null)
+    const controller = new AbortController(); setError(null)
+    const memoryKey = `production:${attention}:${search}`
+    const remembered = recall<typeof emptyData>(memoryKey)
+    if (remembered) { setData(remembered); setLoading(false) } else setLoading(true)
     getProductionTracking({ search, attention }, controller.signal)
-      .then((response) => setData(response.data))
+      .then((response) => setData(remember(memoryKey, response.data)))
       .catch((reason: unknown) => {
         if (reason instanceof DOMException && reason.name === 'AbortError') return
         setError(reason instanceof ApiClientError ? reason.message : 'Ocurrió un error inesperado.')

@@ -3,6 +3,7 @@ import { NavLink, useLocation } from 'react-router-dom'
 import type { CurrentUser } from '../../shared/types'
 import { hasCapability } from '../../shared/session/policy'
 import { Icon, type IconName } from '../../shared/ui/Icon'
+import { preloadRoute } from '../router/routeModules'
 
 export interface NavItem {
   to: string
@@ -238,6 +239,8 @@ export function AppMenu({ user, onNavigate, railIcons = false, topBar = false }:
     <div className={`nav-groups${topBar ? ' nav-groups--preview' : ''}`} ref={menuRef}>
       {topLevel.filter((item) => !(topBar && item.utility)).map((item) => (
         <NavLink
+          onPointerEnter={() => preloadRoute(item.to)}
+          onFocus={() => preloadRoute(item.to)}
           key={item.to}
           to={item.to}
           aria-label={item.label}
@@ -283,6 +286,8 @@ export function AppMenu({ user, onNavigate, railIcons = false, topBar = false }:
               {!topBar && <p className="nav-group__title">{group.label}</p>}
               {group.items.map((item) => (
                 <NavLink
+          onPointerEnter={() => preloadRoute(item.to)}
+          onFocus={() => preloadRoute(item.to)}
                   key={`${item.to}:${item.label}`}
                   to={item.to}
                   aria-label={topBar ? item.label : undefined}

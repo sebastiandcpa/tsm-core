@@ -1,6 +1,9 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { lazy, Suspense, type ReactNode } from 'react'
 import { NotFoundPage } from './NotFoundPage'
+import {
+  loadAttendance, loadDashboard, loadHoursComparison, loadLabor, loadLaborHistory, loadOrderWorkspace, loadOrders, loadPhotoInbox, loadPlanning, loadProduction, loadProductionPersonnel, loadProfile, loadReports, loadRequirements, loadSettings, loadWarehouse,
+} from './routeModules'
 import { ATTENDANCE_VIEW_PERMISSION } from '../../features/attendance/types'
 import { LABOR_VIEW_PERMISSION } from '../../features/labor/api'
 import { HOURS_COMPARISON_PERMISSION } from '../../features/hours-comparison/api'
@@ -9,28 +12,28 @@ import { ALL_MODULES, canAccessModule } from '../layouts/AppSidebar'
 
 import { LoadingState } from '../../shared/ui/PageState'
 
-const OrdersPage = lazy(() => import('../../features/orders/OrdersPage').then((module) => ({ default: module.OrdersPage })))
-const OrderWorkspacePage = lazy(() => import('../../features/orders/OrderWorkspacePage').then((module) => ({ default: module.OrderWorkspacePage })))
-const ProductionPage = lazy(() => import('../../features/production/ProductionPage').then((module) => ({ default: module.ProductionPage })))
+const OrdersPage = lazy(() => loadOrders().then((module) => ({ default: module.OrdersPage })))
+const OrderWorkspacePage = lazy(() => loadOrderWorkspace().then((module) => ({ default: module.OrderWorkspacePage })))
+const ProductionPage = lazy(() => loadProduction().then((module) => ({ default: module.ProductionPage })))
 const GeneralProductionReportsPage = lazy(() => import('../../features/reports/GeneralProductionReportsPage').then((module) => ({ default: module.GeneralProductionReportsPage })))
-const DashboardPage = lazy(() => import('../../features/dashboard/DashboardPage').then((module) => ({ default: module.DashboardPage })))
-const WarehousePage = lazy(() => import('../../features/warehouse/WarehousePage').then((module) => ({ default: module.WarehousePage })))
-const ReportsPage = lazy(() => import('../../features/reports/ReportsPage').then((module) => ({ default: module.ReportsPage })))
-const ProfilePage = lazy(() => import('../../features/profile/ProfilePage').then((module) => ({ default: module.ProfilePage })))
-const SettingsPage = lazy(() => import('../../features/users/SettingsPage').then((module) => ({ default: module.SettingsPage })))
+const DashboardPage = lazy(() => loadDashboard().then((module) => ({ default: module.DashboardPage })))
+const WarehousePage = lazy(() => loadWarehouse().then((module) => ({ default: module.WarehousePage })))
+const ReportsPage = lazy(() => loadReports().then((module) => ({ default: module.ReportsPage })))
+const ProfilePage = lazy(() => loadProfile().then((module) => ({ default: module.ProfilePage })))
+const SettingsPage = lazy(() => loadSettings().then((module) => ({ default: module.SettingsPage })))
 const OrderDomainPage = lazy(() => import('../../features/orders/OrderDomainPage').then((module) => ({ default: module.OrderDomainPage })))
-const ProductionPersonnelPage = lazy(() => import('../../features/production-personnel/ProductionPersonnelPage').then((module) => ({ default: module.ProductionPersonnelPage })))
-const RequirementsPage = lazy(() => import('../../features/requirements/RequirementsPage').then((module) => ({ default: module.RequirementsPage })))
-const PlanningPage = lazy(() => import('../../features/planning/PlanningPage').then((module) => ({ default: module.PlanningPage })))
+const ProductionPersonnelPage = lazy(() => loadProductionPersonnel().then((module) => ({ default: module.ProductionPersonnelPage })))
+const RequirementsPage = lazy(() => loadRequirements().then((module) => ({ default: module.RequirementsPage })))
+const PlanningPage = lazy(() => loadPlanning().then((module) => ({ default: module.PlanningPage })))
 const RequirementFormPage = lazy(() => import('../../features/requirements/RequirementFormPage').then((module) => ({ default: module.RequirementFormPage })))
 const RequirementDetailPage = lazy(() => import('../../features/requirements/RequirementDetailPage').then((module) => ({ default: module.RequirementDetailPage })))
 const OrderFormPage = lazy(() => import('../../features/orders/OrderFormPage').then((module) => ({ default: module.OrderFormPage })))
-const AttendancePage = lazy(() => import('../../features/attendance/AttendancePage').then((module) => ({ default: module.AttendancePage })))
-const LaborPage = lazy(() => import('../../features/labor/LaborPage').then((module) => ({ default: module.LaborPage })))
-const LaborHistoryPage = lazy(() => import('../../features/labor/LaborHistoryPage').then((module) => ({ default: module.LaborHistoryPage })))
-const PhotoInboxPage = lazy(() => import('../../features/labor/PhotoInboxPage').then((module) => ({ default: module.PhotoInboxPage })))
+const AttendancePage = lazy(() => loadAttendance().then((module) => ({ default: module.AttendancePage })))
+const LaborPage = lazy(() => loadLabor().then((module) => ({ default: module.LaborPage })))
+const LaborHistoryPage = lazy(() => loadLaborHistory().then((module) => ({ default: module.LaborHistoryPage })))
+const PhotoInboxPage = lazy(() => loadPhotoInbox().then((module) => ({ default: module.PhotoInboxPage })))
 const ProductionWorkDemo = lazy(() => import('../../features/production/ProductionWorkDemo').then((module) => ({ default: module.ProductionWorkDemo })))
-const HoursComparisonPage = lazy(() => import('../../features/hours-comparison/HoursComparisonPage').then((module) => ({ default: module.HoursComparisonPage })))
+const HoursComparisonPage = lazy(() => loadHoursComparison().then((module) => ({ default: module.HoursComparisonPage })))
 const PhotoReportStudioPage = lazy(() => import('../../features/reports/PhotoReportStudio').then((module) => ({ default: module.PhotoReportStudioPage })))
 const OrderReportsPage = lazy(() => import('../../features/reports/OrderReportsPage').then((module) => ({ default: module.OrderReportsPage })))
 const WrittenReportPage = lazy(() => import('../../features/reports/OrderReportsPage').then((module) => ({ default: module.WrittenReportPage })))

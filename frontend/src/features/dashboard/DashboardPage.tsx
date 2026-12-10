@@ -34,6 +34,7 @@ import {
 } from './period'
 import './dashboard.css'
 import { orderPath } from '../orders/orderRef'
+import { recall, remember } from '../../shared/api/memory'
 
 const integer = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 0 })
 const decimal = new Intl.NumberFormat('es-PE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
@@ -390,7 +391,7 @@ export function DashboardPage() {
   const [client, setClient] = useState('')
   const [site, setSite] = useState('')
   const [exploration, setExploration] = useState<ExplorationFilters>(emptyExploration)
-  const [data, setData] = useState<Awaited<ReturnType<typeof getDashboard>> | null>(null)
+  const [data, setData] = useState<Awaited<ReturnType<typeof getDashboard>> | null>(() => recall(`dashboard:${range.from}:${range.to}`) ?? null)
   const [error, setError] = useState<Error | null>(null)
   const [loading, setLoading] = useState(true)
   const [refreshToken, setRefreshToken] = useState(0)
@@ -416,10 +417,13 @@ export function DashboardPage() {
 
   useEffect(() => {
     const controller = new AbortController()
+    const memoryKey = `dashboard:${range.from}:${range.to}`
+    const remembered = recall<Awaited<ReturnType<typeof getDashboard>>>(memoryKey)
+    if (remembered) setData(remembered)
     setLoading(true)
     setError(null)
     getDashboard(range, controller.signal)
-      .then((next) => { setData(next); setLoadedAt(Date.now()) })
+      .then((next) => { setData(remember(memoryKey, next)); setLoadedAt(Date.now()) })
       .catch((reason: unknown) => {
         if (!(reason instanceof DOMException && reason.name === 'AbortError')) setError(asError(reason))
       })

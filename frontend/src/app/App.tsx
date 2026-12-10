@@ -7,7 +7,20 @@ import type { AuthContext } from '../shared/types'
 import { LoginPage } from '../features/auth/LoginPage'
 import { appUrlFor, isLandingHost } from '../shared/hosts'
 
-const AuthenticatedApp = lazy(() => import('./AuthenticatedApp'))
+import { preloadRoute } from './router/routeModules'
+
+const loadAuthenticatedApp = () => import('./AuthenticatedApp')
+const AuthenticatedApp = lazy(loadAuthenticatedApp)
+
+/**
+ * Mientras se valida la sesión, el navegador ya descarga el espacio de trabajo y la pantalla pedida: antes iban en
+ * cadena (sesión → espacio → pantalla) y por internet cada paso cuesta ~0,5 s. En el ingreso no se adelanta nada.
+ */
+function preloadWorkspace() {
+  if (typeof window === 'undefined' || window.location.pathname === '/login') return
+  loadAuthenticatedApp().catch(() => undefined)
+  preloadRoute(window.location.pathname)
+}
 
 const HOME_PATH = '/'
 
@@ -38,6 +51,7 @@ export default function App() {
   const [auth, setAuth] = useState<AuthContext | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
+  useEffect(() => { preloadWorkspace() }, [])
   useEffect(() => {
     const controller = new AbortController(); setError(null)
     getCurrentSession(controller.signal).then(setAuth).catch((reason: unknown) => {
