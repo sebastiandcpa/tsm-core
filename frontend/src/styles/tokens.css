@@ -31,7 +31,9 @@
   --tsm-border: var(--borde);
   --tsm-border-strong: var(--borde-fuerte);
   --tsm-border-selected: var(--acento);
-  --tsm-border-focus: var(--foco);
+  /* Foco de campos y controles: azul vivo y discreto (pedido 2026-12-10), más encendido que el azul rey. */
+  --tsm-focus-vivid: #1f6bff;
+  --tsm-border-focus: var(--tsm-focus-vivid);
 
   --tsm-brand-solid: var(--acento);
   --tsm-brand-strong: var(--acento-fuerte);
@@ -91,6 +93,7 @@
 }
 
 :root[data-theme="oscuro"] {
+  --tsm-focus-vivid: #6ea0ff;
   color-scheme: dark;
   --tsm-kpi-total-bg: var(--acento-suave);
   --tsm-kpi-total-fg: var(--tinta);
@@ -246,7 +249,7 @@
   --control-height: var(--tsm-control-height-lg);
   --shadow-surface: var(--tsm-shadow-panel);
   /* Foco ligero en todo TSM Core: un halo suave del color de marca, sin anillo doble. */
-  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--tsm-border-focus) 20%, transparent);
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--tsm-border-focus) 22%, transparent);
 
   font-family: var(--tsm-font-ui);
   font-synthesis: none;
