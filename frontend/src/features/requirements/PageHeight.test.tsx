@@ -78,7 +78,7 @@ describe('Alto de la pantalla de requerimientos', () => {
       </SessionProvider>,
     )
 
-    await screen.findByRole('heading', { name: 'Requerimientos' })
+    await screen.findByRole('heading', { name: 'Pedidos por OT' })
     expect(document.querySelector('.app-main > .requirements-page')).toBeTruthy()
     const out = process.env.DOM_SNAPSHOT_LIST_OUT
     if (out) writeFileSync(out, document.querySelector('.app-shell')!.outerHTML, 'utf8')

@@ -273,7 +273,7 @@ export function SettingsPage() {
     <div className="page settings-page">
       <header className="page-header">
         <div>
-          <h1 className="page-title">Administración</h1>
+          <h1 className="page-title">Usuarios y ajustes</h1>
           <p className="page-subtitle">{moduleDescription('/settings')}</p>
         </div>
         <div className="page-header__actions">

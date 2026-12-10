@@ -84,7 +84,7 @@ export function WarehousePage() {
     <div className="page">
       <header className="page-header">
         <div>
-          <h1 className="page-title">Almacén</h1>
+          <h1 className="page-title">Stock y movimientos</h1>
           <p className="page-subtitle">{moduleDescription('/warehouse')}</p>
         </div>
         <span className="page-header__note"><Icon name="warehouse" /> Avance de flujo</span>

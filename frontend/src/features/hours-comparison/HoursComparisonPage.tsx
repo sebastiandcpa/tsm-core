@@ -124,7 +124,7 @@ export function HoursComparisonPage() {
   return <div className="page">
     <header className="page-header">
       <div>
-        <h1 className="page-title">Comparación de horas</h1>
+        <h1 className="page-title">Asistencia frente a tareo</h1>
         <p className="page-subtitle">{moduleDescription('/hours-comparison')}</p>
       </div>
     </header>

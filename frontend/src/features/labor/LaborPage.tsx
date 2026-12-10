@@ -540,7 +540,7 @@ export function LaborPage() {
     {navigationPrompt}
     <header className="labor-header">
       <div className="labor-header__title">
-        <h1 className="page-title">Tareo de producción</h1>
+        <h1 className="page-title">Horas por OT</h1>
         <p className="page-subtitle">{dailyMode ? 'Registra las horas por escrito y revisa la jornada de tu equipo.' : moduleDescription('/labor')}</p>
       </div>
       <div className="labor-header__actions">

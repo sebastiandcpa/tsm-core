@@ -30,7 +30,7 @@ html .page-title {
   text-wrap: balance;
 }
 
-html .page-subtitle { max-width: 68ch; margin-top: 5px; color: var(--tsm-fg-subtle); font-size: 13.5px; line-height: var(--tsm-leading-copy); text-wrap: pretty; }
+html .page-subtitle { max-width: 68ch; margin-top: 3px; color: var(--tsm-fg-subtle); font-size: 13.5px; line-height: var(--tsm-leading-copy); text-wrap: pretty; }
 
 html .page-header__note {
   height: 32px;

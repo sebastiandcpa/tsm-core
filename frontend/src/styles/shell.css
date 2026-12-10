@@ -365,7 +365,7 @@
 }
 
 .app-column { display: flex; min-width: 0; flex: 1; flex-direction: column; }
-.app-main { min-width: 0; flex: 1; padding: 12px 24px 48px; } /* 12 arriba: el título queda cerca de la barra (pedido 2026-12-10). */
+.app-main { min-width: 0; flex: 1; padding: 18px 24px 48px; } /* 18 arriba: el título cerca de la barra pero sin pegarse (pedido 2026-12-10). */
 .appbar__scrim { position: fixed; z-index: 39; inset: 0; border: 0; padding: 0; background: var(--tsm-scrim); }
 
 @media (hover: hover) and (pointer: fine) {

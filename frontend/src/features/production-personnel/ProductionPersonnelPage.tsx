@@ -396,7 +396,7 @@ export function ProductionPersonnelPage() {
     <section className="page production-personnel-page" aria-label="Personal de producción">
       <header className="page-header">
         <div>
-          <h1 className="page-title">Personal de producción</h1>
+          <h1 className="page-title">Equipo de planta</h1>
           <p className="page-subtitle">{moduleDescription('/production-personnel')}</p>
         </div>
         <div className="page-header__actions">

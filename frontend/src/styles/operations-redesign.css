@@ -6,7 +6,7 @@ html :is(.dashboard-page, .orders-page, .planning-page, .requirements-page, .pho
   border-radius: 0;
   background: transparent;
 }
-html :is(.dashboard-page, .orders-page, .planning-page, .requirements-page, .photo-inbox) > .module-header .page-title { font-size: 30px; letter-spacing: -.025em; }
+html :is(.dashboard-page, .orders-page, .planning-page, .requirements-page, .photo-inbox) > .module-header .page-title { font-size: 30px; letter-spacing: -.025em; line-height: 1.1; }
 html :is(.dashboard-page, .orders-page, .planning-page, .requirements-page, .photo-inbox) > .module-header .page-subtitle { font-size: 13px; }
 html .dashboard-page .dashboard-kpi-grid { border-radius: 8px; box-shadow: none; }
 html .dashboard-page .dashboard-kpi { padding: 16px; }

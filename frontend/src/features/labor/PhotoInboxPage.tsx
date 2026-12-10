@@ -372,7 +372,7 @@ export function PhotoInboxPage() {
   function openIdentification() { rememberFocus(); setError(null); if (desktop) { setFocused(selectedPhotos[0]?.id || null); setInspecting(true) } else setIdentifyOpen(true) }
   return <div className={`photo-inbox photo-inbox--workbench ${desktop ? 'is-desktop' : ''} ${selected.length ? 'has-selection' : ''} ${detailOpen ? 'is-detail' : ''}`}>
     <header className="page-header module-header photo-inbox__header">
-      <div className="module-header__identity"><h1 className="page-title">Fotografías de planta</h1><p className="page-subtitle">Evidencia de planta vinculada a las personas y al tareo del día.</p></div>
+      <div className="module-header__identity"><h1 className="page-title">Evidencia fotográfica</h1><p className="page-subtitle">Evidencia de planta vinculada a las personas y al tareo del día.</p></div>
       {canManage && <Link className="button button--secondary photo-inbox__labor-action" to={`/labor?date=${date}`} aria-disabled={blocked || peopleDirty || !!editing || uploads.length > 0} onClick={event => { if (blocked || peopleDirty || editing || uploads.length > 0) { event.preventDefault(); setNotice('Finaliza la operación pendiente antes de abrir el tareo. Si hay cambios, guárdalos o descártalos.') } }}><Icon name="document" size={16} />Registrar tareo</Link>}
       <details className="photo-inbox__file-actions" open={desktop || uploads.length > 0}>
         <summary>Acciones<Icon name="chevronDown" size={16} /></summary>

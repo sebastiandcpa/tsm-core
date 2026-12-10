@@ -91,7 +91,7 @@ export function RequirementsPage() {
 
   return (
     <div className="page requirements-page">
-      <ModuleHeader title="Requerimientos" id="requirements-title" description={moduleDescription('/requirements')}
+      <ModuleHeader title="Pedidos por OT" id="requirements-title" description={moduleDescription('/requirements')}
         actions={canCreate && <Link className="button button--primary" to="/requirements/new">
           <Icon name="orders" /> Nuevo requerimiento
         </Link>} />
