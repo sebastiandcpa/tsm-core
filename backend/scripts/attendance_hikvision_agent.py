@@ -248,6 +248,8 @@ class CoreApi:
         data = json.dumps(payload).encode('utf-8') if payload is not None else None
         headers = {
             'Accept': 'application/json',
+            # Cloudflare rechaza el nombre por defecto «Python-urllib» (error 1010).
+            'User-Agent': 'TSM-Agente-Marcaciones/1.0',
             # El token va en cabecera: una URL queda en logs y proxies.
             'X-TSM-Attendance-Token': self.token,
         }
