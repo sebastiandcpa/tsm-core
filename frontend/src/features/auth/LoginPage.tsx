@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type Keyboard
 import '@fontsource-variable/inter/index.css'
 import emblem from '../../assets/emblema-104.webp'
 import { ApiClientError } from '../../shared/api/client'
-import { Icon } from '../../shared/ui/Icon'
 import { landingHref } from '../../shared/hosts'
 import {
   changeRequiredPassword,
@@ -41,6 +40,19 @@ const NOTICE_ICONS = {
   success: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12.5l2.8 2.8L16 10',
   info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 8h.01',
 } as const
+
+/** Los mismos trazos que el ingreso del ERP (seguridad/ingreso/ingreso.html), para que los dos se vean iguales. */
+const FIELD_ICONS = {
+  user: <path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5" />,
+  lock: <path d="M7 10.5h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2zM8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3" />,
+  view: <><path d="M2 12c1-2.5 5-7 10-7s9 4.5 10 7c-1 2.5-5 7-10 7S3 14.5 2 12z" /><circle cx="12" cy="12" r="3" /></>,
+  viewOff: <path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.1A9.8 9.8 0 0 1 12 5c5 0 9 4.5 10 7a12.6 12.6 0 0 1-3 4.2M6.6 6.6C4.4 8 2.8 10.2 2 12c1 2.5 5 7 10 7a9.7 9.7 0 0 0 5.4-1.6" />,
+  back: <path d="M15 6l-6 6 6 6" />,
+}
+
+function FieldIcon({ name, className = 'login-input-icon' }: { name: keyof typeof FIELD_ICONS; className?: string }) {
+  return <svg className={className} viewBox="0 0 24 24" aria-hidden="true">{FIELD_ICONS[name]}</svg>
+}
 
 function NoticeIcon({ tone }: { tone: keyof typeof NOTICE_ICONS }) {
   return <svg className="login-notice__icon" viewBox="0 0 24 24" aria-hidden="true"><path d={NOTICE_ICONS[tone]} /></svg>
@@ -110,7 +122,7 @@ function PasswordInput({ id, label, value, onChange, disabled, autoComplete, inp
   return <div className="login-field">
     <div className="login-field__head"><label htmlFor={id}>{label}</label>{aside}</div>
     <div className="login-input-wrap" ref={wrapRef}>
-      <Icon className="login-input-icon" name="access" size={18} />
+      <FieldIcon name="lock" />
       <input
         ref={inputRef}
         id={id}
@@ -135,7 +147,7 @@ function PasswordInput({ id, label, value, onChange, disabled, autoComplete, inp
         aria-label={visible ? `Ocultar ${label.toLowerCase()}` : `Mostrar ${label.toLowerCase()}`}
         aria-pressed={visible}
       >
-        <Icon name={visible ? 'viewOff' : 'view'} size={18} />
+        <FieldIcon name={visible ? 'viewOff' : 'view'} className="login-eye-icon" />
       </button>
     </div>
     { }
@@ -491,7 +503,7 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
   return <main className="login-page acceso">
     <div className="acceso__arriba">
       {showLinks && <a className="acceso__volver" href={landingHref()}>
-        <Icon name="chevronLeft" size={16} />Regresar
+        <FieldIcon name="back" className="acceso__volver-icono" />Regresar
       </a>}
     </div>
     <div className="acceso__caja">
@@ -544,7 +556,7 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
           <div className="login-field">
             <label htmlFor="username">Usuario</label>
             <div className="login-input-wrap">
-              <Icon className="login-input-icon" name="profile" size={18} />
+              <FieldIcon name="user" />
               <input
                 id="username"
                 type="text"
@@ -583,7 +595,7 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
           <div className="login-field">
             <label htmlFor="reset-username">{codeAvailable ? 'Usuario o correo' : 'Usuario'}</label>
             <div className="login-input-wrap">
-              <Icon className="login-input-icon" name="profile" size={18} />
+              <FieldIcon name="user" />
               <input
                 id="reset-username"
                 type="text"
@@ -679,7 +691,7 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
 
     </div>
     <footer className="acceso__pie">
-      <span>© {new Date().getFullYear()} Top Solution Metal · TSM Core</span>
+      <span>© {new Date().getFullYear()} TSM Core</span>
       <span>Technology for Smart Manufacturing</span>
     </footer>
   </main>

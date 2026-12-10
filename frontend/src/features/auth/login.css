@@ -8,6 +8,8 @@ html[data-surface='login'] body {
   background: #eef0f3;
   color-scheme: light;
 }
+/* La portada tiene barra de desplazamiento; reservar su lugar deja «Regresar» justo donde está «Ingresar». */
+html[data-surface='login'] { scrollbar-gutter: stable; }
 
 .login-page.acceso {
   --acceso-tinta: #111318;
@@ -36,11 +38,16 @@ html[data-surface='login'] body {
   color-scheme: light;
 }
 
-.acceso__arriba { display: flex; justify-content: flex-end; justify-self: stretch; min-height: 64px; box-sizing: border-box; padding: 14px 32px; }
+/* «Regresar» en el mismo sitio y tamaño que «Ingresar» de tsmcore.com: barra de 81 px, ancho máximo 1440 px y
+   48 px de margen (24 px bajo 900 px; 16 px y barra de 65 px bajo 640 px). */
+.acceso__arriba {
+  display: flex; align-items: center; justify-content: flex-end; justify-self: stretch;
+  width: 100%; max-width: 1440px; height: 81px; box-sizing: border-box; margin: 0 auto; padding: 0 48px;
+}
 .acceso__volver {
-  display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 12px 0 8px;
-  border: 1px solid var(--acceso-borde); border-radius: 6px; background: #fff;
-  color: var(--acceso-tinta); font-size: 13px; font-weight: 600; text-decoration: none;
+  display: inline-flex; align-items: center; gap: 6px; height: 43px; padding: 0 20px 0 14px;
+  border: 1px solid var(--acceso-borde); border-radius: 8px; background: #fff;
+  color: var(--acceso-tinta); font-size: 15px; font-weight: 600; text-decoration: none;
 }
 .acceso__volver:hover { border-color: var(--acceso-tinta); }
 .acceso__volver:focus-visible { outline: 2px solid var(--acceso-marca); outline-offset: 2px; }
@@ -60,7 +67,7 @@ html[data-surface='login'] body {
 
 .acceso__pie {
   display: flex; justify-content: space-between; gap: 16px; justify-self: stretch; box-sizing: border-box;
-  padding: 18px 32px; color: var(--acceso-suave); font-size: 12.5px;
+  width: 100%; max-width: 1440px; margin: 0 auto; padding: 18px 48px; color: var(--acceso-suave); font-size: 12.5px;
 }
 
 /* ---- Formulario ---- */
@@ -105,7 +112,14 @@ html[data-surface='login'] body {
 .login-field label { font-size: 13.5px; font-weight: 600; line-height: 1.2; }
 .login-field__head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 
-.login-input-icon { position: absolute; top: 50%; left: 12px; color: #7a808c; transform: translateY(-50%); pointer-events: none; }
+.login-input-icon {
+  position: absolute; top: 50%; left: 12px; width: 18px; height: 18px;
+  fill: none; stroke: #7a808c; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+  transform: translateY(-50%); pointer-events: none;
+}
+.login-eye-icon,
+.acceso__volver-icono { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.acceso__volver-icono { width: 16px; height: 16px; }
 .login-input-wrap:has(.login-input-icon) input { padding-left: 40px; }
 
 .login-input-wrap { position: relative; }
@@ -222,8 +236,15 @@ html[data-surface='login'] body {
 .login-links { display: flex; justify-content: space-between; gap: 12px; }
 .login-hint { margin: -4px 0 0; color: var(--acceso-suave); font-size: 13px; line-height: 1.45; text-align: center; }
 
+@media (max-width: 900px) {
+  .acceso__arriba, .acceso__pie { padding-inline: 24px; }
+}
+
+@media (max-width: 640px) {
+  .acceso__arriba { height: 65px; padding-inline: 16px; }
+}
+
 @media (max-width: 480px) {
   .login-card { padding: 24px 20px; }
-  .acceso__arriba { padding: 12px 16px; }
   .acceso__pie { flex-direction: column; align-items: center; padding: 16px; text-align: center; }
 }
