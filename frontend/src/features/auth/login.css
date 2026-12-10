@@ -140,11 +140,12 @@ html[data-surface='login'] { scrollbar-gutter: stable; }
 .login-input-wrap input[type='password'],
 .login-input-wrap:has(.login-toggle-password) input { padding-right: 48px; }
 
-.login-input-wrap input:focus-visible,
-.login-field > input:focus-visible {
-  border-color: var(--acceso-marca);
-  outline: 2px solid rgb(0 71 187 / 0.25);
-  outline-offset: 0;
+.login-input-wrap input:focus,
+.login-field > input:focus {
+  /* Foco en negro, como los ingresos conocidos: el azul se confundía con un error o un enlace. */
+  border-color: var(--acceso-tinta);
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--acceso-tinta);
 }
 .login-input-wrap input[aria-invalid='true'] { border-color: #bc2b2b; }
 .login-input-wrap input:disabled { background: #f4f6f7; }

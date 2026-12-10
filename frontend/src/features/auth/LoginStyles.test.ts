@@ -21,7 +21,7 @@ describe('login de la familia TSM Core', () => {
   })
 
   it('mantiene campos de 16px y objetivos de 44px', () => {
-    const field = css.slice(css.indexOf('.login-input-wrap input,'), css.indexOf('.login-input-wrap input:focus-visible'))
+    const field = css.slice(css.indexOf('.login-input-wrap input,'), css.indexOf('.login-input-wrap input:focus,'))
     expect(field).toContain('font-size: 16px')
     expect(field).toContain('min-height: 44px')
     expect(css.slice(css.indexOf('.login-submit {'))).toContain('min-height: 44px')

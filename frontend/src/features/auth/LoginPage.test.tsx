@@ -167,7 +167,7 @@ describe('LoginPage', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  it('sin correo configurado deja la solicitud al administrador', async () => {
+  it('sin correo configurado envía la solicitud de contraseña temporal', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(jsonResponse(200, { data: { available: false } }))
       .mockResolvedValueOnce(jsonResponse(202, { data: { message: 'Si la cuenta existe, se registró una solicitud de restablecimiento.' } }))
@@ -176,7 +176,7 @@ describe('LoginPage', () => {
     render(<LoginPage onLoginSuccess={vi.fn()} />)
     await user.click(screen.getByRole('button', { name: '¿Olvidaste tu contraseña?' }))
 
-    expect(await screen.findByText(/llegará al administrador/)).toBeTruthy()
+    expect(await screen.findByText(/recibirás una contraseña temporal/)).toBeTruthy()
     await user.type(screen.getByLabelText('Usuario'), 'cualquier-cuenta')
     await user.click(screen.getByRole('button', { name: 'Enviar solicitud' }))
 

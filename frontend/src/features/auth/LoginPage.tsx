@@ -493,7 +493,7 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
 
   const heading = HEADINGS[mode]
   const subtitle = mode === 'reset' && codeAvailable === false
-    ? 'Tu solicitud llegará al administrador, que te dará una contraseña temporal.'
+    ? 'Envía tu solicitud y recibirás una contraseña temporal.'
     : mode === 'reset' && codeAvailable
       ? 'Escribe tu usuario o tu correo. Te enviaremos un código de 6 dígitos al correo registrado.'
       : heading.subtitle
@@ -618,7 +618,7 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
             blocked={codeAvailable === null}
           />
           {backToLogin}
-          {codeAvailable && <p className="login-hint">Si no tienes correo registrado, pídele al administrador una contraseña temporal.</p>}
+          {codeAvailable && <p className="login-hint">Si tu cuenta no tiene correo registrado, no podrás recibir el código.</p>}
         </form> : mode === 'reset-code' ? <form className="login-form" onSubmit={handleResetWithCode} aria-busy={isLoading} noValidate>
           <div className="login-field">
             <label htmlFor="reset-code">Código de 6 dígitos</label>
