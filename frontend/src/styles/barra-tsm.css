@@ -174,3 +174,11 @@ html:root:not([data-nav='rail']) .appbar__brand:hover { opacity: 1; }
     font: 600 13px/1 var(--font-texto);
   }
 }
+
+/* Menú al costado: ya no se ensancha a 220 px al pasar el mouse o tras hacer clic (el foco lo dejaba abierto y vacío,
+   porque en este diseño los nombres salen como globo al lado de cada ícono). */
+@media (min-width: 1121px) {
+  html:root[data-nav='rail'] .appbar__menu:is(:hover, :focus-within) { width: var(--tsm-rail-width); }
+  html:root[data-nav='rail'] .appbar__menu:is(:hover, :focus-within) .appbar__item > span { opacity: 0; }
+  html:root[data-nav='rail'] .appbar__menu .appbar__item:is(:hover, :focus-visible) > span { opacity: 1; }
+}
