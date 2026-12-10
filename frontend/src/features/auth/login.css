@@ -38,17 +38,17 @@ html[data-surface='login'] body {
 
 .acceso__arriba { display: flex; justify-content: flex-end; justify-self: stretch; min-height: 64px; box-sizing: border-box; padding: 14px 32px; }
 .acceso__volver {
-  display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px;
+  display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 12px 0 8px;
   border: 1px solid var(--acceso-borde); border-radius: 6px; background: #fff;
-  color: var(--acceso-tinta); font-size: 13.5px; font-weight: 600; text-decoration: none;
+  color: var(--acceso-tinta); font-size: 13px; font-weight: 600; text-decoration: none;
 }
 .acceso__volver:hover { border-color: var(--acceso-tinta); }
 .acceso__volver:focus-visible { outline: 2px solid var(--acceso-marca); outline-offset: 2px; }
 
 /* La tarjeta al centro, sola. */
-.acceso__caja { display: grid; gap: 20px; width: 100%; max-width: 420px; box-sizing: border-box; padding: 0 16px; }
+.acceso__caja { display: grid; gap: 20px; width: 100%; max-width: 380px; box-sizing: border-box; padding: 0 16px; }
 
-.acceso__marca { display: grid; justify-items: center; gap: 10px; text-align: center; }
+.acceso__marca { display: grid; justify-items: center; gap: 8px; text-align: center; }
 .acceso__marca img { border-radius: 50%; }
 .acceso__fila { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
 .acceso__sistema {
@@ -57,7 +57,7 @@ html[data-surface='login'] body {
 }
 .acceso__rotulo { color: var(--acceso-suave); font-size: 13px; font-weight: 500; }
 
-.acceso__ayuda { margin: 0; padding-top: 14px; border-top: 1px solid #d5d9e0; color: var(--acceso-suave); font-size: 13px; text-align: center; }
+.acceso__ayuda { margin: 0; padding-top: 12px; border-top: 1px solid #d5d9e0; color: var(--acceso-suave); font-size: 13px; text-align: center; }
 
 .acceso__pie {
   display: flex; justify-content: space-between; gap: 16px; justify-self: stretch; box-sizing: border-box;
@@ -68,8 +68,8 @@ html[data-surface='login'] body {
 
 .login-card {
   display: grid;
-  gap: 16px;
-  padding: 32px 36px;
+  gap: 14px;
+  padding: 28px 30px;
   border: 1px solid #d5d9e0;
   border-radius: 8px;
   background: #fff;
@@ -77,8 +77,8 @@ html[data-surface='login'] body {
 }
 
 .login-header { text-align: center; }
-.login-header h1 { margin: 0; color: var(--acceso-tinta); font-size: 24px; font-weight: 600; letter-spacing: -0.01em; }
-.login-header p { margin: 6px 0 0; color: var(--acceso-suave); font-size: 14px; line-height: 1.5; }
+.login-header h1 { margin: 0; color: var(--acceso-tinta); font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+.login-header p { margin: 4px 0 0; color: var(--acceso-suave); font-size: 14px; line-height: 1.5; }
 
 .login-feedback:empty { display: none; }
 
@@ -100,7 +100,7 @@ html[data-surface='login'] body {
 .login-notice__text { display: grid; gap: 2px; }
 .login-lock__clock { font-variant-numeric: tabular-nums; font-weight: 600; }
 
-.login-form { display: grid; gap: 16px; }
+.login-form { display: grid; gap: 14px; }
 
 .login-field { display: grid; gap: 6px; }
 .login-field label { font-size: 13.5px; font-weight: 600; }
@@ -123,7 +123,6 @@ html[data-surface='login'] body {
   background: #fff;
   font: inherit;
   font-size: 16px;
-  min-height: 46px;
 }
 .login-input-wrap input[type='password'],
 .login-input-wrap:has(.login-toggle-password) input { padding-right: 48px; }

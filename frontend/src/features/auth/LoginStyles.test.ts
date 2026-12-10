@@ -15,7 +15,7 @@ describe('login de la familia TSM Core', () => {
   it('deja el formulario solo, al centro, sin ilustración', () => {
     const page = css.slice(css.indexOf('.login-page.acceso {'), css.indexOf('.acceso__caja'))
     expect(page).toContain('place-items: center')
-    expect(css).toContain('.acceso__caja { display: grid; gap: 20px; width: 100%; max-width: 420px;')
+    expect(css).toContain('.acceso__caja { display: grid; gap: 20px; width: 100%; max-width: 380px;')
     expect(css).not.toContain('grid-template-columns')
     expect(css).not.toContain('login-scene')
   })

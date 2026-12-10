@@ -23,10 +23,10 @@ afterEach(() => {
 describe('LoginPage', () => {
   it('ofrece volver a la landing, pero no en el cambio obligatorio de contraseña', () => {
     render(<LoginPage onLoginSuccess={vi.fn()} />)
-    expect(screen.getByRole('link', { name: 'Volver a la página principal' }).getAttribute('href')).toBe('https://tsmcore.com/')
+    expect(screen.getByRole('link', { name: 'Regresar' }).getAttribute('href')).toBe('https://tsmcore.com/')
     cleanup()
     render(<LoginPage onLoginSuccess={vi.fn()} initialMode="change-password" />)
-    expect(screen.queryByRole('link', { name: 'Volver a la página principal' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Regresar' })).toBeNull()
   })
 
   it('saluda según la hora y muestra el emblema con el bloque MES, sin ir al ERP', () => {
@@ -327,7 +327,7 @@ describe('LoginPage', () => {
     render(<LoginPage onLoginSuccess={onLoginSuccess} initialMode="mfa-setup" />)
 
     expect(screen.getByRole('heading', { name: 'Activa la verificación en dos pasos' })).toBeTruthy()
-    expect(screen.queryByRole('link', { name: 'Volver a la página principal' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Regresar' })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Generar clave' }))
     expect((await screen.findByLabelText('Clave del segundo factor')).textContent).toBe('JBSW Y3DP EHPK 3PXP JBSW Y3DP EHPK 3PXP')
     expect(screen.getByRole('link', { name: 'ábrela desde este teléfono' }).getAttribute('href')).toContain('otpauth://totp/')

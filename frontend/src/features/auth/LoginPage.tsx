@@ -144,7 +144,7 @@ function PasswordInput({ id, label, value, onChange, disabled, autoComplete, inp
 }
 
 const HEADINGS: Record<LoginMode, { title: string; subtitle: string }> = {
-  login: { title: 'Ingresar', subtitle: 'Ingresa para ver tus órdenes y el avance de planta.' },
+  login: { title: 'Ingresar', subtitle: 'Ingresa con tu usuario del MES.' },
   reset: { title: 'Recuperar contraseña', subtitle: 'Escribe tu usuario o tu correo.' },
   'reset-code': { title: 'Revisa tu correo', subtitle: 'Escribe el código que te llegó y elige tu contraseña nueva.' },
   'change-password': { title: 'Crea una nueva contraseña', subtitle: 'Debe tener entre 8 y 128 caracteres' },
@@ -161,7 +161,7 @@ export function greeting(date = new Date()) {
 /** Emblema y sistema, dentro de la tarjeta (propuesta A2 aprobada el 2026-12-10). */
 function Brand() {
   return <div className="acceso__marca">
-    <img src={emblem} alt="TSM Core" width={60} height={60} />
+    <img src={emblem} alt="TSM Core" width={48} height={48} />
     <p className="acceso__fila" aria-hidden="true"><span className="acceso__sistema">MES</span><span className="acceso__rotulo">Producción</span></p>
   </div>
 }
@@ -491,7 +491,7 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
   return <main className="login-page acceso">
     <div className="acceso__arriba">
       {showLinks && <a className="acceso__volver" href={landingHref()}>
-        <Icon name="chevronLeft" size={16} />Volver a la página principal
+        <Icon name="chevronLeft" size={16} />Regresar
       </a>}
     </div>
     <div className="acceso__caja">
@@ -579,7 +579,7 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
           <span className="sr-only" role="status">
             {phase === 'pending' ? 'Verificando acceso' : phase === 'success' ? 'Acceso aprobado' : ''}
           </span>
-          <p className="acceso__ayuda">¿No tienes usuario? Pídelo al administrador del sistema.</p>
+          <p className="acceso__ayuda">¿Sin usuario? Pídelo al administrador.</p>
         </form> : mode === 'reset' ? <form className="login-form" onSubmit={handleResetRequest} aria-busy={isLoading} noValidate>
           <div className="login-field">
             <label htmlFor="reset-username">{codeAvailable ? 'Usuario o correo' : 'Usuario'}</label>
