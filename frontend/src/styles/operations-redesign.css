@@ -1,6 +1,6 @@
 /* Approved Dashboard and Orders composition. Order/detail documents use their own scoped stylesheet. */
 html :is(.dashboard-page, .orders-page, .planning-page, .requirements-page, .photo-inbox) > .module-header {
-  padding: 4px 0 18px;
+  padding: 0 0 16px;
   border: 0;
   border-bottom: 1px solid var(--tsm-border-strong);
   border-radius: 0;

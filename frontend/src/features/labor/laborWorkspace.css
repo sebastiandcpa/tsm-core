@@ -1,9 +1,10 @@
 /* Daily workspace: natural document flow keeps navigation and content together. */
-.labor-page.labor-page { display: flex; flex-direction: column; max-width: none; height: auto; gap: 20px; min-width: 0; }
-.labor-page .labor-header { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 20px; padding: 20px 24px; background: var(--tsm-bg-surface); border: 1px solid var(--tsm-border); border-radius: 8px; }
+.labor-page.labor-page { display: flex; flex-direction: column; max-width: none; height: auto; gap: 16px; min-width: 0; }
+/* Encabezado como el del Dashboard y Planeamiento: sin recuadro, con una línea debajo (2026-12-10). */
+.labor-page .labor-header { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 20px; padding: 0 0 16px; background: transparent; border: 0; border-bottom: 1px solid var(--tsm-border-strong); border-radius: 0; }
 .labor-page .labor-header__title { width: auto; text-align: left; }
-.labor-page .labor-header__title .page-title { margin: 0; font-size: 28px; letter-spacing: -.025em; }
-.labor-page .labor-header__title .page-subtitle { margin: 7px 0 0; max-width: 65ch; font-size: 14px; line-height: 1.5; text-align: left; }
+.labor-page .labor-header__title .page-title { margin: 0; font-size: 30px; letter-spacing: -.025em; }
+.labor-page .labor-header__title .page-subtitle { margin: 6px 0 0; max-width: 65ch; font-size: 13px; line-height: 1.5; text-align: left; }
 .labor-page .labor-header__actions { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; }
 .labor-page .labor-day:has(.labor-day__caption) { display: grid; grid-template-columns: minmax(150px, 1fr) auto; align-items: center; gap: 4px 8px; width: auto; }
 .labor-day__caption { grid-column: 1 / -1; font-size: 12px; font-weight: 600; color: var(--tsm-fg-subtle); }
@@ -31,14 +32,17 @@
 .labor-page .labor-daily__head dl > div { display: grid; gap: 4px; min-width: 64px; }
 .labor-page .labor-daily__head dt { font-size: 12px; }
 .labor-page .labor-daily__head dd { margin: 0; font-size: 20px; }
-.labor-page .labor-daily__head dl > div:last-child { padding-left: 24px; border-left: 1px solid var(--tsm-border); }
+.labor-page .labor-daily__head dl { gap: 8px; }
+.labor-page .labor-daily__head dl > div { min-width: 96px; padding: 8px 14px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); background: var(--tsm-bg-surface-subtle); }
+.labor-page .labor-daily__head dl > div:last-child { border-color: var(--tsm-fg-default); background: var(--tsm-bg-surface); }
 .labor-page .labor-ledger__toolbar { flex-wrap: wrap; gap: 12px; padding: 14px 20px; background: var(--tsm-bg-surface-subtle); border-bottom: 1px solid var(--tsm-border); }
 .labor-page .labor-ledger__search { min-height: 40px; max-width: 380px; }
 .labor-page .labor-ledger__search input { height: 38px; font-size: 14px; }
 .labor-page .labor-daily__filters { gap: 4px; }
 .labor-page .labor-daily__filters button { min-height: 36px; font-size: 13px; }
 .labor-page .labor-daily__filters button span { min-width: 20px; padding: 1px 4px; border-radius: 3px; background: var(--tsm-bg-surface); text-align: center; font-size: 12px; }
-.labor-page--desktop .labor-ledger__scroll { max-height: max(280px, calc(100dvh - 480px)); overflow: auto; }
+/* La planilla crece con la página (sin un segundo desplazamiento dentro del recuadro). */
+.labor-page--desktop .labor-ledger__scroll { max-height: none; overflow: visible; }
 .labor-page .labor-daily .labor-ledger__table th, .labor-page .labor-daily .labor-ledger__table td { padding: 12px 20px; }
 .labor-page .labor-ledger__table { font-size: 14px; }
 .labor-page .labor-ledger__table thead th { background: var(--tsm-bg-surface-subtle); font-size: 12px; }
@@ -56,7 +60,7 @@
 .labor-page .labor-alerts .page-state { min-height: 220px; }
 .labor-page ::selection { background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); }
 @media (max-width: 1099px) {
-  .labor-page .labor-header { padding: 20px; }
+  .labor-page .labor-header { padding: 0 0 14px; }
   .labor-page .labor-header__title .page-title { font-size: 25px; }
   .labor-page .labor-day__current { min-height: 48px; font-size: 16px; }
   .labor-page .labor-header__actions > .button, .labor-page .labor-tools .button, .labor-page .labor-daily__filters button, .labor-page .labor-daily__actions .button { min-height: 44px; }
@@ -74,7 +78,7 @@
 }
 @media (max-width: 600px) {
   .labor-page.labor-page { gap: 14px; }
-  .labor-page .labor-header { padding: 16px; gap: 12px; }
+  .labor-page .labor-header { padding: 0 0 12px; gap: 12px; }
   .labor-page .labor-header__title .page-title { font-size: 24px; }
   .labor-page .labor-header__title .page-subtitle { display: none; }
   .labor-page .labor-header__actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; width: 100%; gap: 10px; }
@@ -89,7 +93,7 @@
   .labor-page .labor-daily__head { padding: 12px 16px; gap: 12px; }
   .labor-page .labor-daily__head p { margin-top: 4px; }
   .labor-page .labor-daily__head dl { gap: 12px; }
-  .labor-page .labor-daily__head dl > div:last-child { padding-left: 12px; }
+  .labor-page .labor-daily__head dl > div { min-width: 0; padding: 6px 10px; }
   .labor-page .labor-ledger__toolbar { padding: 12px 16px; }
   .labor-page .labor-daily__filters button { flex-wrap: nowrap; justify-content: space-between; gap: 4px; min-height: 48px; padding: 6px; font-size: 12.5px; }
   .labor-page .labor-ledger__search { min-height: 48px; }

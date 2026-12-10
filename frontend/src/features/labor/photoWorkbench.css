@@ -116,6 +116,16 @@
 .photo-inbox--workbench.is-detail .photo-inbox__date-area { display: none; }
 
 @media (min-width: 1100px) {
+  /* Los estados ya están en las tarjetas de arriba: la columna izquierda queda para el día, el tareo y la bandeja. */
+  .photo-inbox--workbench .photo-inbox__sidebar-heading,
+  .photo-inbox--workbench .photo-inbox__nav > [role=group] { display: none; }
+  .photo-inbox--workbench .photo-inbox__workbench { grid-template-columns: 220px minmax(0, 1fr); gap: 16px; }
+  .photo-inbox--workbench .photo-inbox__folders { position: sticky; top: calc(var(--tsm-navbar-height, 56px) + 12px); align-self: start; height: auto; }
+  .photo-inbox--workbench .photo-inbox__nav { border-top: 1px solid var(--tsm-border); padding-top: 8px; }
+  /* Tarjeta de foto: la foto manda; estado y selección en una franja fina. */
+  .photo-inbox--workbench .photo-inbox__image { height: 168px; }
+  .photo-inbox--workbench .photo-inbox__tile-body { flex-basis: auto; min-height: 0; padding: 10px 12px; }
+  .photo-inbox--workbench .photo-inbox__tile { border-radius: var(--tsm-radius-control); }
   .photo-inbox--workbench .button { min-height: 32px; padding: 6px 10px; font-size: 12px; line-height: 1.4; }
   .photo-inbox--workbench .photo-inbox__labor-action { border-color: transparent; background: transparent; }
   .photo-inbox--workbench .photo-inbox__labor-action:hover { background: var(--tsm-bg-hover); }
