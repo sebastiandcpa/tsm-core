@@ -57,7 +57,6 @@ html[data-surface='login'] body {
 }
 .acceso__rotulo { color: var(--acceso-suave); font-size: 13px; font-weight: 500; }
 
-.acceso__ayuda { margin: 0; padding-top: 12px; border-top: 1px solid #d5d9e0; color: var(--acceso-suave); font-size: 13px; text-align: center; }
 
 .acceso__pie {
   display: flex; justify-content: space-between; gap: 16px; justify-self: stretch; box-sizing: border-box;
@@ -77,7 +76,7 @@ html[data-surface='login'] body {
 }
 
 .login-header { text-align: center; }
-.login-header h1 { margin: 0; color: var(--acceso-tinta); font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+.login-header h1 { margin: 0; color: var(--acceso-tinta); font-family: inherit; text-transform: none; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
 .login-header p { margin: 4px 0 0; color: var(--acceso-suave); font-size: 14px; line-height: 1.5; }
 
 .login-feedback:empty { display: none; }
@@ -103,7 +102,7 @@ html[data-surface='login'] body {
 .login-form { display: grid; gap: 14px; }
 
 .login-field { display: grid; gap: 6px; }
-.login-field label { font-size: 13.5px; font-weight: 600; }
+.login-field label { font-size: 13.5px; font-weight: 600; line-height: 1.2; }
 .login-field__head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 
 .login-input-icon { position: absolute; top: 50%; left: 12px; color: #7a808c; transform: translateY(-50%); pointer-events: none; }
@@ -218,7 +217,7 @@ html[data-surface='login'] body {
 .login-reset-link:hover:not(:disabled) { text-decoration: underline; }
 .login-reset-link:disabled { color: var(--acceso-suave); cursor: default; }
 .login-reset-link:focus-visible { outline: 2px solid var(--acceso-marca); outline-offset: 2px; border-radius: 4px; }
-.login-reset-link--aside { padding: 0; font-size: 13px; font-weight: 500; }
+.login-reset-link--aside { padding: 0; font-size: 13px; font-weight: 500; line-height: 1.2; }
 
 .login-links { display: flex; justify-content: space-between; gap: 12px; }
 .login-hint { margin: -4px 0 0; color: var(--acceso-suave); font-size: 13px; line-height: 1.45; text-align: center; }

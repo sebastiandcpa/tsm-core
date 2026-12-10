@@ -579,7 +579,6 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
           <span className="sr-only" role="status">
             {phase === 'pending' ? 'Verificando acceso' : phase === 'success' ? 'Acceso aprobado' : ''}
           </span>
-          <p className="acceso__ayuda">¿Sin usuario? Pídelo al administrador.</p>
         </form> : mode === 'reset' ? <form className="login-form" onSubmit={handleResetRequest} aria-busy={isLoading} noValidate>
           <div className="login-field">
             <label htmlFor="reset-username">{codeAvailable ? 'Usuario o correo' : 'Usuario'}</label>
