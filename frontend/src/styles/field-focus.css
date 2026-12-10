@@ -3,7 +3,8 @@
    Va con !important y «html body» porque varias pantallas quitaban el contorno de sus campos. */
 :root { --tsm-field-focus: 0 0 0 1px var(--tsm-border-focus); }
 
-html body :is(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='color']), textarea, select):is(:focus, :focus-visible) {
+/* :where deja esta regla con poco peso, para que las cajas de abajo puedan quitarle el borde al campo de adentro. */
+html body :where(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='color']), textarea, select):is(:focus, :focus-visible) {
   border-color: var(--tsm-border-focus) !important;
   outline: none !important;
   box-shadow: var(--tsm-field-focus) !important;
@@ -24,6 +25,9 @@ html body :is(
   .attendance-time-range,
   .cover-editor__range
 ) :is(input, select):is(:focus, :focus-visible) {
+  /* Nunca un recuadro dentro de la caja: el campo de adentro no lleva borde, contorno ni sombra. */
+  border-color: transparent !important;
+  outline: none !important;
   box-shadow: none !important;
 }
 
@@ -49,4 +53,15 @@ html body :is(
 /* Las cajas de búsqueda y selectores de barra, con las mismas esquinas suaves que los campos. */
 html body :is(.toolbar-search, .toolbar-select, .planning-search, .matrix-search, .labor-ledger__search, .ot-progress__search, .photo-inbox__search-field) {
   border-radius: var(--tsm-radius-control);
+}
+
+/* Búsquedas que solo tienen una línea abajo (barra de Órdenes, Producción y la matriz): al escribir, esa línea se
+   pinta de azul y se engrosa; no aparece una caja alrededor. */
+html body :is(.workspace-toolbar .toolbar-search, .orders-search-form .toolbar-search, .matrix-search) {
+  border-radius: 0;
+}
+html body :is(.workspace-toolbar .toolbar-search, .orders-search-form .toolbar-search, .matrix-search):focus-within {
+  border-color: transparent transparent var(--tsm-border-focus) !important;
+  border-radius: 0 !important;
+  box-shadow: 0 1px 0 var(--tsm-border-focus) !important;
 }
