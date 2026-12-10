@@ -36,7 +36,7 @@ export const TOP_LEVEL_ITEMS: NavItem[] = [
   },
   {
     to: '/orders',
-    label: 'Órdenes de trabajo',
+    label: 'Órdenes',
     shortLabel: 'Órdenes',
     description: 'Plazos, avance y estado de cada OT',
     icon: 'orders',

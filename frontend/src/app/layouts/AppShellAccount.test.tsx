@@ -77,7 +77,7 @@ describe('navegación modal en móvil y tablet', () => {
   it('contiene el foco, bloquea el fondo y devuelve el foco al cerrar con Escape', async () => {
     openCompactShell()
     const actor = userEvent.setup()
-    const trigger = screen.getByRole('button', { name: 'Abrir menú. Estás en Órdenes de trabajo' })
+    const trigger = screen.getByRole('button', { name: 'Abrir menú. Estás en Órdenes' })
     await actor.click(trigger)
     const dialog = screen.getByRole('dialog', { name: 'Módulos' })
     expect(dialog.contains(document.activeElement)).toBe(true)
@@ -94,7 +94,7 @@ describe('navegación modal en móvil y tablet', () => {
   it('permite cerrar con el fondo sin habilitar los demás controles', async () => {
     const { container } = openCompactShell()
     const actor = userEvent.setup()
-    await actor.click(screen.getByRole('button', { name: 'Abrir menú. Estás en Órdenes de trabajo' }))
+    await actor.click(screen.getByRole('button', { name: 'Abrir menú. Estás en Órdenes' }))
     const backdrop = container.querySelector<HTMLButtonElement>('.appbar__scrim')!
     expect(backdrop.closest('[inert]')).toBeNull()
     expect(container.querySelector('.appbar__brand')?.hasAttribute('inert')).toBe(true)
@@ -124,8 +124,8 @@ describe('barra superior: nombre del módulo', () => {
   })
 
   it('en formularios y detalles sin ruta propia sí dice en qué módulo se está', () => {
-    expect(currentModule('/orders/new')).toBe('Órdenes de trabajo')
-    expect(currentModule('/orders/2026-0121/edit')).toBe('Órdenes de trabajo')
+    expect(currentModule('/orders/new')).toBe('Órdenes')
+    expect(currentModule('/orders/2026-0121/edit')).toBe('Órdenes')
     expect(currentModule('/requirements/12')).toBe('Requerimientos')
   })
 })
@@ -138,7 +138,7 @@ describe('celular: menú desde abajo y hoja «Tu perfil»', () => {
 
   it('el botón «Menú» de la barra al pie dice dónde se está y abre el mismo menú', async () => {
     const { container } = render(<MemoryRouter initialEntries={['/orders/new']}><AppShell user={user}><p>Contenido</p></AppShell></MemoryRouter>)
-    const menu = screen.getByRole('button', { name: 'Abrir menú. Estás en Órdenes de trabajo' })
+    const menu = screen.getByRole('button', { name: 'Abrir menú. Estás en Órdenes' })
     expect(menu.getAttribute('aria-controls')).toBe('app-navigation')
     await userEvent.click(menu)
     expect(container.querySelector('.app-shell')?.classList.contains('is-drawer-open')).toBe(true)
@@ -197,7 +197,7 @@ describe('barra superior: preferencias', () => {
     expect(document.documentElement.hasAttribute('data-nav')).toBe(false)
     expect(localStorage.getItem('tsm.nav')).toBe('top')
     expect(document.querySelector('.appbar__trail')).toBeNull()
-    const orders = screen.getByRole('link', { name: 'Órdenes de trabajo' })
+    const orders = screen.getByRole('link', { name: 'Órdenes' })
     expect(orders.textContent).toBe('Órdenes')
     expect(orders.querySelector('.nav-toplevel__icon')).toBeTruthy()
   })
@@ -241,7 +241,7 @@ describe('barra superior: preferencias', () => {
         { layout: 'rail', topBar: false, icons: 2 },
         { layout: 'top', topBar: true, icons: 2 },
       ])
-      expect(screen.getByRole('link', { name: 'Órdenes de trabajo' })).toBeTruthy()
+      expect(screen.getByRole('link', { name: 'Órdenes' })).toBeTruthy()
     } finally {
       setSpy.mockRestore()
       removeSpy.mockRestore()

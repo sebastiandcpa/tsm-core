@@ -389,7 +389,7 @@ export function AttendancePage() {
       <header className="page-header">
         <div className="attendance-masthead__title">
           <p className="attendance-masthead__crumb">Personal<span aria-hidden="true">›</span>Asistencia</p>
-          <h1 className="page-title">Jornada y marcaciones</h1>
+          <h1 className="page-title">Control de asistencia</h1>
           <p className="page-subtitle">
             {view === 'today' ? moduleDescription('/attendance') : 'Jornadas, personal y conexión de los equipos de asistencia'}
           </p>

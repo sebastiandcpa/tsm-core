@@ -76,7 +76,7 @@ afterEach(cleanup)
 describe('Estructura del menú', () => {
   it('expone los ocho módulos de planta como enlaces directos, uno al lado del otro', () => {
     expect(TOP_LEVEL_ITEMS.map((item) => item.label)).toEqual([
-      'Dashboard', 'Órdenes de trabajo', 'Producción', 'Planeamiento', 'Tareo de producción', 'Fotografías de planta', 'Reportes', 'Administración',
+      'Dashboard', 'Órdenes', 'Producción', 'Planeamiento', 'Tareo de producción', 'Fotografías de planta', 'Reportes', 'Administración',
     ])
   })
 
@@ -122,7 +122,7 @@ describe('Estructura del menú', () => {
 describe('Visibilidad por rol', () => {
   it('Administrador del sistema ve los ocho módulos', () => {
     expect(topLevelOf('administrador_sistema')).toEqual([
-      'Dashboard', 'Órdenes de trabajo', 'Producción', 'Planeamiento', 'Tareo de producción', 'Fotografías de planta', 'Reportes', 'Administración',
+      'Dashboard', 'Órdenes', 'Producción', 'Planeamiento', 'Tareo de producción', 'Fotografías de planta', 'Reportes', 'Administración',
     ])
     expect(groupsOf('administrador_sistema')).toEqual([])
   })
@@ -133,7 +133,7 @@ describe('Visibilidad por rol', () => {
   })
 
   it('Comercial ve Reportes, sin Tareo de producción', () => {
-    expect(topLevelOf('comercial')).toEqual(['Dashboard', 'Órdenes de trabajo', 'Reportes'])
+    expect(topLevelOf('comercial')).toEqual(['Dashboard', 'Órdenes', 'Reportes'])
     expect(groupsOf('comercial')).toEqual([])
   })
 
@@ -144,14 +144,14 @@ describe('Visibilidad por rol', () => {
   })
 
   it('Logística se queda con OT en la barra; Requerimientos ya no está en el menú', () => {
-    expect(topLevelOf('logistica')).toEqual(['Dashboard', 'Órdenes de trabajo'])
+    expect(topLevelOf('logistica')).toEqual(['Dashboard', 'Órdenes'])
     expect(groupsOf('logistica')).toEqual([])
     expect(modulesOf('logistica')).toEqual([])
   })
 
   it('Producción Oficina ve Producción y Reportes', () => {
     expect(topLevelOf('produccion_oficina')).toEqual([
-      'Dashboard', 'Órdenes de trabajo', 'Producción', 'Reportes',
+      'Dashboard', 'Órdenes', 'Producción', 'Reportes',
     ])
     expect(groupsOf('produccion_oficina')).toEqual([])
   })
@@ -171,7 +171,7 @@ describe('Visibilidad por rol', () => {
   it('no dibuja el grupo vacío en el marcado, no sólo en los datos', () => {
     renderMenu('produccion_planta')
     expect(screen.getByRole('link', { name: 'Producción' })).toBeTruthy()
-    expect(screen.queryByRole('link', { name: 'Órdenes de trabajo' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Órdenes' })).toBeNull()
     expect(screen.queryByRole('button', { name: /Personal/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /Materiales/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /Gestión/ })).toBeNull()

@@ -325,7 +325,7 @@ export function OrdersPage() {
 
   return (
     <div className="page orders-page" aria-labelledby="orders-title">
-      <ModuleHeader title="Cartera de OT" id="orders-title" description={moduleDescription('/orders')} className="orders-header"
+      <ModuleHeader title="Catálogo de órdenes de trabajo" id="orders-title" description={moduleDescription('/orders')} className="orders-header"
         actions={canCreateOt && <Link className="button button--primary" to="/orders/new" state={returnState}>+ Nueva OT</Link>} />
       {!error && summary && (
         <section className="orders-catalog-kpis" aria-label="Resumen del catálogo de órdenes" aria-busy={loading || undefined}>

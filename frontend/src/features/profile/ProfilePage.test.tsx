@@ -160,7 +160,7 @@ describe('ProfilePage', () => {
     const { container } = renderProfile('/profile?section=access', plant)
     const map = await screen.findByRole('region', { name: 'Mapa de acceso' })
     expect(within(map).getAllByRole('link')).toHaveLength(2)
-    expect(within(map).getByRole('link', { name: /^Órdenes de trabajo/ })).toBeTruthy()
+    expect(within(map).getByRole('link', { name: /^Órdenes/ })).toBeTruthy()
     expect(within(map).getByRole('link', { name: /^Tareo de producción/ })).toBeTruthy()
     expect(within(map).queryByRole('link', { name: /^Fotografías de planta/ })).toBeNull()
     expect(within(map).getAllByText('Sin acceso con tu rol')).toHaveLength(6)

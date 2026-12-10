@@ -77,7 +77,7 @@ describe('Ayuda: reportar', () => {
 
     const text = screen.getByLabelText('¿Qué está lento?')
     await actor.type(text, 'La OT tarda en abrir.')
-    expect((screen.getByLabelText('¿Sobre qué parte del sistema?') as HTMLSelectElement).value).toBe('Órdenes de trabajo')
+    expect((screen.getByLabelText('¿Sobre qué parte del sistema?') as HTMLSelectElement).value).toBe('Órdenes')
     await actor.click(screen.getByRole('button', { name: 'Enviar' }))
 
     expect(await screen.findByText('Gracias, lo recibimos.')).toBeTruthy()
@@ -86,7 +86,7 @@ describe('Ayuda: reportar', () => {
     expect(body.type).toBe('LENTITUD')
     expect(body.description).toBe('La OT tarda en abrir.')
     expect(body.idempotency_key).toBeTruthy()
-    expect(body.context.module).toBe('Órdenes de trabajo')
+    expect(body.context.module).toBe('Órdenes')
     expect(body.context.path).toBe('/orders/2026-0121')
     expect(JSON.stringify(body.context)).not.toContain('section=photos')
   })
@@ -100,7 +100,7 @@ describe('Ayuda: reportar', () => {
     const module = screen.getByLabelText('¿Sobre qué parte del sistema?') as HTMLSelectElement
     expect(module.value).toBe('Mi perfil')
     expect([...module.options].map((option) => option.textContent)).toEqual([
-      'Órdenes de trabajo', 'Tareo de producción', 'Mi perfil', 'General o no estoy seguro',
+      'Órdenes', 'Tareo de producción', 'Mi perfil', 'General o no estoy seguro',
     ])
     await actor.selectOptions(module, 'Tareo de producción')
     await actor.type(screen.getByLabelText('¿Qué propones?'), 'Copiar el tareo del día anterior.')
@@ -142,7 +142,7 @@ describe('recorrido de bienvenida', () => {
     const card = await screen.findByRole('dialog', { name: 'Te damos la bienvenida, Luis' })
     expect(within(card).getByText('Paso 1 de 6')).toBeTruthy()
     await actor.click(within(card).getByRole('button', { name: 'Empezar' }))
-    expect(screen.getByRole('dialog', { name: 'Órdenes de trabajo' })).toBeTruthy()
+    expect(screen.getByRole('dialog', { name: 'Órdenes' })).toBeTruthy()
     await actor.click(screen.getByRole('button', { name: 'Omitir recorrido' }))
 
     expect(screen.queryByRole('dialog')).toBeNull()

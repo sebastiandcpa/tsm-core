@@ -26,7 +26,7 @@ import { exactQuickDestination, quickDestinations, type QuickDestination } from 
 
 const PAGE_TITLES: Array<[string, string]> = [
   ['/dashboard', 'Dashboard'],
-  ['/orders', 'Órdenes de trabajo'],
+  ['/orders', 'Órdenes'],
   ['/production/informes-generales', 'Informes generales'],
   ['/production', 'Producción'],
   ['/planning', 'Planeamiento'],
