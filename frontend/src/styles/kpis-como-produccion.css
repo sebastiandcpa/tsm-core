@@ -1,0 +1,61 @@
+/* Indicadores de Órdenes, Planeamiento, Requerimientos y Fotografías con el diseño del resumen de Producción
+   (pedido 2026-12-10): franja compacta dividida por líneas finas, el total sobre placa oscura y cada estado con un
+   fondo suave de su color. El filtro elegido se marca apenas, con una línea fina abajo.
+   Va con «html» delante para ganar a orders.css y moduleKpis.css, que llegan después con cada pantalla. */
+html :is(.module-kpis, .orders-catalog-kpis) {
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--tsm-border);
+  border-radius: var(--tsm-radius-workspace-panel);
+  background: var(--tsm-border);
+  box-shadow: var(--tsm-shadow-card);
+}
+html :is(.module-kpis, .orders-catalog-kpis) > :is(button, div) {
+  min-height: var(--tsm-summary-height, 64px);
+  align-content: center;
+  gap: 4px;
+  padding: 9px 13px 10px;
+  border: 0;
+  border-radius: 0;
+  background: var(--tsm-bg-surface);
+  box-shadow: none;
+  transform: none;
+  transition: background-color 140ms ease, box-shadow 140ms ease;
+}
+html :is(.module-kpis, .orders-catalog-kpis) > :is(button, div)::before { content: none; }
+html :is(.module-kpis, .orders-catalog-kpis) strong {
+  color: var(--tsm-fg-default);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -.03em;
+  line-height: 1;
+}
+html :is(.module-kpis, .orders-catalog-kpis) :is(.module-kpis__label, .orders-catalog-kpis__label) { color: var(--tsm-fg-subtle); font-size: 12px; font-weight: 600; }
+html :is(.module-kpis, .orders-catalog-kpis) i { width: 6px; height: 6px; }
+html :is(.module-kpis, .orders-catalog-kpis) :is(.module-kpis__meter, .orders-catalog-kpis__meter) { display: none; }
+html :is(.module-kpis, .orders-catalog-kpis) :is(.module-kpis__share, .orders-catalog-kpis__share) small { color: var(--tsm-fg-subtle); font-size: 11px; font-weight: 500; }
+/* Fondo suave por estado, como en Producción. */
+html :is(.module-kpis, .orders-catalog-kpis) > .is-progress { background: var(--tsm-progress-bg); }
+html :is(.module-kpis, .orders-catalog-kpis) > .is-positive { background: var(--tsm-success-bg); }
+html :is(.module-kpis, .orders-catalog-kpis) > .is-warning { background: var(--tsm-warning-bg); }
+html :is(.module-kpis, .orders-catalog-kpis) > .is-danger { background: var(--tsm-danger-bg); }
+/* El total, sobre placa oscura. */
+html :is(.module-kpis, .orders-catalog-kpis) > :first-child { background: var(--tsm-brand-plate); }
+html :is(.module-kpis, .orders-catalog-kpis) > :first-child strong { color: var(--tsm-fg-on-plate); }
+html :is(.module-kpis, .orders-catalog-kpis) > :first-child :is(.module-kpis__label, .orders-catalog-kpis__label, small) { color: color-mix(in srgb, var(--tsm-fg-on-plate) 66%, transparent); }
+/* Pasar el mouse o elegir: apenas un tono más y una línea fina abajo; los colores no cambian. */
+html :is(.module-kpis, .orders-catalog-kpis) > button:hover:not(:disabled) { border: 0; box-shadow: inset 0 0 0 999px rgb(15 23 42 / .025); transform: none; }
+html :is(.module-kpis, .orders-catalog-kpis) > .is-selected { border: 0; box-shadow: inset 0 -2px 0 var(--tsm-fg-default); }
+html :is(.module-kpis, .orders-catalog-kpis) > .is-selected:hover:not(:disabled) { box-shadow: inset 0 -2px 0 var(--tsm-fg-default), inset 0 0 0 999px rgb(15 23 42 / .025); }
+html :is(.module-kpis, .orders-catalog-kpis) > :first-child.is-selected { box-shadow: inset 0 -2px 0 var(--tsm-brand-solid); }
+html :is(.module-kpis, .orders-catalog-kpis) > :first-child:hover:not(:disabled) { box-shadow: inset 0 0 0 999px rgb(255 255 255 / .04); }
+html :is(.module-kpis, .orders-catalog-kpis) > .is-selected :is(.module-kpis__label, .orders-catalog-kpis__label) { color: var(--tsm-fg-subtle); }
+html :is(.module-kpis, .orders-catalog-kpis) > :first-child.is-selected :is(.module-kpis__label, .orders-catalog-kpis__label) { color: color-mix(in srgb, var(--tsm-fg-on-plate) 66%, transparent); }
+html :is(.module-kpis, .orders-catalog-kpis) > :not(:first-child).is-selected strong { color: var(--tsm-fg-default); }
+html :is(.module-kpis, .orders-catalog-kpis) > :first-child.is-selected strong { color: var(--tsm-fg-on-plate); }
+html :is(.module-kpis, .orders-catalog-kpis) > button:focus-visible { z-index: 1; outline: 2px solid var(--tsm-border-focus); outline-offset: -2px; }
+@media (max-width: 600px) {
+  html :is(.module-kpis, .orders-catalog-kpis) > :is(button, div) { min-height: 68px; padding: 9px 11px; }
+  html :is(.module-kpis, .orders-catalog-kpis) strong { font-size: 20px; }
+}
+
