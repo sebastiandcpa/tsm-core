@@ -1,55 +1,60 @@
-
+/*
+ * Colores del MES sobre el sistema TSM Core (styles/tsm-core/tokens.css, que se carga antes).
+ * Las variables viejas --tsm-* siguen existiendo, pero ya no tienen color propio: apuntan a los
+ * tokens nuevos, que cambian solos con data-theme="claro" | "oscuro".
+ * Quedan con valor propio solo lo que el sistema no tiene: información, violeta y colores por proceso.
+ */
 :root {
   color-scheme: light;
 
-  --tsm-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='%23667085'%3E%3Cpath d='M16 22 6 12 7.4 10.6 16 19.2 24.6 10.6 26 12z'/%3E%3C/svg%3E");
+  --tsm-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='%234a505c'%3E%3Cpath d='M16 22 6 12 7.4 10.6 16 19.2 24.6 10.6 26 12z'/%3E%3C/svg%3E");
 
-  --tsm-bg-canvas: #edf0f1;
-  --tsm-bg-surface: #fbfcfc;
-  --tsm-bg-surface-subtle: #f3f5f5;
-  --tsm-bg-surface-sunken: #e5e9eb;
-  --tsm-bg-track: #dce2e5;
-  --tsm-bg-hover: #f0f4f6;
-  --tsm-bg-pressed: #e5ecef;
-  --tsm-bg-selected: #e9eef9;
-  --tsm-bg-disabled: #eef1f2;
+  --tsm-bg-canvas: var(--fondo);
+  --tsm-bg-surface: var(--superficie);
+  --tsm-bg-surface-subtle: var(--superficie-2);
+  --tsm-bg-surface-sunken: color-mix(in srgb, var(--borde) 45%, var(--superficie-2));
+  --tsm-bg-track: var(--borde);
+  --tsm-bg-hover: color-mix(in srgb, var(--acento) 6%, var(--superficie));
+  --tsm-bg-pressed: color-mix(in srgb, var(--acento) 12%, var(--superficie));
+  --tsm-bg-selected: var(--acento-suave);
+  --tsm-bg-disabled: var(--superficie-2);
 
-  --tsm-fg-default: #141d24;
-  --tsm-fg-subtle: #3f4c57;
-  --tsm-fg-faint: #53616c;
-  --tsm-fg-disabled: #9aa5ab;
-  --tsm-fg-inverse: #ffffff;
-  --tsm-fg-on-plate: #f7f9fa;
-  --tsm-fg-brand: #24439a;
-  --tsm-fg-selected: #24439a;
+  --tsm-fg-default: var(--tinta);
+  --tsm-fg-subtle: var(--tinta-suave);
+  --tsm-fg-faint: var(--tinta-suave);
+  --tsm-fg-disabled: var(--acero);
+  --tsm-fg-inverse: var(--sobre-color);
+  --tsm-fg-on-plate: var(--bloque-texto);
+  --tsm-fg-brand: var(--acento);
+  --tsm-fg-selected: var(--acento);
 
-  --tsm-border: #d3dadd;
-  --tsm-border-strong: #aeb9bf;
-  --tsm-border-selected: #5470bd;
-  --tsm-border-focus: #24439a;
+  --tsm-border: var(--borde);
+  --tsm-border-strong: var(--borde-fuerte);
+  --tsm-border-selected: var(--acento);
+  --tsm-border-focus: var(--foco);
 
-  --tsm-brand-solid: #24439a;
-  --tsm-brand-strong: #1b3478;
-  --tsm-brand-plate: #1f2731;
+  --tsm-brand-solid: var(--acento);
+  --tsm-brand-strong: var(--acento-fuerte);
+  --tsm-brand-plate: var(--bloque);
 
-  --tsm-success-fg: #0f7755;
-  --tsm-success-bg: #e3f6ee;
-  --tsm-success-border: #a5ddc7;
-  --tsm-warning-fg: #96590a;
-  --tsm-warning-bg: #fdf1dc;
-  --tsm-warning-border: #ecca8f;
-  --tsm-danger-fg: #bc2b2b;
-  --tsm-danger-bg: #fdeaea;
-  --tsm-danger-border: #f0b6b6;
+  --tsm-success-fg: var(--conforme);
+  --tsm-success-bg: var(--conforme-suave);
+  --tsm-success-border: color-mix(in srgb, var(--conforme) 40%, var(--superficie));
+  --tsm-warning-fg: var(--alerta);
+  --tsm-warning-bg: var(--alerta-suave);
+  --tsm-warning-border: color-mix(in srgb, var(--alerta) 40%, var(--superficie));
+  --tsm-danger-fg: var(--alto);
+  --tsm-danger-bg: var(--alto-suave);
+  --tsm-danger-border: color-mix(in srgb, var(--alto) 40%, var(--superficie));
   --tsm-info-fg: #0b6f88;
   --tsm-info-bg: #e2f4f9;
   --tsm-info-border: #a3d8e6;
   --tsm-alt-fg: #6b3fbe;
   --tsm-alt-bg: #efe9fb;
   --tsm-alt-border: #c9b6ee;
-  --tsm-progress-fg: #2156c4;
-  --tsm-progress-bg: #e9effc;
-  --tsm-progress-border: #b5c7ef;
+  --tsm-progress-fg: var(--acento);
+  --tsm-progress-bg: var(--acento-suave);
+  --tsm-progress-border: color-mix(in srgb, var(--acento) 40%, var(--superficie));
 
   --tsm-process-habilitado: #b94e12;
   --tsm-process-armado: #1173b8;
@@ -62,151 +67,37 @@
   --tsm-process-despacho: #41506a;
   --tsm-process-fallback: #626d7d;
 
-  --tsm-shadow-panel: 0 1px 2px rgba(24, 40, 50, .05);
-  --tsm-shadow-card: 0 1px 2px rgba(24, 40, 50, .06), 0 6px 18px rgba(24, 40, 50, .08);
-  --tsm-shadow-lift: 0 5px 16px rgba(24, 40, 50, .12);
-  --tsm-shadow-popover: 0 14px 36px rgba(24, 40, 50, .18);
-  --tsm-shadow-divider-right: 1px 0 0 0 var(--tsm-border-strong), 4px 0 6px -4px rgba(24, 40, 50, .28);
-  --tsm-shadow-divider-left: -1px 0 0 0 var(--tsm-border-strong), -4px 0 6px -4px rgba(24, 40, 50, .28);
-  --tsm-scrim: rgba(15, 23, 42, .42);
-  --tsm-scrollbar-thumb: #aeb9bf;
-  --tsm-scrollbar-thumb-hover: #87959e;
-  --tsm-navbar-bg: #f8f9f9;
-  --tsm-navbar-fg: #4c5b65;
-  --tsm-navbar-hover: #edf2f4;
-  --tsm-navbar-active: #e6e9ed;
+  /* Sin sombras: los paneles se separan por color. Solo flota lo que se abre encima. */
+  --tsm-shadow-panel: none;
+  --tsm-shadow-card: none;
+  --tsm-shadow-lift: none;
+  --tsm-shadow-popover: var(--sombra-dialogo);
+  --tsm-shadow-divider-right: 1px 0 0 0 var(--tsm-border-strong);
+  --tsm-shadow-divider-left: -1px 0 0 0 var(--tsm-border-strong);
+  --tsm-scrim: rgba(17, 19, 24, .42);
+  --tsm-scrollbar-thumb: var(--borde-fuerte);
+  --tsm-scrollbar-thumb-hover: var(--tinta-suave);
+
+  /* La barra sigue clara hasta el paso 2 (barra de módulos), porque sus piezas usan los colores de texto. */
+  --tsm-navbar-bg: var(--superficie);
+  --tsm-navbar-fg: var(--tinta-suave);
+  --tsm-navbar-hover: color-mix(in srgb, var(--acento) 6%, var(--superficie));
+  --tsm-navbar-active: var(--acento-suave);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-
-    --tsm-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='%239aa4b2'%3E%3Cpath d='M16 22 6 12 7.4 10.6 16 19.2 24.6 10.6 26 12z'/%3E%3C/svg%3E");
-
-    --tsm-bg-canvas: #14171c;
-    --tsm-bg-surface: #1d2128;
-    --tsm-bg-surface-subtle: #232830;
-    --tsm-bg-surface-sunken: #101317;
-    --tsm-bg-track: #2e353f;
-    --tsm-bg-hover: #272d36;
-    --tsm-bg-pressed: #2f3641;
-    --tsm-bg-selected: #1c2746;
-    --tsm-bg-disabled: #1f242b;
-
-    --tsm-fg-default: #e7eaf0;
-    --tsm-fg-subtle: #9aa4b2;
-    --tsm-fg-faint: #868f9e;
-    --tsm-fg-disabled: #5a6371;
-    --tsm-fg-inverse: #10141a;
-    --tsm-fg-on-plate: #f7f9fa;
-    --tsm-fg-brand: #a9bcf5;
-    --tsm-fg-selected: #a9bcf5;
-
-    --tsm-border: #2e353f;
-    --tsm-border-strong: #454e5b;
-    --tsm-border-selected: #7d93d6;
-    --tsm-border-focus: #a9bcf5;
-
-    --tsm-brand-solid: #8fa8f0;
-    --tsm-brand-strong: #b4c6f7;
-
-    --tsm-success-fg: #46cf9d;
-    --tsm-success-bg: #102a22;
-    --tsm-success-border: #1f5442;
-    --tsm-warning-fg: #f2b53c;
-    --tsm-warning-bg: #2a1f0c;
-    --tsm-warning-border: #574216;
-    --tsm-danger-fg: #ff8a8a;
-    --tsm-danger-bg: #2c1618;
-    --tsm-danger-border: #5f2d30;
-    --tsm-info-fg: #55c4de;
-    --tsm-info-bg: #102a31;
-    --tsm-info-border: #235561;
-    --tsm-alt-fg: #b795f5;
-    --tsm-alt-bg: #221a38;
-    --tsm-alt-border: #463569;
-    --tsm-progress-fg: #8db1ff;
-    --tsm-progress-bg: #16213a;
-    --tsm-progress-border: #2d4270;
-
-    --tsm-process-habilitado: #ff9d4d;
-    --tsm-process-armado: #4db8f0;
-    --tsm-process-soldadura: #ff7a7a;
-    --tsm-process-limpieza: #3fd6a0;
-    --tsm-process-liberacion: #b18cf5;
-    --tsm-process-galvanizado: #3fd0e0;
-    --tsm-process-pintura: #f472b6;
-    --tsm-process-arenado: #94a3b8;
-    --tsm-process-despacho: #a9b7cc;
-    --tsm-process-fallback: #9aa4b2;
-
-    --tsm-shadow-panel: 0 1px 2px rgba(0, 0, 0, .4);
-    --tsm-shadow-card: 0 1px 2px rgba(0, 0, 0, .45), 0 8px 20px rgba(0, 0, 0, .35);
-    --tsm-shadow-lift: 0 6px 16px rgba(0, 0, 0, .5);
-    --tsm-shadow-popover: 0 16px 40px rgba(0, 0, 0, .6);
-    --tsm-shadow-divider-right: 1px 0 0 0 var(--tsm-border-strong), 4px 0 8px -4px rgba(0, 0, 0, .75);
-    --tsm-shadow-divider-left: -1px 0 0 0 var(--tsm-border-strong), -4px 0 8px -4px rgba(0, 0, 0, .75);
-    --tsm-scrim: rgba(3, 6, 10, .6);
-    --tsm-scrollbar-thumb: #3a4452;
-    --tsm-scrollbar-thumb-hover: #4c586a;
-    --tsm-navbar-bg: #171e23;
-    --tsm-brand-plate: #2c333d;
-    --tsm-navbar-fg: #bdc7ce;
-    --tsm-navbar-hover: #222c32;
-    --tsm-navbar-active: #2a313b;
-  }
-}
-
-:root[data-theme="dark"] {
+:root[data-theme="oscuro"] {
   color-scheme: dark;
 
-  --tsm-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='%239aa4b2'%3E%3Cpath d='M16 22 6 12 7.4 10.6 16 19.2 24.6 10.6 26 12z'/%3E%3C/svg%3E");
+  --tsm-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='%23a9b0bd'%3E%3Cpath d='M16 22 6 12 7.4 10.6 16 19.2 24.6 10.6 26 12z'/%3E%3C/svg%3E");
 
-  --tsm-bg-canvas: #14171c;
-  --tsm-bg-surface: #1d2128;
-  --tsm-bg-surface-subtle: #232830;
   --tsm-bg-surface-sunken: #101317;
-  --tsm-bg-track: #2e353f;
-  --tsm-bg-hover: #272d36;
-  --tsm-bg-pressed: #2f3641;
-  --tsm-bg-selected: #1c2746;
-  --tsm-bg-disabled: #1f242b;
 
-  --tsm-fg-default: #e7eaf0;
-  --tsm-fg-subtle: #9aa4b2;
-  --tsm-fg-faint: #868f9e;
-  --tsm-fg-disabled: #5a6371;
-  --tsm-fg-inverse: #10141a;
-  --tsm-fg-on-plate: #f7f9fa;
-  --tsm-fg-brand: #a9bcf5;
-  --tsm-fg-selected: #a9bcf5;
-
-  --tsm-border: #2e353f;
-  --tsm-border-strong: #454e5b;
-  --tsm-border-selected: #7d93d6;
-  --tsm-border-focus: #a9bcf5;
-
-  --tsm-brand-solid: #8fa8f0;
-  --tsm-brand-strong: #b4c6f7;
-
-  --tsm-success-fg: #46cf9d;
-  --tsm-success-bg: #102a22;
-  --tsm-success-border: #1f5442;
-  --tsm-warning-fg: #f2b53c;
-  --tsm-warning-bg: #2a1f0c;
-  --tsm-warning-border: #574216;
-  --tsm-danger-fg: #ff8a8a;
-  --tsm-danger-bg: #2c1618;
-  --tsm-danger-border: #5f2d30;
   --tsm-info-fg: #55c4de;
   --tsm-info-bg: #102a31;
   --tsm-info-border: #235561;
   --tsm-alt-fg: #b795f5;
   --tsm-alt-bg: #221a38;
   --tsm-alt-border: #463569;
-  --tsm-progress-fg: #8db1ff;
-  --tsm-progress-bg: #16213a;
-  --tsm-progress-border: #2d4270;
 
   --tsm-process-habilitado: #ff9d4d;
   --tsm-process-armado: #4db8f0;
@@ -219,20 +110,7 @@
   --tsm-process-despacho: #a9b7cc;
   --tsm-process-fallback: #9aa4b2;
 
-  --tsm-shadow-panel: 0 1px 2px rgba(0, 0, 0, .4);
-  --tsm-shadow-card: 0 1px 2px rgba(0, 0, 0, .45), 0 8px 20px rgba(0, 0, 0, .35);
-  --tsm-shadow-lift: 0 6px 16px rgba(0, 0, 0, .5);
-  --tsm-shadow-popover: 0 16px 40px rgba(0, 0, 0, .6);
-  --tsm-shadow-divider-right: 1px 0 0 0 var(--tsm-border-strong), 4px 0 8px -4px rgba(0, 0, 0, .75);
-  --tsm-shadow-divider-left: -1px 0 0 0 var(--tsm-border-strong), -4px 0 8px -4px rgba(0, 0, 0, .75);
   --tsm-scrim: rgba(3, 6, 10, .6);
-  --tsm-scrollbar-thumb: #3a4452;
-  --tsm-scrollbar-thumb-hover: #4c586a;
-  --tsm-navbar-bg: #171e23;
-  --tsm-brand-plate: #2c333d;
-  --tsm-navbar-fg: #bdc7ce;
-  --tsm-navbar-hover: #222c32;
-  --tsm-navbar-active: #2a313b;
 }
 
 :root {
@@ -272,16 +150,17 @@
   --tsm-label-weight: 600;
   --tsm-label-tracking: .01em;
 
-  --tsm-radius-control: 4px;
-  --tsm-radius-field: 6px;
-  --tsm-radius-panel: 6px;
-  --tsm-radius: 6px;
-  --tsm-radius-workspace-panel: 6px;
-  --tsm-radius-pill: 999px;
+  /* Bloques rectos: sin redondeos (solo emblema, avatar y punto de estado, con --radio-circulo). */
+  --tsm-radius-control: 0;
+  --tsm-radius-field: 0;
+  --tsm-radius-panel: 0;
+  --tsm-radius: 0;
+  --tsm-radius-workspace-panel: 0;
+  --tsm-radius-pill: 0;
 
-  --tsm-font-ui: 'Figtree', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
-  --tsm-font-display: 'Figtree', 'Segoe UI', sans-serif;
-  --tsm-font-data: 'Figtree', 'Segoe UI', sans-serif;
+  --tsm-font-ui: var(--font-texto);
+  --tsm-font-display: var(--font-titulo);
+  --tsm-font-data: var(--font-texto);
   --tsm-type-title: clamp(1.5rem, 1.15rem + .8vw, 1.875rem);
   --tsm-type-section: 1rem;
   --tsm-type-body: .84375rem;

@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import logoLight from '../../assets/tsm-core-logo-light.png'
-import logoDark from '../../assets/tsm-core-logo-dark.png'
+import emblema from '../../assets/emblema-104.webp'
+import '../../styles/barra-tsm.css'
 import { Icon } from '../../shared/ui/Icon'
 import { PendingChangesProvider, usePendingChanges } from '../../shared/ui/PendingChanges'
 import { useDialogChrome } from '../../shared/ui/Modal'
 import { ApiErrorNotice } from '../../shared/ui/PageState'
 import { postJson } from '../../shared/api/client'
 import { initialsOf } from '../../shared/ui/identity'
-import { AppMenu, NAV_ITEMS, canAccessModule, isModuleRoot, navTrail } from './AppSidebar'
+import { ALL_MODULES, AppMenu, NAV_ITEMS, canAccessModule, isModuleRoot, navTrail } from './AppSidebar'
 import { getTheme, setTheme, type Theme } from '../../shared/theme'
 import { getNavLayout, setNavLayout, type NavLayout } from '../../shared/navLayout'
 import { motionEnabled } from '../../shared/uiPreferences'
@@ -233,11 +233,12 @@ function AppShellContent({ user, children }: AppShellProps) {
   }, [pendingChanges])
 
   const moduleCount = NAV_ITEMS.filter((item) => canAccessModule(user, item)).length
+  const adminItem = NAV_ITEMS.find((item) => item.utility && canAccessModule(user, item))
   const hasNav = moduleCount > 0
   const hasDock = moduleCount > 1
   const dockLabel = navTrail(location.pathname)?.module ?? resolvePageTitle(location.pathname)
   const primaryRole = user.roles[0] ? (ROLE_LABELS[user.roles[0]] || user.roles[0]) : ''
-  const home = NAV_ITEMS.find((item) => canAccessModule(user, item))
+  const home = ALL_MODULES.find((item) => canAccessModule(user, item))
 
   return (
     <SupportProvider user={user} roleLabel={primaryRole}>
@@ -263,14 +264,11 @@ function AppShellContent({ user, children }: AppShellProps) {
 
 }
         <Link className="appbar__brand" to={home ? home.to : '/profile'} aria-label={`TSM Core · Ir a ${home ? home.label : 'Mi perfil'}`}>
-          <img
-            src={theme === 'dark' ? logoDark : logoLight}
-            alt=""
-            aria-hidden="true"
-            className="appbar__logo"
-            width={320}
-            height={320}
-          />
+          <span className="tsm-emblema" aria-hidden="true"><img src={emblema} alt="" width={104} height={104} /><span className="tsm-emblema__tinte" /></span>
+          <span className="appbar__marca" aria-hidden="true">
+            <span className="tsm-marca"><span className="tsm-marca__pieza">MES</span></span>
+            <small>Producción</small>
+          </span>
         </Link>
 
         {
@@ -372,6 +370,16 @@ function AppShellContent({ user, children }: AppShellProps) {
           <PreferencesMenu theme={theme} navLayout={navLayout} onTheme={handleTheme} onNavLayout={handleNavLayout} />
           <HelpMenu canManage={hasCapability(user, 'support.manage')} />
           <NotificationCenter key={user.id} />
+          {adminItem && navLayout === 'top' && !compactNavigation && (
+            <Link
+              to={adminItem.to}
+              className={`appbar__icon appbar__admin${location.pathname.startsWith(adminItem.to) ? ' is-active' : ''}`}
+              aria-label={adminItem.label}
+              title={adminItem.label}
+            >
+              <Icon name={adminItem.icon} />
+            </Link>
+          )}
           { }
           <Link
             to="/profile"

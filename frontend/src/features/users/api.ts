@@ -8,6 +8,8 @@ export interface UserData {
   activo: boolean
   ultimo_acceso: string | null
   presencia?: UserPresence
+  /** Correo para recuperar la contraseña; null si no tiene. */
+  email?: string | null
 }
 
 export type PresenceState = 'activo' | 'inactivo' | 'desconectado'
@@ -49,11 +51,11 @@ export async function getUsers(signal?: AbortSignal) {
   return getJson<UsersResponse>('/api/v1/users', signal)
 }
 
-export async function createUser(payload: { nombre: string; username: string; password?: string; roles: string[] }, signal?: AbortSignal) {
+export async function createUser(payload: { nombre: string; username: string; email?: string; password?: string; roles: string[] }, signal?: AbortSignal) {
   return postJson<{ data: UserData }>('/api/v1/users', payload, signal)
 }
 
-export async function updateUser(id: number, payload: { nombre: string; username: string; activo: boolean; roles: string[]; password?: string }, signal?: AbortSignal) {
+export async function updateUser(id: number, payload: { nombre: string; username: string; email?: string; activo: boolean; roles: string[]; password?: string }, signal?: AbortSignal) {
   return putJson<{ data: UserData }>(`/api/v1/users/${id}`, payload, signal)
 }
 

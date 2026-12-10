@@ -1,9 +1,11 @@
 import { createRoot } from 'react-dom/client'
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
-import '@fontsource/figtree/latin-400.css'
-import '@fontsource/figtree/latin-500.css'
-import '@fontsource/figtree/latin-600.css'
-import '@fontsource/figtree/latin-700.css'
+import '@fontsource/archivo-narrow/latin-700.css'
+import '@fontsource/inter/latin-400.css'
+import '@fontsource/inter/latin-500.css'
+import '@fontsource/inter/latin-600.css'
+import './styles/tsm-core/tokens.css'
+import './styles/tsm-core/componentes.css'
 import './styles/tokens.css'
 import './styles/global.css'
 import './styles/workspace.css'
@@ -32,7 +34,7 @@ const contextIntervals: LaborInterval[] = new URLSearchParams(location.search).g
     hora_inicio: start, hora_fin: end, fin_dia_siguiente: false, horas: '4', tipo_hora: 'JORNAL',
     nota: null, activo: true, version: 1, imputaciones: [],
   })) : []
-document.documentElement.setAttribute('data-theme', 'light')
+document.documentElement.setAttribute('data-theme', 'claro')
 const names = ['Pérez Torres, Juan', 'Rojas Díaz, Lucía', 'Torres Vega, Andrés', 'Castro Pérez, Elena', 'Mendoza Ruiz, Diego', 'Soto Ramos, Valeria', 'Paredes León, Bruno', 'Salazar Silva, Camila', 'Herrera Luna, Nicolás', 'Navarro Cruz, Sofía', 'Medina Paz, Gabriel', 'Quispe Ríos, Daniela']
 const roster: LaborRoster = {
   supports_intervals: true, supports_photo_inbox: true,

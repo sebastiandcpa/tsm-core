@@ -1,9 +1,11 @@
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import '@fontsource/figtree/latin-400.css'
-import '@fontsource/figtree/latin-500.css'
-import '@fontsource/figtree/latin-600.css'
-import '@fontsource/figtree/latin-700.css'
+import '@fontsource/archivo-narrow/latin-700.css'
+import '@fontsource/inter/latin-400.css'
+import '@fontsource/inter/latin-500.css'
+import '@fontsource/inter/latin-600.css'
+import './styles/tsm-core/tokens.css'
+import './styles/tsm-core/componentes.css'
 import './styles/tokens.css'
 import './styles/global.css'
 import './styles/workspace.css'
@@ -129,7 +131,7 @@ window.fetch = async (input, init) => {
 
 const user = {
   id: 1, display_name: 'Sebastian DC', roles: ['administrador_sistema'],
-  permissions: ['dashboard.view', 'ot.view', 'production.tracking.view', 'production.order.view', 'production.view', 'production.edit', 'production.execute',
+  permissions: ['dashboard.view', 'ot.view', 'photos.view', 'production.tracking.view', 'production.order.view', 'production.view', 'production.edit', 'production.execute',
     'planning.view', 'users.manage', 'attendance.view', 'production.labor.view', 'attendance.labor.compare', 'warehouse.view', 'requirements.view',
     'reports.view', 'messages.view', 'support.manage'],
 }

@@ -124,3 +124,29 @@ export async function changeRequiredPassword(password: string, passwordConfirmat
     { password, password_confirmation: passwordConfirmation },
   )
 }
+
+/** Si el servidor puede enviar un código al correo (si no, la solicitud va al administrador). */
+export async function getResetCodeAvailability(): Promise<boolean> {
+  try {
+    const response = await getJson<{ data: { available: boolean } }>('/api/v1/auth/password-reset-code')
+    return response.data.available === true
+  } catch {
+    return false
+  }
+}
+
+export async function requestResetCode(username: string): Promise<string> {
+  const response = await postJson<{ data: { message: string } }>('/api/v1/auth/password-reset-code', { username })
+  return response.data.message
+}
+
+export async function resetPasswordWithCode(
+  username: string,
+  code: string,
+  password: string,
+  passwordConfirmation: string,
+): Promise<void> {
+  await postJson<{ data: { success: boolean } }>('/api/v1/auth/password-reset-code/confirm', {
+    username, code, password, password_confirmation: passwordConfirmation,
+  })
+}

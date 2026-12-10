@@ -8,7 +8,7 @@ import { AppShell } from './AppShell'
 
 const user = {
   id: 7, display_name: 'Sebastian DC',
-  roles: ['administrador_sistema', 'recursos_humanos'], permissions: ['ot.view', 'attendance.view'],
+  roles: ['administrador_sistema', 'recursos_humanos'], permissions: ['ot.view', 'reports.view', 'attendance.view'],
 }
 
 beforeEach(() => {
@@ -132,7 +132,7 @@ describe('barra superior: nombre del módulo', () => {
 
 describe('celular: menú desde abajo y hoja «Tu perfil»', () => {
   afterEach(() => {
-    document.documentElement.setAttribute('data-theme', 'light')
+    document.documentElement.setAttribute('data-theme', 'claro')
     localStorage.clear()
   })
 
@@ -164,7 +164,7 @@ describe('celular: menú desde abajo y hoja «Tu perfil»', () => {
     expect(within(sheet).getByRole('button', { name: 'Cerrar sesión' })).toBeTruthy()
 
     await userEvent.click(within(sheet).getByRole('button', { name: 'Oscuro' }))
-    expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
+    expect(document.documentElement.getAttribute('data-theme')).toBe('oscuro')
 
     await userEvent.keyboard('{Escape}')
     expect(screen.queryByRole('dialog', { name: 'Tu perfil' })).toBeNull()
@@ -174,7 +174,7 @@ describe('celular: menú desde abajo y hoja «Tu perfil»', () => {
 describe('barra superior: preferencias', () => {
   afterEach(() => {
     document.documentElement.removeAttribute('data-nav')
-    document.documentElement.setAttribute('data-theme', 'light')
+    document.documentElement.setAttribute('data-theme', 'claro')
     localStorage.clear()
   })
 
@@ -190,8 +190,8 @@ describe('barra superior: preferencias', () => {
     await userEvent.click(within(panel).getByRole('radio', { name: /^Al costado/ }))
     expect(document.documentElement.getAttribute('data-nav')).toBe('rail')
     expect(localStorage.getItem('tsm.nav')).toBe('rail')
-    expect(document.querySelector('.appbar__trail')?.textContent).toBe('Personal›Control de asistencia')
-    expect(document.querySelectorAll('.nav-toplevel .nav-toplevel__icon')).toHaveLength(1)
+    expect(document.querySelector('.appbar__trail')?.textContent).toBe('Pasa al ERP›Control de asistencia')
+    expect(document.querySelectorAll('.nav-toplevel .nav-toplevel__icon')).toHaveLength(2)
 
     await userEvent.click(within(panel).getByRole('radio', { name: /^Arriba/ }))
     expect(document.documentElement.hasAttribute('data-nav')).toBe(false)
@@ -206,7 +206,7 @@ describe('barra superior: preferencias', () => {
     render(<MemoryRouter initialEntries={['/dashboard']}><AppShell user={user}><p>Contenido</p></AppShell></MemoryRouter>)
     await userEvent.click(screen.getByRole('button', { name: 'Preferencias' }))
     await userEvent.click(within(screen.getByRole('group', { name: 'Preferencias' })).getByRole('radio', { name: 'Oscuro' }))
-    expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
+    expect(document.documentElement.getAttribute('data-theme')).toBe('oscuro')
     expect(localStorage.getItem('tsm.theme')).toBe('dark')
   })
 
@@ -238,8 +238,8 @@ describe('barra superior: preferencias', () => {
       await userEvent.click(within(panel).getByRole('radio', { name: /^Al costado/ }))
       await userEvent.click(within(panel).getByRole('radio', { name: /^Arriba/ }))
       expect(switches).toEqual([
-        { layout: 'rail', topBar: false, icons: 1 },
-        { layout: 'top', topBar: true, icons: 1 },
+        { layout: 'rail', topBar: false, icons: 2 },
+        { layout: 'top', topBar: true, icons: 2 },
       ])
       expect(screen.getByRole('link', { name: 'Órdenes de trabajo' })).toBeTruthy()
     } finally {

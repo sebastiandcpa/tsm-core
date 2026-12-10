@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es" data-theme="light">
+<html lang="es" data-theme="claro">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -30,13 +30,13 @@
         meta('robots', 'noindex, nofollow, noarchive, nosnippet');
         try {
           var stored = localStorage.getItem('tsm.theme');
-          document.documentElement.setAttribute('data-theme', stored === 'dark' ? 'dark' : 'light');
+          document.documentElement.setAttribute('data-theme', stored === 'dark' ? 'oscuro' : 'claro');
           if (localStorage.getItem('tsm.nav') === 'rail') document.documentElement.setAttribute('data-nav', 'rail');
           if (localStorage.getItem('tsm.motion') === 'off') document.documentElement.setAttribute('data-motion', 'off');
           var textSize = localStorage.getItem('tsm.textSize');
           if (textSize === 'small' || textSize === 'large') document.documentElement.setAttribute('data-text-size', textSize);
         } catch (error) {
-          document.documentElement.setAttribute('data-theme', 'light');
+          document.documentElement.setAttribute('data-theme', 'claro');
         }
       })();
     </script>

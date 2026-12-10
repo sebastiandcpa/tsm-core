@@ -8,7 +8,7 @@
   caret-color: var(--tsm-fg-brand);
   scrollbar-color: var(--tsm-border-strong) transparent;
 }
-[data-theme='dark'] .attendance-page {
+[data-theme='oscuro'] .attendance-page {
   --att-area-start: #4567c6;
   --att-area-end: #304fa5;
 }

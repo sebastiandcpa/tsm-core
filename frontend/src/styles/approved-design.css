@@ -376,9 +376,9 @@ html .matrix-row-action[aria-expanded='true'] { border-color: var(--tsm-border-s
 html .matrix-row-action-menu { border-color: var(--tsm-border-strong); border-radius: var(--tsm-radius-panel); background: var(--tsm-bg-surface); box-shadow: var(--tsm-shadow-popover); }
 html .dashboard-kpi > strong { letter-spacing: -.025em; }
 
-html[data-theme="dark"] .page-subtitle,
-html[data-theme="dark"] .panel-note,
-html[data-theme="dark"] .data-table__sub { font-weight: 500; letter-spacing: .005em; }
+html[data-theme="oscuro"] .page-subtitle,
+html[data-theme="oscuro"] .panel-note,
+html[data-theme="oscuro"] .data-table__sub { font-weight: 500; letter-spacing: .005em; }
 
 @media (max-width: 1120px) {
   html .app-main { max-width: none; }

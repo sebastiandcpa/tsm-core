@@ -1,0 +1,102 @@
+/* TSM Core — generated from tokens.json */
+/* Sistema de diseño TSM Core, común al MES y al ERP.
+   No editar a mano: se cambia en el sistema y se copia igual al MES y al ERP.
+   Letras: Archivo Narrow (700) e Inter (400–600) desde Google Fonts. */
+
+:root, [data-theme="claro"] {
+  --fondo: #eef0f3;
+  --superficie: #ffffff;
+  --superficie-2: #f5f6f8;
+  --borde: #d5d9e0;
+  --borde-fuerte: #7c8494;
+  --tinta: #111318;
+  --tinta-suave: #4a505c;
+  --bloque: #111318;
+  --bloque-texto: #ffffff;
+  --azul-rey: #0047bb;
+  --azul-rey-fuerte: #002f7d;
+  --azul-rey-suave: #e5edfb;
+  --turquesa: #00796b;
+  --turquesa-fuerte: #004f46;
+  --turquesa-suave: #e0f2ef;
+  --acero: #7c8494;
+  --acento: var(--azul-rey);
+  --acento-fuerte: var(--azul-rey-fuerte);
+  --acento-suave: var(--azul-rey-suave);
+  --sobre-color: #ffffff;
+  --conforme: #0f7b4f;
+  --conforme-suave: #e2f4ec;
+  --alerta: #a35400;
+  --alerta-suave: #fff1df;
+  --alto: #c62a1f;
+  --alto-suave: #fde8e6;
+  --foco: var(--acento);
+  --barra: #111318;
+  --barra-texto: #eef0f3;
+  --sombra-dialogo: 0 24px 60px rgba(17,19,24,0.28);
+}
+
+[data-theme="oscuro"] {
+  --fondo: #0c0e12;
+  --superficie: #16191f;
+  --superficie-2: #1d2128;
+  --borde: #2c313b;
+  --borde-fuerte: #6b7383;
+  --tinta: #eef0f3;
+  --tinta-suave: #a9b0bd;
+  --bloque: #eef0f3;
+  --bloque-texto: #111318;
+  --azul-rey: #5b93ff;
+  --azul-rey-fuerte: #8fb5ff;
+  --azul-rey-suave: #14264a;
+  --turquesa: #2fc4b0;
+  --turquesa-fuerte: #6fdccd;
+  --turquesa-suave: #0e2e2a;
+  --acero: #8a93a3;
+  --acento: var(--azul-rey);
+  --acento-fuerte: var(--azul-rey-fuerte);
+  --acento-suave: var(--azul-rey-suave);
+  --sobre-color: #0c0e12;
+  --conforme: #3ddc97;
+  --conforme-suave: #0d2e20;
+  --alerta: #ffb55c;
+  --alerta-suave: #3a2508;
+  --alto: #ff6b5f;
+  --alto-suave: #3a1512;
+  --foco: var(--acento);
+  --barra: #050608;
+  --barra-texto: #eef0f3;
+  --sombra-dialogo: 0 24px 60px rgba(0,0,0,0.6);
+}
+
+:root {
+  --esp-1: 4px;
+  --esp-2: 8px;
+  --esp-3: 12px;
+  --esp-4: 16px;
+  --esp-5: 24px;
+  --esp-6: 32px;
+  --esp-7: 48px;
+  --esp-8: 64px;
+  --radio-0: 0;
+  --radio-circulo: 50%;
+  --dur-rapida: 140ms;
+  --dur-normal: 240ms;
+  --dur-lenta: 600ms;
+  --control-chico: 36px;
+  --control: 44px;
+  --control-grande: 52px;
+  --font-titulo: "Archivo Narrow", "Arial Narrow", system-ui, sans-serif;
+  --font-texto: Inter, "Segoe UI", system-ui, sans-serif;
+}
+
+.titulo-xl { font: 700 64px/60px var(--font-titulo); text-transform: uppercase; }
+.titulo-l { font: 700 40px/40px var(--font-titulo); text-transform: uppercase; }
+.titulo-m { font: 700 26px/28px var(--font-titulo); text-transform: uppercase; }
+.cifra { font: 700 36px/36px var(--font-titulo); text-transform: uppercase; }
+.etiqueta { font: 700 13px/16px var(--font-titulo); letter-spacing: 0.12em; text-transform: uppercase; }
+.cuerpo { font: 400 15px/22px var(--font-texto); }
+.cuerpo-fuerte { font: 600 15px/22px var(--font-texto); }
+.campo { font: 600 13px/18px var(--font-texto); }
+.pequeno { font: 400 13px/18px var(--font-texto); }
+.dato { font: 500 14px/20px var(--font-texto); }

@@ -1,16 +1,22 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type Ref } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type Ref } from 'react'
 import '@fontsource-variable/inter/index.css'
-import '@fontsource-variable/plus-jakarta-sans/index.css'
 import emblem from '../../assets/emblema-104.webp'
 import { ApiClientError } from '../../shared/api/client'
 import { Icon } from '../../shared/ui/Icon'
 import { landingHref } from '../../shared/hosts'
-import { changeRequiredPassword, loginUser, requestPasswordReset, verifyMfaCode } from './api'
+import {
+  changeRequiredPassword,
+  getResetCodeAvailability,
+  loginUser,
+  requestPasswordReset,
+  requestResetCode,
+  resetPasswordWithCode,
+  verifyMfaCode,
+} from './api'
 import { MfaEnrollment, normalizeMfaCode } from './MfaEnrollment'
-import { LoginArtwork } from './LoginArtwork'
 import './login.css'
 
-type LoginMode = 'login' | 'reset' | 'change-password' | 'mfa' | 'mfa-setup'
+type LoginMode = 'login' | 'reset' | 'reset-code' | 'change-password' | 'mfa' | 'mfa-setup'
 
 interface LoginPageProps {
   onLoginSuccess: () => void
@@ -18,10 +24,11 @@ interface LoginPageProps {
 }
 
 type Feedback = { tone: 'error' | 'success' | 'info'; message: string } | null
-type InvalidField = 'username' | 'password' | 'new-password' | 'password-confirmation' | 'reset-username' | 'mfa-code' | null
+type InvalidField = 'username' | 'password' | 'new-password' | 'password-confirmation' | 'reset-username' | 'reset-code' | 'mfa-code' | null
 
 const FEEDBACK_ID = 'login-feedback-message'
-const RESET_FEEDBACK_ID = 'login-reset-feedback-message'
+/** Segundos antes de poder pedir otro código (igual que en el servidor). */
+const RESEND_WAIT_SECONDS = 60
 type LoginLock = { username: string; until: number } | null
 
 function formatCountdown(ms: number) {
@@ -70,7 +77,7 @@ function wait(ms: number) {
   return new Promise<void>((resolve) => { window.setTimeout(resolve, ms) })
 }
 
-function PasswordInput({ id, label, value, onChange, disabled, autoComplete, inputRef, invalid = false, shake = 0 }: {
+function PasswordInput({ id, label, value, onChange, disabled, autoComplete, inputRef, invalid = false, shake = 0, aside }: {
   id: string
   label: string
   value: string
@@ -81,6 +88,8 @@ function PasswordInput({ id, label, value, onChange, disabled, autoComplete, inp
   invalid?: boolean
   /** Cada cambio sacude el campo una vez (intento rechazado). */
   shake?: number
+  /** Enlace a la derecha de la etiqueta (¿Olvidaste tu contraseña?). */
+  aside?: ReactNode
 }) {
   const [visible, setVisible] = useState(false)
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -99,9 +108,9 @@ function PasswordInput({ id, label, value, onChange, disabled, autoComplete, inp
     if (typeof event.getModifierState === 'function') setCapsLock(event.getModifierState('CapsLock'))
   }
   return <div className="login-field">
-    <label htmlFor={id}>{label}</label>
-    <div className="login-input-wrap has-icon" ref={wrapRef}>
-      <FieldIcon kind="lock" />
+    <div className="login-field__head"><label htmlFor={id}>{label}</label>{aside}</div>
+    <div className="login-input-wrap" ref={wrapRef}>
+      <Icon className="login-input-icon" name="access" size={18} />
       <input
         ref={inputRef}
         id={id}
@@ -134,46 +143,27 @@ function PasswordInput({ id, label, value, onChange, disabled, autoComplete, inp
   </div>
 }
 
-const FIELD_ICONS = {
-  user: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5',
-  lock: 'M7 10.5h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2zM8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3',
-} as const
-
-function FieldIcon({ kind }: { kind: keyof typeof FIELD_ICONS }) {
-  return <svg className="login-field__icon" viewBox="0 0 24 24" aria-hidden="true"><path d={FIELD_ICONS[kind]} /></svg>
-}
-
-const HEADINGS: Partial<Record<LoginMode, { title: string; subtitle: string }>> = {
+const HEADINGS: Record<LoginMode, { title: string; subtitle: string }> = {
+  login: { title: 'Ingresar', subtitle: 'Ingresa para ver tus órdenes y el avance de planta.' },
+  reset: { title: 'Recuperar contraseña', subtitle: 'Escribe tu usuario o tu correo.' },
+  'reset-code': { title: 'Revisa tu correo', subtitle: 'Escribe el código que te llegó y elige tu contraseña nueva.' },
   'change-password': { title: 'Crea una nueva contraseña', subtitle: 'Debe tener entre 8 y 128 caracteres' },
   mfa: { title: 'Verificación en dos pasos', subtitle: 'Abre tu aplicación autenticadora' },
   'mfa-setup': { title: 'Activa la verificación en dos pasos', subtitle: 'Protege tu cuenta de administrador' },
 }
 
-const WEEKDAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
-const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
-
-function shiftGreeting(date: Date) {
+/** Saludo según la hora, como pide el sistema de diseño. */
+export function greeting(date = new Date()) {
   const hour = date.getHours()
-  if (hour >= 5 && hour < 12) return 'Buenos días'
-  if (hour >= 12 && hour < 19) return 'Buenas tardes'
-  return 'Buenas noches'
+  return hour >= 5 && hour < 12 ? 'Buenos días' : hour >= 12 && hour < 19 ? 'Buenas tardes' : 'Buenas noches'
 }
 
-function ShiftGreeting() {
-  const [now, setNow] = useState(() => new Date())
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 30_000)
-    return () => window.clearInterval(timer)
-  }, [])
-
-  const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
-  return <>
-    <p className="login-kicker">
-      {WEEKDAYS[now.getDay()]} {now.getDate()} de {MONTHS[now.getMonth()]} · <time dateTime={time}>{time}</time>
-    </p>
-    <h1 id="login-title">{shiftGreeting(now)}</h1>
-  </>
+/** Emblema y sistema, dentro de la tarjeta (propuesta A2 aprobada el 2026-12-10). */
+function Brand() {
+  return <div className="acceso__marca">
+    <img src={emblem} alt="TSM Core" width={60} height={60} />
+    <p className="acceso__fila" aria-hidden="true"><span className="acceso__sistema">MES</span><span className="acceso__rotulo">Producción</span></p>
+  </div>
 }
 
 function SubmitButton({ phase, label, pendingLabel, successLabel, blocked = false }: {
@@ -185,13 +175,13 @@ function SubmitButton({ phase, label, pendingLabel, successLabel, blocked = fals
 }) {
   const text = phase === 'pending' ? pendingLabel : phase === 'success' && successLabel ? successLabel : label
 
-  const arrow = phase === 'idle' || (phase === 'success' && successLabel)
+  const arrow = phase === 'success' && Boolean(successLabel)
   return <button type="submit" className={`login-submit is-${phase}`} disabled={phase !== 'idle' || blocked}>
     {phase === 'success' && successLabel && <span className="login-submit__sheen" aria-hidden="true" />}
     <span className="login-submit__label" key={text}>
       {text}
-      {arrow && <svg className={phase === 'success' ? 'login-submit__enter' : 'login-submit__arrow'} viewBox="0 0 16 16" aria-hidden="true">
-        <path d="M2.5 8h10M8.5 4l4 4-4 4" />
+      {arrow && <svg className="login-submit__enter" viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M3 8.5l3 3 7-7" />
       </svg>}
     </span>
     {phase === 'pending' && <span className="login-submit__bar" aria-hidden="true" />}
@@ -204,6 +194,10 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [passwordConfirmation, setPasswordConfirmation] = useState('')
+  const [resetCode, setResetCode] = useState('')
+  /** null mientras se consulta si el servidor puede enviar el código por correo. */
+  const [codeAvailable, setCodeAvailable] = useState<boolean | null>(null)
+  const [resendIn, setResendIn] = useState(0)
   const [feedback, setFeedback] = useState<Feedback>(
     initialMode === 'change-password'
       ? { tone: 'info', message: 'Por seguridad, reemplaza la contraseña temporal antes de continuar.' }
@@ -221,9 +215,7 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
     setLock(null)
     setFeedback({ tone: 'info', message: 'Ya puedes intentarlo nuevamente.' })
   }, [])
-  const resetInputRef = useRef<HTMLInputElement>(null)
   const passwordInputRef = useRef<HTMLInputElement>(null)
-  const resetDialogRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
     const root = document.documentElement
@@ -236,41 +228,31 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
   }, [])
 
   useEffect(() => {
-    if (mode === 'reset') resetInputRef.current?.focus()
-  }, [mode])
+    if (resendIn <= 0) return undefined
+    const timer = window.setTimeout(() => setResendIn((seconds) => Math.max(0, seconds - 1)), 1000)
+    return () => window.clearTimeout(timer)
+  }, [resendIn])
 
-  useEffect(() => {
-    if (mode !== 'reset') return undefined
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !isLoading) {
-        setMode('login')
-        setFeedback(null)
-      }
-      if (event.key === 'Tab') {
-        const focusable = Array.from(resetDialogRef.current?.querySelectorAll<HTMLElement>(
-          'button:not(:disabled), input:not(:disabled)',
-        ) || [])
-        if (focusable.length === 0) return
-        const first = focusable[0]
-        const last = focusable[focusable.length - 1]
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault()
-          last.focus()
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault()
-          first.focus()
-        }
-      }
-    }
-    window.addEventListener('keydown', closeOnEscape)
-    return () => window.removeEventListener('keydown', closeOnEscape)
-  }, [isLoading, mode])
+  const goTo = useCallback((next: LoginMode, nextFeedback: Feedback = null) => {
+    setMode(next)
+    setFeedback(nextFeedback)
+    setInvalidField(null)
+    setPhase('idle')
+    setIsLoading(false)
+  }, [])
 
   const rejectField = useCallback((field: NonNullable<InvalidField>, message: string) => {
     setInvalidField(field)
     setFeedback({ tone: 'error', message })
     window.setTimeout(() => document.getElementById(field)?.focus(), 0)
   }, [])
+
+  const openReset = () => {
+    goTo('reset')
+    setCodeAvailable(null)
+    void getResetCodeAvailability().then(setCodeAvailable)
+    window.setTimeout(() => document.getElementById('reset-username')?.focus(), 0)
+  }
 
   const handleLogin = async (event: FormEvent) => {
     event.preventDefault()
@@ -369,16 +351,31 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
     }
   }
 
+  /** Con correo configurado envía el código; si no, deja la solicitud al administrador como siempre. */
   const handleResetRequest = async (event: FormEvent) => {
     event.preventDefault()
     if (!username.trim()) {
-      rejectField('reset-username', 'Ingresa tu usuario.')
+      rejectField('reset-username', codeAvailable ? 'Escribe tu usuario o tu correo.' : 'Ingresa tu usuario.')
       return
     }
     setInvalidField(null)
     setFeedback(null)
     setIsLoading(true)
+    setPhase('pending')
     try {
+      if (codeAvailable) {
+        await requestResetCode(username.trim())
+        setResetCode('')
+        setPassword('')
+        setPasswordConfirmation('')
+        setResendIn(RESEND_WAIT_SECONDS)
+        goTo('reset-code', {
+          tone: 'info',
+          message: 'Si la cuenta tiene un correo registrado, ya le llegó un código. Vence en 15 minutos; revisa también la carpeta de spam.',
+        })
+        window.setTimeout(() => document.getElementById('reset-code')?.focus(), 0)
+        return
+      }
       const message = await requestPasswordReset(username)
       setFeedback({ tone: 'success', message })
     } catch (reason) {
@@ -388,7 +385,56 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
           ? reason.message
           : 'No pudimos registrar la solicitud en este momento. Inténtalo nuevamente.',
       })
+    }
+    setPhase('idle')
+    setIsLoading(false)
+  }
+
+  const handleResend = async () => {
+    if (resendIn > 0 || isLoading) return
+    setIsLoading(true)
+    try {
+      await requestResetCode(username.trim())
+      setResendIn(RESEND_WAIT_SECONDS)
+      setFeedback({ tone: 'info', message: 'Te enviamos otro código. Usa el más reciente.' })
+    } catch (reason) {
+      setFeedback({ tone: 'error', message: reason instanceof ApiClientError ? reason.message : 'No pudimos enviar el código.' })
     } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const handleResetWithCode = async (event: FormEvent) => {
+    event.preventDefault()
+    if (resetCode.length !== 6) {
+      rejectField('reset-code', 'Escribe los 6 dígitos del código que te llegó al correo.')
+      return
+    }
+    if (!password || !passwordConfirmation) {
+      rejectField(!password ? 'new-password' : 'password-confirmation', 'Escribe tu contraseña nueva dos veces.')
+      return
+    }
+    if (password !== passwordConfirmation) {
+      rejectField('password-confirmation', 'Las contraseñas no coinciden.')
+      return
+    }
+    setInvalidField(null)
+    setFeedback(null)
+    setIsLoading(true)
+    setPhase('pending')
+    try {
+      await resetPasswordWithCode(username.trim(), resetCode, password, passwordConfirmation)
+      setPassword('')
+      setPasswordConfirmation('')
+      setResetCode('')
+      if (username.includes('@')) setUsername('')
+      goTo('login', { tone: 'success', message: 'Listo, tu contraseña cambió. Ya puedes ingresar con la nueva.' })
+    } catch (reason) {
+      setFeedback({
+        tone: 'error',
+        message: reason instanceof ApiClientError ? reason.message : 'No pudimos cambiar la contraseña en este momento.',
+      })
+      setPhase('idle')
       setIsLoading(false)
     }
   }
@@ -422,198 +468,220 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
     }
   }
 
-  const showLogin = mode === 'login' || mode === 'reset'
+  const backToLogin = <button type="button" className="login-reset-link" onClick={() => goTo('login')} disabled={isLoading}>
+    Volver a ingresar
+  </button>
 
   const feedbackNotice = mode === 'login' && activeLock
     ? <LockNotice lock={activeLock} onExpire={clearLock} />
-    : mode !== 'reset' && feedback && <p id={FEEDBACK_ID} className={`login-notice is-${feedback.tone}`} role={feedback.tone === 'error' ? 'alert' : 'status'}>
+    : feedback && <p id={FEEDBACK_ID} className={`login-notice is-${feedback.tone}`} role={feedback.tone === 'error' ? 'alert' : 'status'}>
       <NoticeIcon tone={feedback.tone} />
       <span className="login-notice__text">{feedback.message}</span>
     </p>
 
-  return <main className="login-page">
-    <section className="login-content" aria-labelledby="login-title" inert={mode === 'reset'}>
-      <header className="login-masthead">
-        <div className="login-masthead__inner">
-          <img src={emblem} alt="TSM Core" className="login-brand__logo" width={52} height={52} />
-          {showLogin && <a className="login-home-link" href={landingHref()}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
-            Volver al inicio
-          </a>}
-        </div>
-      </header>
+  const heading = HEADINGS[mode]
+  const subtitle = mode === 'reset' && codeAvailable === false
+    ? 'Tu solicitud llegará al administrador, que te dará una contraseña temporal.'
+    : mode === 'reset' && codeAvailable
+      ? 'Escribe tu usuario o tu correo. Te enviaremos un código de 6 dígitos al correo registrado.'
+      : heading.subtitle
 
-      <div className="login-shell">
-        <div className="login-scene" aria-hidden="true"><LoginArtwork /></div>
+  const showLinks = mode === 'login' || mode === 'reset' || mode === 'reset-code'
 
-        <div className="login-panel">
-          <div className={`login-card${showLogin ? ' is-sign-in' : ''}`}>
-            <header className="login-header">
-              {showLogin ? <ShiftGreeting /> : <h1 id="login-title">{HEADINGS[mode]?.title}</h1>}
-              <p>{showLogin ? 'Ingresa a tu espacio de trabajo' : HEADINGS[mode]?.subtitle}</p>
-            </header>
-
-            <div className="login-feedback" aria-live="polite" aria-atomic="true">
-              {feedbackNotice}
-            </div>
-
-            {mode === 'mfa' ? <form className="login-form" onSubmit={handleMfaVerify} aria-busy={isLoading} noValidate>
-              <div className="login-field">
-                <label htmlFor="mfa-code">Código de verificación</label>
-                <div className="login-input-wrap">
-                  <input
-                    id="mfa-code"
-                    className="mfa-enroll__code"
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    value={mfaCode}
-                    onChange={(event) => { setMfaCode(normalizeMfaCode(event.target.value)); setInvalidField(null) }}
-                    disabled={isLoading}
-                    autoFocus
-                    aria-invalid={invalidField === 'mfa-code' || undefined}
-                    aria-describedby={invalidField === 'mfa-code' ? FEEDBACK_ID : undefined}
-                    required
-                  />
-                </div>
-              </div>
-              <SubmitButton phase={phase} label="Verificar" pendingLabel="Verificando código" successLabel="Acceso aprobado" />
-              <span className="sr-only" role="status">
-                {phase === 'pending' ? 'Verificando código' : phase === 'success' ? 'Acceso aprobado' : ''}
-              </span>
-              <button
-                type="button"
-                className="login-reset-link"
-                onClick={() => { setMode('login'); setFeedback(null); setMfaCode('') }}
-                disabled={isLoading}
-              >
-                Volver a usuario y contraseña
-              </button>
-            </form> : mode === 'mfa-setup' ? <div className="login-form">
-              <MfaEnrollment onEnabled={onLoginSuccess} fieldClassName="login-field" buttonClassName="login-submit is-idle" />
-            </div> : showLogin ? <form className="login-form" onSubmit={handleLogin} aria-busy={isLoading} noValidate>
-              <div className="login-field">
-                <label htmlFor="username">Usuario</label>
-                <div className="login-input-wrap has-icon">
-                  <FieldIcon kind="user" />
-                  <input
-                    id="username"
-                    type="text"
-                    value={username}
-                    onChange={(event) => { setUsername(event.target.value); setInvalidField(null) }}
-                    disabled={isLoading}
-                    autoFocus={mode === 'login'}
-                    autoComplete="username"
-                    aria-invalid={invalidField === 'username' || undefined}
-                    aria-describedby={invalidField === 'username' ? FEEDBACK_ID : undefined}
-                    required
-                  />
-                </div>
-              </div>
-              <PasswordInput
-                id="password"
-                label="Contraseña"
-                value={password}
-                onChange={(value) => { setPassword(value); setInvalidField(null) }}
-                disabled={isLoading}
-                autoComplete="current-password"
-                inputRef={passwordInputRef}
-                invalid={invalidField === 'password'}
-                shake={rejections}
-              />
-              <SubmitButton phase={phase} label="Ingresar" pendingLabel="Verificando acceso" successLabel="Acceso aprobado" blocked={activeLock !== null} />
-              <span className="sr-only" role="status">
-                {phase === 'pending' ? 'Verificando acceso' : phase === 'success' ? 'Acceso aprobado' : ''}
-              </span>
-              <button
-                type="button"
-                className="login-reset-link"
-                onClick={() => { setFeedback(null); setMode('reset') }}
-                disabled={isLoading}
-              >
-                ¿Olvidaste tu contraseña?
-              </button>
-            </form> : <form className="login-form" onSubmit={handlePasswordChange} aria-busy={isLoading} noValidate>
-              <PasswordInput
-                id="new-password"
-                label="Nueva contraseña"
-                value={password}
-                onChange={(value) => { setPassword(value); setInvalidField(null) }}
-                disabled={isLoading}
-                autoComplete="new-password"
-                invalid={invalidField === 'new-password'}
-              />
-              <PasswordInput
-                id="password-confirmation"
-                label="Confirmar contraseña"
-                value={passwordConfirmation}
-                onChange={(value) => { setPasswordConfirmation(value); setInvalidField(null) }}
-                disabled={isLoading}
-                autoComplete="new-password"
-                invalid={invalidField === 'password-confirmation'}
-              />
-              <SubmitButton phase={phase} label="Guardar y continuar" pendingLabel="Guardando" successLabel="Contraseña actualizada" />
-              <span className="sr-only" role="status">
-                {phase === 'pending' ? 'Guardando contraseña' : phase === 'success' ? 'Contraseña actualizada' : ''}
-              </span>
-            </form>}
-          </div>
-        </div>
-      </div>
-    </section>
-
-    {mode === 'reset' && <div className="login-modal" role="presentation" onMouseDown={(event) => {
-      if (event.target === event.currentTarget && !isLoading) { setMode('login'); setFeedback(null) }
-    }}>
-      <section ref={resetDialogRef} className="login-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="reset-title">
-        <header>
-          <h2 id="reset-title">Solicitar restablecimiento de contraseña</h2>
-          <button
-            type="button"
-            className="login-modal__close"
-            onClick={() => { setMode('login'); setFeedback(null) }}
-            disabled={isLoading}
-            aria-label="Cerrar solicitud"
-          >
-            <Icon name="close" size={18} />
-          </button>
+  return <main className="login-page acceso">
+    <div className="acceso__arriba">
+      {showLinks && <a className="acceso__volver" href={landingHref()}>
+        <Icon name="chevronLeft" size={16} />Volver a la página principal
+      </a>}
+    </div>
+    <div className="acceso__caja">
+      <section className="login-card" aria-labelledby="login-title">
+        <Brand />
+        <header className="login-header">
+          <h1 id="login-title">{mode === 'login' ? greeting() : heading.title}</h1>
+          <p>{subtitle}</p>
         </header>
-        <form onSubmit={handleResetRequest} aria-busy={isLoading} noValidate>
+
+        <div className="login-feedback" aria-live="polite" aria-atomic="true">
+          {feedbackNotice}
+        </div>
+
+        {mode === 'mfa' ? <form className="login-form" onSubmit={handleMfaVerify} aria-busy={isLoading} noValidate>
           <div className="login-field">
-            <label htmlFor="reset-username">Usuario</label>
+            <label htmlFor="mfa-code">Código de verificación</label>
             <div className="login-input-wrap">
               <input
-                ref={resetInputRef}
-                id="reset-username"
+                id="mfa-code"
+                className="login-code"
                 type="text"
-                value={username}
-                onChange={(event) => { setUsername(event.target.value); setInvalidField(null) }}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={mfaCode}
+                onChange={(event) => { setMfaCode(normalizeMfaCode(event.target.value)); setInvalidField(null) }}
                 disabled={isLoading}
-                autoComplete="username"
-                aria-invalid={invalidField === 'reset-username' || undefined}
-                aria-describedby={invalidField === 'reset-username' ? RESET_FEEDBACK_ID : undefined}
+                autoFocus
+                aria-invalid={invalidField === 'mfa-code' || undefined}
+                aria-describedby={invalidField === 'mfa-code' ? FEEDBACK_ID : undefined}
                 required
               />
             </div>
           </div>
-          <div className="login-feedback" aria-live="polite" aria-atomic="true">
-            {feedback && <p id={RESET_FEEDBACK_ID} className={`login-notice is-${feedback.tone}`} role={feedback.tone === 'error' ? 'alert' : 'status'}>
-              {feedback.message}
-            </p>}
+          <SubmitButton phase={phase} label="Verificar" pendingLabel="Verificando código" successLabel="Acceso aprobado" />
+          <span className="sr-only" role="status">
+            {phase === 'pending' ? 'Verificando código' : phase === 'success' ? 'Acceso aprobado' : ''}
+          </span>
+          <button
+            type="button"
+            className="login-reset-link"
+            onClick={() => { setMode('login'); setFeedback(null); setMfaCode('') }}
+            disabled={isLoading}
+          >
+            Volver a usuario y contraseña
+          </button>
+        </form> : mode === 'mfa-setup' ? <div className="login-form">
+          <MfaEnrollment onEnabled={onLoginSuccess} fieldClassName="login-field" buttonClassName="login-submit is-idle" />
+        </div> : mode === 'login' ? <form className="login-form" onSubmit={handleLogin} aria-busy={isLoading} noValidate>
+          <div className="login-field">
+            <label htmlFor="username">Usuario</label>
+            <div className="login-input-wrap">
+              <Icon className="login-input-icon" name="profile" size={18} />
+              <input
+                id="username"
+                type="text"
+                value={username}
+                onChange={(event) => { setUsername(event.target.value); setInvalidField(null) }}
+                disabled={isLoading}
+                autoFocus
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                aria-invalid={invalidField === 'username' || undefined}
+                aria-describedby={invalidField === 'username' ? FEEDBACK_ID : undefined}
+                required
+              />
+            </div>
           </div>
-          <footer>
-            <button
-              type="button"
-              className="login-modal__cancel"
-              onClick={() => { setMode('login'); setFeedback(null) }}
-              disabled={isLoading}
-            >
-              Cancelar
+          <PasswordInput
+            id="password"
+            label="Contraseña"
+            value={password}
+            onChange={(value) => { setPassword(value); setInvalidField(null) }}
+            disabled={isLoading}
+            autoComplete="current-password"
+            inputRef={passwordInputRef}
+            invalid={invalidField === 'password'}
+            shake={rejections}
+            aside={<button type="button" className="login-reset-link login-reset-link--aside" onClick={openReset} disabled={isLoading}>
+              ¿Olvidaste tu contraseña?
+            </button>}
+          />
+          <SubmitButton phase={phase} label="Ingresar" pendingLabel="Verificando acceso" successLabel="Acceso aprobado" blocked={activeLock !== null} />
+          <span className="sr-only" role="status">
+            {phase === 'pending' ? 'Verificando acceso' : phase === 'success' ? 'Acceso aprobado' : ''}
+          </span>
+          <p className="acceso__ayuda">¿No tienes usuario? Pídelo al administrador del sistema.</p>
+        </form> : mode === 'reset' ? <form className="login-form" onSubmit={handleResetRequest} aria-busy={isLoading} noValidate>
+          <div className="login-field">
+            <label htmlFor="reset-username">{codeAvailable ? 'Usuario o correo' : 'Usuario'}</label>
+            <div className="login-input-wrap">
+              <Icon className="login-input-icon" name="profile" size={18} />
+              <input
+                id="reset-username"
+                type="text"
+                value={username}
+                onChange={(event) => { setUsername(event.target.value); setInvalidField(null) }}
+                disabled={isLoading || codeAvailable === null}
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                aria-invalid={invalidField === 'reset-username' || undefined}
+                aria-describedby={invalidField === 'reset-username' ? FEEDBACK_ID : undefined}
+                required
+              />
+            </div>
+          </div>
+          <SubmitButton
+            phase={phase}
+            label={codeAvailable ? 'Enviar código' : 'Enviar solicitud'}
+            pendingLabel={codeAvailable ? 'Enviando código' : 'Registrando'}
+            blocked={codeAvailable === null}
+          />
+          {backToLogin}
+          {codeAvailable && <p className="login-hint">Si no tienes correo registrado, pídele al administrador una contraseña temporal.</p>}
+        </form> : mode === 'reset-code' ? <form className="login-form" onSubmit={handleResetWithCode} aria-busy={isLoading} noValidate>
+          <div className="login-field">
+            <label htmlFor="reset-code">Código de 6 dígitos</label>
+            <div className="login-input-wrap">
+              <input
+                id="reset-code"
+                className="login-code"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={resetCode}
+                onChange={(event) => { setResetCode(normalizeMfaCode(event.target.value)); setInvalidField(null) }}
+                disabled={isLoading}
+                aria-invalid={invalidField === 'reset-code' || undefined}
+                aria-describedby={invalidField === 'reset-code' ? FEEDBACK_ID : undefined}
+                required
+              />
+            </div>
+          </div>
+          <PasswordInput
+            id="new-password"
+            label="Nueva contraseña"
+            value={password}
+            onChange={(value) => { setPassword(value); setInvalidField(null) }}
+            disabled={isLoading}
+            autoComplete="new-password"
+            invalid={invalidField === 'new-password'}
+          />
+          <PasswordInput
+            id="password-confirmation"
+            label="Confirmar contraseña"
+            value={passwordConfirmation}
+            onChange={(value) => { setPasswordConfirmation(value); setInvalidField(null) }}
+            disabled={isLoading}
+            autoComplete="new-password"
+            invalid={invalidField === 'password-confirmation'}
+          />
+          <SubmitButton phase={phase} label="Cambiar contraseña" pendingLabel="Guardando" />
+          <div className="login-links">
+            <button type="button" className="login-reset-link" onClick={handleResend} disabled={isLoading || resendIn > 0}>
+              {resendIn > 0 ? `Reenviar código en ${resendIn} s` : 'Reenviar código'}
             </button>
-            <SubmitButton phase={isLoading ? 'pending' : 'idle'} label="Enviar solicitud" pendingLabel="Registrando" />
-          </footer>
-        </form>
+            {backToLogin}
+          </div>
+        </form> : <form className="login-form" onSubmit={handlePasswordChange} aria-busy={isLoading} noValidate>
+          <PasswordInput
+            id="new-password"
+            label="Nueva contraseña"
+            value={password}
+            onChange={(value) => { setPassword(value); setInvalidField(null) }}
+            disabled={isLoading}
+            autoComplete="new-password"
+            invalid={invalidField === 'new-password'}
+          />
+          <PasswordInput
+            id="password-confirmation"
+            label="Confirmar contraseña"
+            value={passwordConfirmation}
+            onChange={(value) => { setPasswordConfirmation(value); setInvalidField(null) }}
+            disabled={isLoading}
+            autoComplete="new-password"
+            invalid={invalidField === 'password-confirmation'}
+          />
+          <SubmitButton phase={phase} label="Guardar y continuar" pendingLabel="Guardando" successLabel="Contraseña actualizada" />
+          <span className="sr-only" role="status">
+            {phase === 'pending' ? 'Guardando contraseña' : phase === 'success' ? 'Contraseña actualizada' : ''}
+          </span>
+        </form>}
       </section>
-    </div>}
+
+    </div>
+    <footer className="acceso__pie">
+      <span>© {new Date().getFullYear()} Top Solution Metal · TSM Core</span>
+      <span>Technology for Smart Manufacturing</span>
+    </footer>
   </main>
 }

@@ -1,11 +1,11 @@
 import { Link } from 'react-router-dom'
 import { EmptyState } from '../../shared/ui/PageState'
-import { NAV_ITEMS, canAccessModule } from '../layouts/AppSidebar'
+import { ALL_MODULES, canAccessModule } from '../layouts/AppSidebar'
 import { useSession } from '../../shared/session'
 
 export function NotFoundPage() {
   const user = useSession()
-  const fallback = NAV_ITEMS.find((item) => canAccessModule(user, item))
+  const fallback = ALL_MODULES.find((item) => canAccessModule(user, item))
 
   return (
     <div className="surface">

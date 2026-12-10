@@ -3,10 +3,12 @@ import { HeaderConcept, HeaderProposalSelector, readHeaderProposal } from './pre
 import { useHeaderCover } from './preview/ot-header/EditorialHeader'
 import { createRoot } from 'react-dom/client'
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
-import '@fontsource/figtree/latin-400.css'
-import '@fontsource/figtree/latin-500.css'
-import '@fontsource/figtree/latin-600.css'
-import '@fontsource/figtree/latin-700.css'
+import '@fontsource/archivo-narrow/latin-700.css'
+import '@fontsource/inter/latin-400.css'
+import '@fontsource/inter/latin-500.css'
+import '@fontsource/inter/latin-600.css'
+import './styles/tsm-core/tokens.css'
+import './styles/tsm-core/componentes.css'
 import './styles/tokens.css'
 import './styles/global.css'
 import './styles/workspace.css'
@@ -143,7 +145,7 @@ const previewRole = previewParams.get('role') || 'office'
 const previewEmpty = previewParams.get('scenario') === 'empty'
 const previewApp = previewParams.get('mode') === 'app'
 const previewDark = previewParams.get('theme') === 'dark'
-document.documentElement.dataset.theme = previewDark ? 'dark' : 'light'
+document.documentElement.dataset.theme = previewDark ? 'oscuro' : 'claro'
 workspace.capabilities.edit_ot = false
 workspace.capabilities.open_production = false
 scope.permisos = { editar: true, ampliar: true, aclarar: true, confirmar: true }
@@ -251,7 +253,7 @@ function Preview() {
     <main style={{ minHeight: '100vh', padding: '16px', background: 'var(--tsm-bg-canvas)' }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', marginBottom: 16, fontSize: 12 }}>
         <strong>Vista de la app · Datos de ejemplo · Cambios operativos desactivados</strong>
-        <label>Tema <select aria-label="Tema de prueba" value={theme} onChange={(e) => { setTheme(e.target.value); document.documentElement.dataset.theme = e.target.value; const url = new URL(location.href); url.searchParams.set('theme', e.target.value); history.replaceState(null, '', url) }}><option value="light">Claro</option><option value="dark">Oscuro</option></select></label>
+        <label>Tema <select aria-label="Tema de prueba" value={theme} onChange={(e) => { setTheme(e.target.value); document.documentElement.dataset.theme = e.target.value === 'dark' ? 'oscuro' : 'claro'; const url = new URL(location.href); url.searchParams.set('theme', e.target.value); history.replaceState(null, '', url) }}><option value="light">Claro</option><option value="dark">Oscuro</option></select></label>
         <label>Escenario <select aria-label="Escenario de prueba" value={previewEmpty ? 'empty' : 'full'} onChange={(e) => changePreview('scenario', e.target.value)}><option value="full">Con registros</option><option value="empty">Sin registros</option></select></label>
         <label>Rol <select aria-label="Rol de prueba" value={previewRole} onChange={(e) => changePreview('role', e.target.value)}><option value="admin">Administrador (demo)</option><option value="office">Consulta completa</option><option value="plant">Producción Planta</option></select></label>
       </div>

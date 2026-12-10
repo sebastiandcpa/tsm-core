@@ -1,9 +1,11 @@
 import { createRoot } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider, Navigate, Route, Routes } from 'react-router-dom'
-import '@fontsource/figtree/latin-400.css'
-import '@fontsource/figtree/latin-500.css'
-import '@fontsource/figtree/latin-600.css'
-import '@fontsource/figtree/latin-700.css'
+import '@fontsource/archivo-narrow/latin-700.css'
+import '@fontsource/inter/latin-400.css'
+import '@fontsource/inter/latin-500.css'
+import '@fontsource/inter/latin-600.css'
+import './styles/tsm-core/tokens.css'
+import './styles/tsm-core/componentes.css'
 import './styles/tokens.css'
 import './styles/global.css'
 import './styles/workspace.css'
@@ -20,7 +22,7 @@ import { businessDayKey } from './shared/businessTime'
 import { LaborPage } from './features/labor/LaborPage'
 import type { LaborDay, LaborRoster, LaborStructure } from './features/labor/api'
 
-document.documentElement.setAttribute('data-theme', 'light')
+document.documentElement.setAttribute('data-theme', 'claro')
 
 const names = [
   'Vargas Flores, Mateo', 'Rojas Díaz, Lucía', 'Torres Vega, Andrés',

@@ -1,0 +1,146 @@
+/* TSM Core — piezas comunes del MES y del ERP. Va después de tokens.css. */
+
+/* Dirección del emblema en esta app (la máscara de la capa de color). */
+:root { --emblema: url(../../assets/emblema-104.webp); }
+
+/* El sistema en uso: el MES queda en azul rey; el ERP pone data-sistema="erp" en <html>. */
+[data-sistema="erp"] {
+  --acento: var(--turquesa);
+  --acento-fuerte: var(--turquesa-fuerte);
+  --acento-suave: var(--turquesa-suave);
+  --foco: var(--turquesa);
+}
+
+.tsm { font-family: var(--font-texto); color: var(--tinta); font-size: 15px; line-height: 22px; }
+.tsm :focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }
+
+/* Emblema: la imagen y, encima, una capa del color del sistema que solo cambia el tono. */
+.tsm-emblema { position: relative; isolation: isolate; display: inline-block; flex: none; width: 40px; height: 40px; border-radius: var(--radio-circulo); }
+.tsm-emblema img { width: 100%; height: 100%; display: block; }
+.tsm-emblema__tinte {
+  position: absolute; inset: 0; background: var(--acento); mix-blend-mode: hue;
+  -webkit-mask: var(--emblema) center / contain no-repeat; mask: var(--emblema) center / contain no-repeat;
+}
+.tsm-emblema--intenso .tsm-emblema__tinte { mix-blend-mode: color; }
+.tsm-emblema--original .tsm-emblema__tinte { display: none; }
+.tsm-emblema--gris img { filter: grayscale(1) contrast(1.1); }
+.tsm-emblema--gris .tsm-emblema__tinte { display: none; }
+
+/* Marca escrita: TSM CORE + la pieza */
+.tsm-marca { display: inline-flex; align-items: center; gap: var(--esp-3); }
+.tsm-marca__nombre { font: 700 22px/1 var(--font-titulo); letter-spacing: .02em; text-transform: uppercase; }
+.tsm-marca__pieza { padding: 3px 7px; background: var(--acento); color: var(--sobre-color); font: 700 13px/1 var(--font-titulo); letter-spacing: .08em; }
+
+/* Botones: bloques rectos; el principal lleva la flecha en su casilla y se llena de negro al pasar el mouse. */
+.tsm-boton {
+  position: relative; overflow: hidden; display: inline-flex; align-items: stretch; gap: 0;
+  height: var(--control); padding: 0; border: 0; border-radius: var(--radio-0); cursor: pointer;
+  background: var(--acento); color: var(--sobre-color);
+  font: 700 16px/1 var(--font-titulo); letter-spacing: .08em; text-transform: uppercase; text-decoration: none;
+  transition: color var(--dur-normal) ease;
+}
+.tsm-boton::before {
+  content: ""; position: absolute; inset: 0; background: var(--bloque);
+  transform: scaleX(0); transform-origin: left; transition: transform var(--dur-normal) cubic-bezier(.2,.7,.2,1);
+}
+.tsm-boton:hover::before { transform: scaleX(1); }
+.tsm-boton:hover { color: var(--bloque-texto); }
+.tsm-boton > * { position: relative; z-index: 1; }
+.tsm-boton__texto { display: flex; align-items: center; padding: 0 var(--esp-5); }
+.tsm-boton__flecha { display: grid; place-items: center; width: var(--control); background: rgba(0,0,0,.22); }
+.tsm-boton--grande { height: var(--control-grande); font-size: 18px; }
+.tsm-boton--grande .tsm-boton__flecha { width: var(--control-grande); }
+.tsm-boton--ancho { display: flex; width: 100%; justify-content: space-between; }
+.tsm-boton--oscuro { background: var(--bloque); color: var(--bloque-texto); }
+.tsm-boton--oscuro::before { background: var(--acento); }
+.tsm-boton--oscuro:hover { color: var(--sobre-color); }
+.tsm-boton--borde { background: transparent; color: var(--tinta); box-shadow: inset 0 0 0 2px var(--tinta); }
+.tsm-boton--peligro { background: var(--alto); }
+.tsm-boton--chico { height: var(--control-chico); font-size: 14px; }
+.tsm-boton--chico .tsm-boton__texto { padding: 0 var(--esp-3); }
+.tsm-boton:disabled { cursor: not-allowed; background: var(--superficie-2); color: var(--tinta-suave); box-shadow: inset 0 0 0 1px var(--borde); }
+.tsm-boton:disabled::before { display: none; }
+
+.tsm-enlace { color: var(--acento); font-weight: 500; text-underline-offset: 3px; }
+.tsm-enlace:hover { color: var(--acento-fuerte); }
+
+/* Campos: relleno gris claro y una sola raya abajo que toma el color del sistema al escribir. */
+.tsm-campo { display: flex; flex-direction: column; gap: var(--esp-2); }
+.tsm-campo__rotulo { font: 600 13px/18px var(--font-texto); color: var(--tinta); }
+.tsm-campo__control {
+  height: var(--control); box-sizing: border-box; padding: 0 14px; border: 0; border-radius: var(--radio-0);
+  border-bottom: 2px solid var(--borde-fuerte); background: var(--superficie-2); color: var(--tinta);
+  font: 400 15px/22px var(--font-texto); transition: border-color var(--dur-rapida) ease;
+}
+.tsm-campo__control:focus { outline: none; border-bottom-color: var(--acento); background: var(--superficie); box-shadow: inset 0 0 0 1px var(--borde); }
+.tsm-campo__ayuda { font: 400 13px/18px var(--font-texto); color: var(--tinta-suave); }
+.tsm-campo--error .tsm-campo__control { border-bottom-color: var(--alto); }
+.tsm-campo--error .tsm-campo__ayuda { color: var(--alto); font-weight: 500; }
+
+/* Etiquetas de estado: bloques sólidos con palabra en mayúsculas. Nunca solo color: siempre la palabra. */
+.tsm-etiqueta {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: var(--radio-0);
+  font: 700 13px/16px var(--font-titulo); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap;
+  background: var(--superficie-2); color: var(--tinta); box-shadow: inset 0 0 0 1px var(--borde);
+}
+.tsm-etiqueta--proceso { background: var(--acento); color: var(--sobre-color); box-shadow: none; }
+.tsm-etiqueta--terminado { background: var(--bloque); color: var(--bloque-texto); box-shadow: none; }
+.tsm-etiqueta--conforme { background: var(--conforme); color: var(--sobre-color); box-shadow: none; }
+.tsm-etiqueta--atrasado { background: var(--alto); color: var(--sobre-color); box-shadow: none; }
+.tsm-etiqueta--alerta { background: var(--alerta-suave); color: var(--alerta); box-shadow: none; }
+.tsm-etiqueta--mes { background: var(--azul-rey); color: var(--sobre-color); box-shadow: none; }
+.tsm-etiqueta--erp { background: var(--turquesa); color: var(--sobre-color); box-shadow: none; }
+
+/* Barra de avance: se llena de corrido, con un reflejo que la recorre. */
+.tsm-avance { display: flex; align-items: center; gap: var(--esp-4); }
+.tsm-avance__pista { position: relative; flex: 1; height: 10px; background: var(--borde); overflow: hidden; }
+.tsm-avance__llenado { position: absolute; inset: 0 auto 0 0; background: var(--acento); transition: width var(--dur-lenta) cubic-bezier(.2,.7,.2,1); overflow: hidden; }
+.tsm-avance__llenado::after {
+  content: ""; position: absolute; inset: 0; width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent);
+  animation: tsm-reflejo 2.2s ease-in-out infinite;
+}
+.tsm-avance__cifra { min-width: 56px; text-align: right; font: 700 22px/1 var(--font-titulo); color: var(--acento); font-variant-numeric: tabular-nums; }
+.tsm-avance--atrasado .tsm-avance__llenado { background: var(--alto); }
+.tsm-avance--atrasado .tsm-avance__cifra { color: var(--alto); }
+@keyframes tsm-reflejo { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+
+/* Tablas: líneas finas, cabecera en mayúsculas, cifras alineadas a la derecha. */
+.tsm-tabla { width: 100%; border-collapse: collapse; background: var(--superficie); font: 400 14px/20px var(--font-texto); }
+.tsm-tabla th {
+  padding: 10px var(--esp-3); text-align: left; background: var(--superficie-2); color: var(--tinta-suave);
+  font: 700 13px/16px var(--font-titulo); letter-spacing: .1em; text-transform: uppercase; border-bottom: 2px solid var(--tinta);
+}
+.tsm-tabla td { padding: 10px var(--esp-3); border-bottom: 1px solid var(--borde); }
+.tsm-tabla tbody tr:hover { background: var(--superficie-2); }
+.tsm-tabla .tsm-num { text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; }
+.tsm-tabla .tsm-codigo { font-weight: 600; color: var(--acento); }
+
+/* Avisos: un bloque de fondo suave con su casilla de color y el ícono. */
+.tsm-aviso { display: flex; align-items: stretch; background: var(--acento-suave); color: var(--tinta); font: 400 14px/20px var(--font-texto); }
+.tsm-aviso__icono { display: grid; place-items: center; width: 44px; flex: none; background: var(--acento); color: var(--sobre-color); }
+.tsm-aviso__texto { padding: var(--esp-3) var(--esp-4); }
+.tsm-aviso__texto b { display: block; font-weight: 600; }
+.tsm-aviso--conforme { background: var(--conforme-suave); } .tsm-aviso--conforme .tsm-aviso__icono { background: var(--conforme); }
+.tsm-aviso--alerta { background: var(--alerta-suave); } .tsm-aviso--alerta .tsm-aviso__icono { background: var(--alerta); }
+.tsm-aviso--error { background: var(--alto-suave); } .tsm-aviso--error .tsm-aviso__icono { background: var(--alto); }
+
+/* Barra de módulos: oscura en los dos temas, la pieza activa con raya del color del sistema. */
+.tsm-barra { display: flex; align-items: center; gap: var(--esp-5); height: 56px; padding: 0 var(--esp-5); background: var(--barra); color: var(--barra-texto); }
+.tsm-barra .tsm-marca__nombre { color: var(--barra-texto); font-size: 20px; }
+.tsm-barra__menu { display: flex; height: 100%; margin-left: var(--esp-4); }
+.tsm-barra__item {
+  display: flex; align-items: center; padding: 0 var(--esp-4); color: var(--barra-texto); opacity: .72; text-decoration: none;
+  font: 700 14px/1 var(--font-titulo); letter-spacing: .1em; text-transform: uppercase; box-shadow: inset 0 -3px 0 transparent;
+  transition: opacity var(--dur-rapida), box-shadow var(--dur-normal);
+}
+.tsm-barra__item:hover { opacity: 1; }
+.tsm-barra__item--activo { opacity: 1; box-shadow: inset 0 -3px 0 var(--acento); }
+.tsm-barra__usuario { margin-left: auto; display: flex; align-items: center; gap: var(--esp-2); font-size: 14px; }
+.tsm-barra__avatar { display: grid; place-items: center; width: 30px; height: 30px; border-radius: var(--radio-circulo); background: var(--acento); color: var(--sobre-color); font: 700 13px/1 var(--font-titulo); }
+
+/* Tarjeta de cifra para el tablero de inicio. */
+.tsm-cifra { display: flex; flex-direction: column; gap: var(--esp-2); padding: var(--esp-5); background: var(--superficie); border-top: 4px solid var(--acento); }
+.tsm-cifra__rotulo { font: 700 13px/16px var(--font-titulo); letter-spacing: .12em; text-transform: uppercase; color: var(--tinta-suave); }
+.tsm-cifra__valor { font: 700 36px/36px var(--font-titulo); color: var(--tinta); font-variant-numeric: tabular-nums; }
+.tsm-cifra__nota { font-size: 13px; color: var(--tinta-suave); }

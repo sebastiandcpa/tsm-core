@@ -5,7 +5,7 @@ import { ATTENDANCE_VIEW_PERMISSION } from '../../features/attendance/types'
 import { LABOR_VIEW_PERMISSION } from '../../features/labor/api'
 import { HOURS_COMPARISON_PERMISSION } from '../../features/hours-comparison/api'
 import { useCan, useSession } from '../../shared/session'
-import { NAV_ITEMS, canAccessModule } from '../layouts/AppSidebar'
+import { ALL_MODULES, canAccessModule } from '../layouts/AppSidebar'
 
 import { LoadingState } from '../../shared/ui/PageState'
 
@@ -44,7 +44,7 @@ function RequirePermission({ permission, also = [], children }: { permission: st
 
 function HomeRedirect() {
   const user = useSession()
-  const home = NAV_ITEMS.find((item) => canAccessModule(user, item))
+  const home = ALL_MODULES.find((item) => canAccessModule(user, item))
   return <Navigate to={home ? home.to : '/profile'} replace />
 }
 

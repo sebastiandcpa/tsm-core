@@ -14,6 +14,8 @@ export interface NavItem {
   requiredPermissions?: string[]
   matchPrefix?: boolean
   ownedPrefixes?: string[]
+  /** Va en el engranaje de la derecha de la barra superior, no entre los módulos. */
+  utility?: boolean
 }
 
 export interface NavGroup {
@@ -51,117 +53,108 @@ export const TOP_LEVEL_ITEMS: NavItem[] = [
   {
     to: '/planning',
     label: 'Planeamiento',
-    shortLabel: 'Plan',
     description: 'Fechas, prioridades y carga por proceso',
     icon: 'calendar',
     permission: 'planning.view',
   },
+  {
+    to: '/labor',
+    label: 'Tareo de producción',
+    shortLabel: 'Tareo',
+    description: 'Horas del turno por trabajador, OT y proceso',
+    icon: 'timer',
+    permission: 'production.labor.view',
+  },
+  {
+    to: '/labor/photos',
+    label: 'Fotografías de planta',
+    shortLabel: 'Fotografías',
+    description: 'Fotos del día y su distribución a las OT según el tareo',
+    icon: 'image',
+    permission: 'production.labor.view',
+    requiredPermissions: ['photos.view'],
+  },
+  {
+    to: '/reports',
+    label: 'Reportes',
+    description: 'Entregables con el avance documentado de cada OT',
+    icon: 'reports',
+    permission: 'reports.view',
+  },
+  {
+    to: '/settings',
+    label: 'Administración',
+    description: 'Usuarios, roles, módulos y reportes de soporte',
+    icon: 'settings',
+    permission: 'users.manage',
+    utility: true,
+  },
 ]
 
-export const NAV_GROUPS: NavGroup[] = [
+/** Sin grupos: la barra del sistema TSM Core muestra los ocho módulos de planta uno al lado del otro. */
+export const NAV_GROUPS: NavGroup[] = []
+
+/**
+ * Módulos de oficina que pasan al ERP (división del 2026-12-09). Ya no están en la barra del MES, pero sus
+ * pantallas y su backend siguen vivos hasta que el ERP pase la paridad: se entra por su dirección, el marcador
+ * sigue enviando aquí y el soporte los reconoce. No se usan para el menú ni para la búsqueda rápida.
+ */
+export const ERP_PENDING_ITEMS: NavItem[] = [
   {
-    id: 'personal',
-    label: 'Personal',
+    to: '/production-personnel',
+    label: 'Personal de producción',
+    description: 'Altas, puestos, jornales y disponibilidad del equipo',
     icon: 'people',
-    items: [
-      {
-        to: '/production-personnel',
-        label: 'Personal de producción',
-        description: 'Altas, puestos, jornales y disponibilidad del equipo',
-        icon: 'people',
-        permission: 'users.manage',
-      },
-      {
-        to: '/attendance',
-        label: 'Control de asistencia',
-        shortLabel: 'Asistencia',
-        description: 'Quién está en planta, marcaciones y alertas del día',
-        icon: 'clock',
-        permission: 'attendance.view',
-      },
-      {
-        to: '/labor',
-        label: 'Tareo de producción',
-        shortLabel: 'Tareo',
-        description: 'Horas del turno por trabajador, OT y proceso',
-        icon: 'timer',
-        permission: 'production.labor.view',
-      },
-      {
-        to: '/labor/photos',
-        label: 'Fotografías de planta',
-        description: 'Fotos del día y su distribución a las OT según el tareo',
-        icon: 'image',
-        permission: 'production.labor.view',
-        requiredPermissions: ['photos.view'],
-      },
-      {
-        to: '/hours-comparison',
-        label: 'Comparación de horas',
-        description: 'Horas del marcador frente a horas cargadas a OT',
-        icon: 'activity',
-        permission: 'attendance.labor.compare',
-      },
-    ],
+    permission: 'users.manage',
   },
   {
-    id: 'materiales',
-    label: 'Materiales',
+    to: '/attendance',
+    label: 'Control de asistencia',
+    shortLabel: 'Asistencia',
+    description: 'Quién está en planta, marcaciones y alertas del día',
+    icon: 'clock',
+    permission: 'attendance.view',
+  },
+  {
+    to: '/hours-comparison',
+    label: 'Comparación de horas',
+    description: 'Horas del marcador frente a horas cargadas a OT',
+    icon: 'activity',
+    permission: 'attendance.labor.compare',
+  },
+  {
+    to: '/warehouse',
+    label: 'Almacén',
+    description: 'Lo solicitado, lo entregado y lo pendiente por OT',
     icon: 'warehouse',
-    items: [
-      {
-        to: '/warehouse',
-        label: 'Almacén',
-        description: 'Lo solicitado, lo entregado y lo pendiente por OT',
-        icon: 'warehouse',
-        permission: 'warehouse.view',
-        matchPrefix: true,
-      },
-      {
-        to: '/requirements',
-        label: 'Requerimientos',
-        description: 'Compras y servicios pendientes por OT, con su estado',
-        icon: 'purchase',
-        permission: 'requirements.view',
-        matchPrefix: true,
-      },
-    ],
+    permission: 'warehouse.view',
+    matchPrefix: true,
   },
   {
-    id: 'gestion',
-    label: 'Gestión',
-    icon: 'settings',
-    items: [
-      {
-        to: '/reports',
-        label: 'Reportes',
-        description: 'Entregables con el avance documentado de cada OT',
-        icon: 'reports',
-        permission: 'reports.view',
-      },
-      {
-        to: '/settings',
-        label: 'Administración',
-        description: 'Usuarios, roles, módulos y reportes de soporte',
-        icon: 'settings',
-        permission: 'users.manage',
-      },
-    ],
+    to: '/requirements',
+    label: 'Requerimientos',
+    description: 'Compras y servicios pendientes por OT, con su estado',
+    icon: 'purchase',
+    permission: 'requirements.view',
+    matchPrefix: true,
   },
 ]
 
 export const NAV_ITEMS: NavItem[] = [...TOP_LEVEL_ITEMS, ...NAV_GROUPS.flatMap((group) => group.items)]
+
+/** Todo lo que el MES todavía sirve: primero lo de la barra, después lo que pasa al ERP. */
+export const ALL_MODULES: NavItem[] = [...NAV_ITEMS, ...ERP_PENDING_ITEMS]
 
 export function canAccessModule(user: CurrentUser | null, item: NavItem): boolean {
   return hasCapability(user, item.permission) && (item.requiredPermissions || []).every((permission) => hasCapability(user, permission))
 }
 
 export function moduleDescription(to: string): string {
-  return NAV_ITEMS.find((item) => item.to === to)?.description ?? ''
+  return ALL_MODULES.find((item) => item.to === to)?.description ?? ''
 }
 
 export function isModuleRoot(pathname: string): boolean {
-  return pathname === '/profile' || NAV_ITEMS.some((item) => item.to === pathname)
+  return pathname === '/profile' || ALL_MODULES.some((item) => item.to === pathname)
 }
 
 export function visibleTopLevel(user: CurrentUser | null): NavItem[] {
@@ -184,6 +177,8 @@ export function navTrail(pathname: string): { area: string; module: string; to: 
     const item = group.items.find((candidate) => owns(candidate, pathname))
     if (item) return { area: group.label, module: item.label, to: item.to }
   }
+  const pending = ERP_PENDING_ITEMS.find((item) => owns(item, pathname))
+  if (pending) return { area: 'Pasa al ERP', module: pending.label, to: pending.to }
   return null
 }
 
@@ -241,7 +236,7 @@ export function AppMenu({ user, onNavigate, railIcons = false, topBar = false }:
 
   return (
     <div className={`nav-groups${topBar ? ' nav-groups--preview' : ''}`} ref={menuRef}>
-      {topLevel.map((item) => (
+      {topLevel.filter((item) => !(topBar && item.utility)).map((item) => (
         <NavLink
           key={item.to}
           to={item.to}

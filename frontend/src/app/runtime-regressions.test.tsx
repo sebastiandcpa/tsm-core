@@ -53,10 +53,10 @@ describe('capability union regression', () => {
     expect(hasCapability(admin, 'ot.edit')).toBe(true)
     expect(hasCapability(admin, 'production.personnel.rate.manage')).toBe(true)
     expect(hasCapability(admin, 'production.labor_cost.view')).toBe(false)
-    expect(adminMenu).toContain('Personal de producción')
+    // Personal de producción pasa al ERP: ya no está en la barra del MES.
+    expect(adminMenu).not.toContain('Personal de producción')
     expect(adminMenu).toContain('Administración')
-    expect(adminMenu).toContain('Personal')
-    expect(adminMenu).toContain('Gestión')
+    expect(adminMenu).not.toContain('nav-group__trigger')
     expect(adminMenu).not.toContain('Materiales')
     expect(adminMenu).not.toContain('href="/production"')
     expect(packingRail(admin)).not.toContain('Gestionar')
@@ -84,7 +84,7 @@ describe('capability union regression', () => {
     const menu = menuText(combined)
     expect(hasCapability(combined, 'ot.create')).toBe(true)
     expect(hasCapability(combined, 'ot.edit')).toBe(true)
-    expect(menu).toContain('Personal de producción')
+    expect(menu).not.toContain('Personal de producción')
     expect(menu).toContain('Administración')
     expect(menu).toContain('href="/production"')
     expect(packingRail(combined)).toContain('Gestionar')
@@ -176,7 +176,7 @@ describe('production route ribbon honesty', () => {
 })
 
 describe('AppShell brand header', () => {
-  it('renders the shared mark and a single wordmark', () => {
+  it('renders the emblem with the MES block and its label', () => {
     const admin = user(['administrador_sistema'], adminPermissions)
     const { container } = render(
       <MemoryRouter initialEntries={['/dashboard']}>
@@ -189,14 +189,17 @@ describe('AppShell brand header', () => {
     expect(brand?.tagName).toBe('A')
     expect(brand?.getAttribute('href')).toBe('/dashboard')
     expect(brand?.getAttribute('aria-label')).toBe('TSM Core · Ir a Dashboard')
-    expect(brand?.textContent).toBe('')
+    // Pedido del 2026-12-10: emblema, bloque «MES» y debajo «Producción»; sin «TSM CORE» escrito.
+    expect(brand?.textContent).toBe('MESProducción')
+    expect(brand?.querySelector('.tsm-marca__nombre')).toBeNull()
 
-    const logos = container.querySelectorAll('img.appbar__logo')
+    const logos = container.querySelectorAll('.appbar__brand .tsm-emblema img')
     expect(logos).toHaveLength(1)
 
     const logo = logos[0] as HTMLImageElement
-    expect(logo.getAttribute('src')).toContain('tsm-core-logo-light')
+    expect(logo.getAttribute('src')).toContain('emblema-104')
     expect(logo.getAttribute('alt')).toBe('')
+    expect(container.querySelector('.appbar__brand .tsm-emblema__tinte')).not.toBeNull()
     expect(container.querySelector('.appbar__wordmark')).toBeNull()
     expect(container.querySelector('.appbar__brand-desc')).toBeNull()
   })

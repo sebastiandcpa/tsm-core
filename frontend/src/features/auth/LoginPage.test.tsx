@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { LoginPage } from './LoginPage'
+import { LoginPage, greeting } from './LoginPage'
 
 
 function jsonResponse(status: number, body: unknown) {
@@ -23,43 +23,26 @@ afterEach(() => {
 describe('LoginPage', () => {
   it('ofrece volver a la landing, pero no en el cambio obligatorio de contraseña', () => {
     render(<LoginPage onLoginSuccess={vi.fn()} />)
-    expect(screen.getByRole('link', { name: 'Volver al inicio' }).getAttribute('href')).toBe('https://tsmcore.com/')
+    expect(screen.getByRole('link', { name: 'Volver a la página principal' }).getAttribute('href')).toBe('https://tsmcore.com/')
     cleanup()
     render(<LoginPage onLoginSuccess={vi.fn()} initialMode="change-password" />)
-    expect(screen.queryByRole('link', { name: 'Volver al inicio' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Volver a la página principal' })).toBeNull()
   })
 
-  it('shows only the emblem as the brand on the login screen', () => {
-    render(<LoginPage onLoginSuccess={vi.fn()} />)
+  it('saluda según la hora y muestra el emblema con el bloque MES, sin ir al ERP', () => {
+    const { container } = render(<LoginPage onLoginSuccess={vi.fn()} />)
 
-    expect(screen.getByRole('heading', { name: /^Buen(os días|as tardes|as noches)$/ })).toBeTruthy()
-    const emblem = screen.getByRole('img', { name: 'TSM Core' })
-    expect(emblem.getAttribute('src')).toContain('emblema-104.webp')
-    expect(screen.queryByText('TSM Core')).toBeNull()
-    expect(screen.queryByText('Manufacturing Execution System')).toBeNull()
-    expect(screen.queryByText(/© .*TSM Core/)).toBeNull()
+    expect(screen.getByRole('heading', { name: greeting() })).toBeTruthy()
+    expect(container.querySelector('.acceso__fila')?.textContent).toBe('MESProducción')
+    expect(screen.getByRole('img', { name: 'TSM Core' }).getAttribute('src')).toContain('emblema-104.webp')
+    expect(screen.queryByRole('link', { name: 'erp.tsmcore.com' })).toBeNull()
+    expect(container.querySelector('.login-art, .login-scene')).toBeNull()
   })
 
-  it('greets by the local hour with the date of today', () => {
-    vi.useFakeTimers({ toFake: ['Date'] })
-    try {
-      vi.setSystemTime(new Date(2026, 9, 2, 9, 25))
-      render(<LoginPage onLoginSuccess={vi.fn()} />)
-      expect(screen.getByRole('heading', { name: 'Buenos días' })).toBeTruthy()
-      expect(screen.getByText(/Viernes 2 de octubre ·/).textContent).toBe('Viernes 2 de octubre · 09:25')
-      cleanup()
-
-      vi.setSystemTime(new Date(2026, 9, 2, 15, 0))
-      render(<LoginPage onLoginSuccess={vi.fn()} />)
-      expect(screen.getByRole('heading', { name: 'Buenas tardes' })).toBeTruthy()
-      cleanup()
-
-      vi.setSystemTime(new Date(2026, 9, 3, 2, 10))
-      render(<LoginPage onLoginSuccess={vi.fn()} />)
-      expect(screen.getByRole('heading', { name: 'Buenas noches' })).toBeTruthy()
-    } finally {
-      vi.useRealTimers()
-    }
+  it('elige el saludo por la hora', () => {
+    expect(greeting(new Date(2026, 11, 10, 8))).toBe('Buenos días')
+    expect(greeting(new Date(2026, 11, 10, 15))).toBe('Buenas tardes')
+    expect(greeting(new Date(2026, 11, 10, 22))).toBe('Buenas noches')
   })
 
   it('provides labeled username and password fields with autocomplete', () => {
@@ -184,29 +167,72 @@ describe('LoginPage', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  it('opens an accessible forgot-password dialog', async () => {
+  it('sin correo configurado deja la solicitud al administrador', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(200, { data: { available: false } }))
+      .mockResolvedValueOnce(jsonResponse(202, { data: { message: 'Si la cuenta existe, se registró una solicitud de restablecimiento.' } }))
+    vi.stubGlobal('fetch', fetchMock)
     const user = userEvent.setup()
     render(<LoginPage onLoginSuccess={vi.fn()} />)
     await user.click(screen.getByRole('button', { name: '¿Olvidaste tu contraseña?' }))
 
-    const dialog = screen.getByRole('dialog', { name: 'Solicitar restablecimiento de contraseña' })
-    expect(within(dialog).getByLabelText('Usuario')).toBe(document.activeElement)
-    expect(within(dialog).getByRole('button', { name: 'Cerrar solicitud' })).toBeTruthy()
-    expect(within(dialog).queryByText(/administrador del sistema/i)).toBeNull()
+    expect(await screen.findByText(/llegará al administrador/)).toBeTruthy()
+    await user.type(screen.getByLabelText('Usuario'), 'cualquier-cuenta')
+    await user.click(screen.getByRole('button', { name: 'Enviar solicitud' }))
+
+    expect(await screen.findByText(/Si la cuenta existe/)).toBeTruthy()
+    expect(fetchMock.mock.calls[1][0]).toContain('/api/v1/auth/password-reset-requests')
   })
 
-  it('shows the generic reset confirmation', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(202, {
-      data: { message: 'Si la cuenta existe, se registró una solicitud de restablecimiento.' },
-    })))
+  it('con correo configurado envía un código y con él cambia la contraseña', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(200, { data: { available: true } }))
+      .mockResolvedValueOnce(jsonResponse(202, { data: { message: 'Si la cuenta tiene un correo registrado, le enviamos un código.' } }))
+      .mockResolvedValueOnce(jsonResponse(200, { data: { success: true } }))
+    vi.stubGlobal('fetch', fetchMock)
     const user = userEvent.setup()
     render(<LoginPage onLoginSuccess={vi.fn()} />)
     await user.click(screen.getByRole('button', { name: '¿Olvidaste tu contraseña?' }))
-    const dialog = screen.getByRole('dialog')
-    await user.type(within(dialog).getByLabelText('Usuario'), 'cualquier-cuenta')
-    await user.click(within(dialog).getByRole('button', { name: 'Enviar solicitud' }))
 
-    expect((await within(dialog).findByRole('status')).textContent).toContain('Si la cuenta existe')
+    const identifier = await screen.findByLabelText('Usuario o correo')
+    await waitFor(() => expect((identifier as HTMLInputElement).disabled).toBe(false))
+    await user.type(identifier, 'ana@ejemplo.pe')
+    await user.click(screen.getByRole('button', { name: 'Enviar código' }))
+
+    expect(await screen.findByRole('heading', { name: 'Revisa tu correo' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Reenviar código en/ })).toHaveProperty('disabled', true)
+    await user.type(screen.getByLabelText('Código de 6 dígitos'), '12 34 56')
+    await user.type(screen.getByLabelText('Nueva contraseña'), 'otra-clave-2027')
+    await user.type(screen.getByLabelText('Confirmar contraseña'), 'otra-clave-2027')
+    await user.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
+
+    expect(await screen.findByText('Listo, tu contraseña cambió. Ya puedes ingresar con la nueva.')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: greeting() })).toBeTruthy()
+    expect(fetchMock.mock.calls[2][0]).toContain('/api/v1/auth/password-reset-code/confirm')
+    expect(JSON.parse(fetchMock.mock.calls[2][1].body)).toEqual({
+      username: 'ana@ejemplo.pe', code: '123456', password: 'otra-clave-2027', password_confirmation: 'otra-clave-2027',
+    })
+  })
+
+  it('no envía el código si las contraseñas no coinciden', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(200, { data: { available: true } }))
+      .mockResolvedValueOnce(jsonResponse(202, { data: { message: 'ok' } }))
+    vi.stubGlobal('fetch', fetchMock)
+    const user = userEvent.setup()
+    render(<LoginPage onLoginSuccess={vi.fn()} />)
+    await user.click(screen.getByRole('button', { name: '¿Olvidaste tu contraseña?' }))
+    const identifier = await screen.findByLabelText('Usuario o correo')
+    await waitFor(() => expect((identifier as HTMLInputElement).disabled).toBe(false))
+    await user.type(identifier, 'ana')
+    await user.click(screen.getByRole('button', { name: 'Enviar código' }))
+    await user.type(await screen.findByLabelText('Código de 6 dígitos'), '123456')
+    await user.type(screen.getByLabelText('Nueva contraseña'), 'otra-clave-2027')
+    await user.type(screen.getByLabelText('Confirmar contraseña'), 'otra-clave-2028')
+    await user.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
+
+    expect((await screen.findByRole('alert')).textContent).toContain('no coinciden')
+    expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
   it('exposes the password eye to keyboard and updates its accessible name', async () => {
@@ -232,12 +258,6 @@ describe('LoginPage', () => {
     await user.type(screen.getByLabelText('Contraseña'), 'wrong{Enter}')
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
-  })
-
-  it('keeps the plant illustration decorative and without motion controls', () => {
-    const { container } = render(<LoginPage onLoginSuccess={vi.fn()} />)
-    expect(container.querySelector('.login-art')?.getAttribute('aria-hidden')).toBe('true')
-    expect(screen.queryByRole('button', { name: /Animar|Pausar/ })).toBeNull()
   })
 
   it('renders the forced password change state', () => {
@@ -307,7 +327,7 @@ describe('LoginPage', () => {
     render(<LoginPage onLoginSuccess={onLoginSuccess} initialMode="mfa-setup" />)
 
     expect(screen.getByRole('heading', { name: 'Activa la verificación en dos pasos' })).toBeTruthy()
-    expect(screen.queryByRole('link', { name: 'Volver al inicio' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Volver a la página principal' })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Generar clave' }))
     expect((await screen.findByLabelText('Clave del segundo factor')).textContent).toBe('JBSW Y3DP EHPK 3PXP JBSW Y3DP EHPK 3PXP')
     expect(screen.getByRole('link', { name: 'ábrela desde este teléfono' }).getAttribute('href')).toContain('otpauth://totp/')

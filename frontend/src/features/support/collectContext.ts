@@ -1,4 +1,4 @@
-import { NAV_ITEMS, visibleGroups, visibleTopLevel } from '../../app/layouts/AppSidebar'
+import { ALL_MODULES, ERP_PENDING_ITEMS, canAccessModule, visibleGroups, visibleTopLevel } from '../../app/layouts/AppSidebar'
 import { appBuild, lastUiErrorDiagnostic, recentRequests, stripQuery } from '../../shared/diagnostics'
 import type { ReportedError } from '../../shared/support/context'
 import { getTheme } from '../../shared/theme'
@@ -8,13 +8,17 @@ import type { SupportContextPayload } from './types'
 const PROFILE_MODULE = 'Mi perfil'
 
 export function reportableModules(user: CurrentUser): string[] {
-  const items = [...visibleTopLevel(user), ...visibleGroups(user).flatMap((group) => group.items)]
+  const items = [
+    ...visibleTopLevel(user),
+    ...visibleGroups(user).flatMap((group) => group.items),
+    ...ERP_PENDING_ITEMS.filter((item) => canAccessModule(user, item)),
+  ]
   return [...items.map((item) => item.label), PROFILE_MODULE]
 }
 
 export function moduleForPath(pathname: string): string | null {
   if (pathname === '/profile' || pathname.startsWith('/profile/')) return PROFILE_MODULE
-  const owner = NAV_ITEMS.find((item) => (
+  const owner = ALL_MODULES.find((item) => (
     pathname === item.to
     || pathname.startsWith(`${item.to}/`)
     || (item.ownedPrefixes || []).some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))

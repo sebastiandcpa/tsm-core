@@ -58,7 +58,7 @@ describe('ProfilePage', () => {
     expect(container.querySelector('.profile-sidebar')?.textContent).not.toContain(PROFILE.nombre)
     await waitFor(() => expect(container.querySelector('.profile-stats')?.textContent).toContain('Respuestas recibidas'))
     const facts = container.querySelectorAll('.profile-stats dd')
-    expect(facts[0].textContent).toContain('13')
+    expect(facts[0].textContent).toContain('8')
     expect(facts[1].textContent).toContain('2')
     expect(facts[2].textContent).toContain('1')
     expect(facts[3].textContent).toContain('1')
@@ -163,8 +163,8 @@ describe('ProfilePage', () => {
     expect(within(map).getByRole('link', { name: /^Órdenes de trabajo/ })).toBeTruthy()
     expect(within(map).getByRole('link', { name: /^Tareo de producción/ })).toBeTruthy()
     expect(within(map).queryByRole('link', { name: /^Fotografías de planta/ })).toBeNull()
-    expect(within(map).getAllByText('Sin acceso con tu rol')).toHaveLength(11)
-    expect(container.querySelectorAll('.profile-module')).toHaveLength(13)
+    expect(within(map).getAllByText('Sin acceso con tu rol')).toHaveLength(6)
+    expect(container.querySelectorAll('.profile-module')).toHaveLength(8)
   })
 
   it('?section=support usa la misma lista de reportes que el resumen', async () => {

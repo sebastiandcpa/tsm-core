@@ -23,7 +23,7 @@ html body .attendance-page {
   --att-row-hover: color-mix(in srgb, var(--tsm-brand-solid) 4%, var(--tsm-bg-surface));
   gap: 14px;
 }
-html[data-theme='dark'] body .attendance-page {
+html[data-theme='oscuro'] body .attendance-page {
   --att-in: #3ccf93;
   --att-out: #9aa8b8;
   --att-none: #f0a43c;

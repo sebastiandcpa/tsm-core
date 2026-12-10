@@ -2,10 +2,12 @@ import { createRoot } from 'react-dom/client'
 import { useState } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { Icon } from './shared/ui/Icon'
-import '@fontsource/figtree/latin-400.css'
-import '@fontsource/figtree/latin-500.css'
-import '@fontsource/figtree/latin-600.css'
-import '@fontsource/figtree/latin-700.css'
+import '@fontsource/archivo-narrow/latin-700.css'
+import '@fontsource/inter/latin-400.css'
+import '@fontsource/inter/latin-500.css'
+import '@fontsource/inter/latin-600.css'
+import './styles/tsm-core/tokens.css'
+import './styles/tsm-core/componentes.css'
 import './styles/tokens.css'
 import './styles/global.css'
 import './styles/workspace.css'
@@ -29,7 +31,7 @@ document.documentElement.dataset.attendancePreview = 'true'
 const previewParams = new URLSearchParams(location.search)
 const withShell = previewParams.get('shell') === '1'
 if (withShell && previewParams.get('nav') === 'rail') document.documentElement.setAttribute('data-nav', 'rail')
-document.documentElement.dataset.theme = previewParams.get('preview_theme') === 'dark' ? 'dark' : 'light'
+document.documentElement.dataset.theme = previewParams.get('preview_theme') === 'dark' ? 'oscuro' : 'claro'
 const exampleFrom = previewParams.get('example_from')
 const exampleTo = previewParams.get('example_to')
 try {
@@ -232,7 +234,7 @@ function LocalAttendancePreview() {
     <div style={{ minHeight: '100vh', padding: 'clamp(12px, 2.5vw, 36px)', background: 'var(--tsm-bg-canvas)' }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, marginBottom: 24 }}>
         <p style={{ margin: 0, flex: 1, color: 'var(--tsm-fg-subtle)', fontSize: 12 }}>Demostración · Datos ficticios · Los cambios están desactivados</p>
-        <button type="button" className="button button--secondary" onClick={() => { const next = !dark; setDark(next); document.documentElement.dataset.theme = next ? 'dark' : 'light' }}><Icon name={dark ? 'themeLight' : 'themeDark'} size={16} />{dark ? 'Tema claro' : 'Tema oscuro'}</button>
+        <button type="button" className="button button--secondary" onClick={() => { const next = !dark; setDark(next); document.documentElement.dataset.theme = next ? 'oscuro' : 'claro' }}><Icon name={dark ? 'themeLight' : 'themeDark'} size={16} />{dark ? 'Tema claro' : 'Tema oscuro'}</button>
       </div>
       <AttendancePage />
     </div>

@@ -3,7 +3,7 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it } from 'vitest'
-import { AppMenu, NAV_GROUPS, NAV_ITEMS, TOP_LEVEL_ITEMS, moduleDescription, visibleGroups, visibleTopLevel } from './AppSidebar'
+import { ALL_MODULES, AppMenu, ERP_PENDING_ITEMS, NAV_GROUPS, NAV_ITEMS, TOP_LEVEL_ITEMS, canAccessModule, moduleDescription, navTrail, visibleGroups, visibleTopLevel } from './AppSidebar'
 import type { CurrentUser } from '../../shared/types'
 
 const VER = {
@@ -74,9 +74,9 @@ afterEach(cleanup)
 
 
 describe('Estructura del menú', () => {
-  it('expone Dashboard, Órdenes de trabajo, Producción y Planeamiento como enlaces directos', () => {
+  it('expone los ocho módulos de planta como enlaces directos, uno al lado del otro', () => {
     expect(TOP_LEVEL_ITEMS.map((item) => item.label)).toEqual([
-      'Dashboard', 'Órdenes de trabajo', 'Producción', 'Planeamiento',
+      'Dashboard', 'Órdenes de trabajo', 'Producción', 'Planeamiento', 'Tareo de producción', 'Fotografías de planta', 'Reportes', 'Administración',
     ])
   })
 
@@ -84,18 +84,24 @@ describe('Estructura del menú', () => {
     const { container } = renderMenu('administrador_sistema')
     expect(TOP_LEVEL_ITEMS.find((item) => item.label === 'Producción')?.icon).toBe('production')
     expect(container.querySelectorAll('.nav-toplevel svg')).toHaveLength(0)
-    expect(container.querySelectorAll('.nav-group__trigger svg')).toHaveLength(3)
-    expect(container.querySelectorAll('.nav-group__trigger .nav-group__chevron')).toHaveLength(3)
+    expect(container.querySelectorAll('.nav-group__trigger')).toHaveLength(0)
   })
 
-  it('separa gente de material en vez de una sola gaveta', () => {
-    expect(NAV_GROUPS.map((group) => group.label))
-      .toEqual(['Personal', 'Materiales', 'Gestión'])
-    expect(NAV_GROUPS.map((group) => group.items.map((item) => item.label))).toEqual([
-      ['Personal de producción', 'Control de asistencia', 'Tareo de producción', 'Fotografías de planta', 'Comparación de horas'],
-      ['Almacén', 'Requerimientos'],
-      ['Reportes', 'Administración'],
+  it('no tiene grupos desplegables', () => {
+    expect(NAV_GROUPS).toEqual([])
+  })
+
+  it('saca de la barra los módulos que pasan al ERP, pero el MES los sigue sirviendo', () => {
+    const pending = ERP_PENDING_ITEMS.map((item) => item.label)
+    expect(pending).toEqual([
+      'Personal de producción', 'Control de asistencia', 'Comparación de horas', 'Almacén', 'Requerimientos',
     ])
+    const menu = NAV_ITEMS.map((item) => item.label)
+    for (const label of pending) expect(menu).not.toContain(label)
+    expect(ALL_MODULES.map((item) => item.label)).toEqual([...menu, ...pending])
+    expect(navTrail('/attendance')).toEqual({ area: 'Pasa al ERP', module: 'Control de asistencia', to: '/attendance' })
+    expect(navTrail('/warehouse/requests/7')?.module).toBe('Almacén')
+    expect(moduleDescription('/requirements')).toBe('Compras y servicios pendientes por OT, con su estado')
   })
 
   it('cada módulo declara el permiso que lo hace visible', () => {
@@ -114,13 +120,11 @@ describe('Estructura del menú', () => {
 
 
 describe('Visibilidad por rol', () => {
-  it('Administrador del sistema ve los cuatro enlaces directos y los tres grupos', () => {
+  it('Administrador del sistema ve los ocho módulos', () => {
     expect(topLevelOf('administrador_sistema')).toEqual([
-      'Dashboard', 'Órdenes de trabajo', 'Producción', 'Planeamiento',
+      'Dashboard', 'Órdenes de trabajo', 'Producción', 'Planeamiento', 'Tareo de producción', 'Fotografías de planta', 'Reportes', 'Administración',
     ])
-    expect(groupsOf('administrador_sistema'))
-      .toEqual(['Personal', 'Materiales', 'Gestión'])
-    expect(modulesOf('administrador_sistema')).toHaveLength(9)
+    expect(groupsOf('administrador_sistema')).toEqual([])
   })
 
   it('no ofrece Producción por OT como módulo propio del menú', () => {
@@ -128,31 +132,28 @@ describe('Visibilidad por rol', () => {
     expect(modulesOf('administrador_sistema').filter((label) => /^Producción/.test(label))).toEqual([])
   })
 
-  it('Comercial ve Reportes en Gestión, sin Tareo de producción', () => {
-    expect(topLevelOf('comercial')).toEqual(['Dashboard', 'Órdenes de trabajo'])
-    expect(groupsOf('comercial')).toEqual(['Gestión'])
-    expect(modulesOf('comercial')).toEqual(['Reportes'])
+  it('Comercial ve Reportes, sin Tareo de producción', () => {
+    expect(topLevelOf('comercial')).toEqual(['Dashboard', 'Órdenes de trabajo', 'Reportes'])
+    expect(groupsOf('comercial')).toEqual([])
   })
 
-  it('la comparación de horas es, por ahora, sólo del administrador del sistema', () => {
-    expect(modulesOf('administrador_sistema')).toContain('Comparación de horas')
-    expect(modulesOf('gerencia')).toEqual(['Control de asistencia', 'Tareo de producción', 'Fotografías de planta'])
-    expect(modulesOf('recursos_humanos')).not.toContain('Comparación de horas')
-    expect(modulesOf('comercial')).not.toContain('Comparación de horas')
+  it('Gerencia ve Tareo y Fotografías como enlaces directos', () => {
+    expect(topLevelOf('gerencia')).toContain('Tareo de producción')
+    expect(topLevelOf('gerencia')).toContain('Fotografías de planta')
+    expect(modulesOf('gerencia')).toEqual([])
   })
 
-  it('Logística ve Requerimientos en Materiales, sin Almacén ni Reportes', () => {
+  it('Logística se queda con OT en la barra; Requerimientos ya no está en el menú', () => {
     expect(topLevelOf('logistica')).toEqual(['Dashboard', 'Órdenes de trabajo'])
-    expect(groupsOf('logistica')).toEqual(['Materiales'])
-    expect(modulesOf('logistica')).toEqual(['Requerimientos'])
+    expect(groupsOf('logistica')).toEqual([])
+    expect(modulesOf('logistica')).toEqual([])
   })
 
-  it('Producción Oficina ve Producción directo y Requerimientos en Materiales', () => {
+  it('Producción Oficina ve Producción y Reportes', () => {
     expect(topLevelOf('produccion_oficina')).toEqual([
-      'Dashboard', 'Órdenes de trabajo', 'Producción',
+      'Dashboard', 'Órdenes de trabajo', 'Producción', 'Reportes',
     ])
-    expect(groupsOf('produccion_oficina')).toEqual(['Materiales', 'Gestión'])
-    expect(modulesOf('produccion_oficina')).toEqual(['Requerimientos', 'Reportes'])
+    expect(groupsOf('produccion_oficina')).toEqual([])
   })
 
   it('Producción Planta sólo llega a Producción: sin órdenes de trabajo ni tareo', () => {
@@ -161,10 +162,10 @@ describe('Visibilidad por rol', () => {
     expect(modulesOf('produccion_planta')).toEqual([])
   })
 
-  it('RR. HH. entra a Control de asistencia y a nada más', () => {
+  it('RR. HH. no tiene módulos de planta en la barra: su asistencia pasa al ERP', () => {
     expect(topLevelOf('recursos_humanos')).toEqual([])
-    expect(groupsOf('recursos_humanos')).toEqual(['Personal'])
-    expect(modulesOf('recursos_humanos')).toEqual(['Control de asistencia'])
+    expect(groupsOf('recursos_humanos')).toEqual([])
+    expect(ALL_MODULES.find((item) => canAccessModule(user('recursos_humanos'), item))?.to).toBe('/attendance')
   })
 
   it('no dibuja el grupo vacío en el marcado, no sólo en los datos', () => {
@@ -178,36 +179,7 @@ describe('Visibilidad por rol', () => {
 })
 
 
-describe('Comportamiento del desplegable', () => {
-  it('abre el grupo al pulsarlo y muestra sus módulos', async () => {
-    const actor = userEvent.setup()
-    renderMenu('produccion_oficina')
-
-    const trigger = screen.getByRole('button', { name: /Materiales/ })
-    expect(trigger.getAttribute('aria-expanded')).toBe('false')
-
-    await actor.click(trigger)
-    expect(trigger.getAttribute('aria-expanded')).toBe('true')
-
-    const panel = screen.getByRole('group', { name: 'Materiales' })
-    expect(within(panel).getByRole('link', { name: /Requerimientos/ }).getAttribute('href'))
-      .toBe('/requirements')
-    expect(within(panel).queryByRole('link', { name: /Personal/ })).toBeNull()
-    expect(within(panel).queryByRole('link', { name: /Almacén/ })).toBeNull()
-  })
-
-  it('Escape cierra el desplegable', async () => {
-    const actor = userEvent.setup()
-    renderMenu('administrador_sistema')
-
-    const trigger = screen.getByRole('button', { name: /Gestión/ })
-    await actor.click(trigger)
-    expect(trigger.getAttribute('aria-expanded')).toBe('true')
-
-    await actor.keyboard('{Escape}')
-    expect(trigger.getAttribute('aria-expanded')).toBe('false')
-  })
-
+describe('Comportamiento del menú', () => {
   it('marca el enlace directo de Producción como activo dentro de sus rutas', () => {
     render(
       <MemoryRouter initialEntries={['/production/orders/2026-0010']}>
@@ -221,7 +193,7 @@ describe('Comportamiento del desplegable', () => {
 
 describe('textos de módulos (docs/TIPOGRAFIA_MODULOS_AUDITORIA.md)', () => {
   it('cada descripción es una frase corta, sin punto final y sin repetir el nombre', () => {
-    for (const item of NAV_ITEMS) {
+    for (const item of ALL_MODULES) {
       expect(item.description.length, item.label).toBeLessThanOrEqual(60)
       expect(item.description.endsWith('.'), item.label).toBe(false)
       expect(item.description.toLowerCase().includes(item.label.toLowerCase()), item.label).toBe(false)

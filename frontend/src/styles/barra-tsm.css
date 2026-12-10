@@ -1,0 +1,173 @@
+/*
+ * Barra de módulos del sistema TSM Core (DESIGN.md de la carpeta principal), sobre el marcado de AppShell.
+ * Blanca en tema claro y oscura en oscuro: emblema, bloque del sistema (MES o ERP) y debajo «Producción» o
+ * «Gestión»; módulos en Inter seminegrita, en mayúscula y minúsculas, el activo en un recuadro gris; a la derecha,
+ * búsqueda plegada, avisos, Administración (engranaje) y usuario. Con el menú al costado, el MES usa un riel de
+ * íconos debajo de la barra. Aprobado por Sebastián el 2026-12-10 (canvas «MES y ERP: propuesta de menú»).
+ * La misma hoja va en el ERP (frontend/src/app/compartido/mes/barra-tsm.scss): si cambia una, cambia la otra.
+ */
+
+/* Marca: va en todos los tamaños y en los dos estilos de menú. */
+/* Lo que pesa es el emblema; el bloque y el rótulo acompañan, chicos y apagados. */
+.appbar__brand { gap: 8px; }
+.appbar__brand .tsm-emblema { width: 42px; height: 42px; }
+.appbar__marca { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; white-space: nowrap; }
+.appbar__marca .tsm-marca__pieza { padding: 2px 5px; border-radius: 3px; font-size: 10.5px; letter-spacing: .12em; }
+/* En tema oscuro el acento se aclara; el bloque se queda en el tono fuerte del sistema. */
+[data-theme='oscuro'] .appbar__marca .tsm-marca__pieza { background: color-mix(in srgb, var(--acento) 55%, #000000); color: #ffffff; }
+.appbar__marca small { color: color-mix(in srgb, var(--nav-texto) 55%, var(--nav-fondo)); font: 500 10px/1 var(--font-texto); letter-spacing: .03em; }
+
+/* Con el menú al costado la cabecera sigue clara: el rótulo de abajo toma el color de texto. */
+html[data-nav='rail'] .appbar__marca small { color: var(--tinta-suave); }
+
+@media (max-width: 520px) {
+  .appbar__marca small { display: none; }
+}
+
+/* Colores de la barra: blanca en tema claro, oscura en tema oscuro (pedido del 2026-12-10). */
+:root {
+  --nav-fondo: var(--superficie);
+  --nav-texto: var(--tinta);
+  --nav-linea: var(--borde);
+  /* Módulo activo: un recuadro gris suave, no de color (pedido del 2026-12-10). */
+  --nav-activo-fondo: var(--superficie-2);
+  --nav-activo-borde: var(--borde);
+}
+[data-theme='oscuro'] {
+  --nav-fondo: var(--barra);
+  --nav-texto: var(--barra-texto);
+  --nav-linea: var(--barra);
+  --nav-activo-fondo: color-mix(in srgb, var(--barra-texto) 9%, var(--barra));
+  --nav-activo-borde: color-mix(in srgb, var(--barra-texto) 18%, var(--barra));
+}
+
+html:root:not([data-nav='rail']) .appbar {
+  --appbar-background: var(--nav-fondo);
+  --appbar-control: color-mix(in srgb, var(--nav-texto) 8%, var(--nav-fondo));
+  --appbar-text: var(--nav-texto);
+  --appbar-muted: color-mix(in srgb, var(--nav-texto) 65%, var(--nav-fondo));
+  --appbar-divider: color-mix(in srgb, var(--nav-texto) 18%, var(--nav-fondo));
+  --appbar-accent: var(--acento);
+  background: var(--nav-fondo);
+  color: var(--nav-texto);
+  border-bottom: 1px solid var(--nav-linea);
+  box-shadow: none;
+}
+html:root:not([data-nav='rail']) :is(
+  .appbar__apps, .appbar__right .appbar__icon, .appbar__current-module, .appbar__who strong,
+  .appbar__apps:hover, .appbar__right .appbar__icon:hover, .appbar__right .appbar__icon[aria-expanded='true'], .appbar__user:hover
+) { color: var(--nav-texto); }
+html:root:not([data-nav='rail']) .appbar__who small { color: var(--appbar-muted); }
+html:root:not([data-nav='rail']) .appbar__brand::after { display: none; }
+html:root:not([data-nav='rail']) .appbar__brand:hover { opacity: 1; }
+
+@media (min-width: 1121px) {
+  html:root:not([data-nav='rail']) { --tsm-navbar-height: 56px; --tsm-header-height: 56px; }
+  html:root:not([data-nav='rail']) .appbar__shell { padding-inline: 24px 16px; gap: 0; }
+  html:root:not([data-nav='rail']) .appbar__brand { margin-right: 12px; padding: 0; }
+  html:root:not([data-nav='rail']) .appbar__menu { align-self: stretch; padding-inline: 0; }
+  html:root:not([data-nav='rail']) .appbar__menu .nav-groups { height: 100%; align-items: center; gap: 2px; }
+  html:root:not([data-nav='rail']) .appbar__menu .nav-group { display: flex; margin: 0; padding: 0; border: 0; }
+
+  /* Cada módulo: Inter seminegrita en mayúscula y minúsculas (no la letra de títulos); el activo en recuadro gris. */
+  html:root:not([data-nav='rail']) .appbar__menu .appbar__item {
+    height: 36px;
+    padding: 0 clamp(8px, .9vw - 1px, 16px);
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: color-mix(in srgb, var(--nav-texto) 74%, var(--nav-fondo));
+    font: 600 14px/1 var(--font-texto);
+    letter-spacing: 0;
+    text-transform: none;
+    white-space: nowrap;
+    box-shadow: inset 0 0 0 2px transparent;
+    transition: color var(--dur-rapida), box-shadow var(--dur-normal), background-color var(--dur-normal);
+  }
+  html:root:not([data-nav='rail']) .appbar__menu .appbar__item:hover,
+  html:root:not([data-nav='rail']) .appbar__menu .nav-group.is-open > .nav-group__trigger { background: transparent; color: var(--nav-texto); }
+  html:root:not([data-nav='rail']) .appbar__menu .appbar__item.is-active {
+    color: var(--nav-texto);
+    background: var(--nav-activo-fondo);
+    box-shadow: inset 0 0 0 1px var(--nav-activo-borde);
+  }
+  html:root:not([data-nav='rail']) .appbar__menu .appbar__item.is-active::after { display: none; }
+  html:root:not([data-nav='rail']) .appbar__menu :is(.nav-toplevel__icon, .nav-group__icon) { display: none; }
+  html:root:not([data-nav='rail']) .appbar__menu .nav-group__chevron { opacity: .8; }
+  html:root:not([data-nav='rail']) .appbar__menu .nav-group__panel { top: calc(100% + 10px); }
+
+  /* Búsqueda plegada en un ícono para dejar sitio a los módulos; se abre debajo de la barra. */
+  html:root:not([data-nav='rail']) .appbar__search { display: none; }
+  html:root:not([data-nav='rail']) .appbar__search.is-open {
+    position: absolute; z-index: 80; top: calc(100% + 6px); right: 16px;
+    display: flex; width: min(360px, calc(100vw - 32px)); max-width: none; height: 40px;
+    border-color: var(--borde-fuerte); background: var(--superficie); box-shadow: var(--sombra-dialogo);
+  }
+  html:root:not([data-nav='rail']) .appbar__search.is-open input { color: var(--tinta); }
+  html:root:not([data-nav='rail']) .appbar__search.is-open input::placeholder { color: var(--tinta-suave); }
+  html:root:not([data-nav='rail']) .appbar__search.is-open > svg,
+  html:root:not([data-nav='rail']) .appbar__search.is-open > button { color: var(--tinta-suave); }
+  html:root:not([data-nav='rail']) .appbar__search-toggle { display: grid; }
+  html:root:not([data-nav='rail']) .appbar__right { margin-left: auto; }
+  html:root:not([data-nav='rail']) .appbar__admin { display: grid; place-items: center; border-radius: 4px; }
+  html:root:not([data-nav='rail']) .appbar__admin.is-active { background: var(--nav-activo-fondo); box-shadow: inset 0 0 0 1px var(--nav-activo-borde); }
+
+  /* Usuario: avatar en bloque del color del sistema (esquinas apenas redondeadas), nombre y rol al lado. */
+  html:root:not([data-nav='rail']) :is(.appbar__user, .appbar__me) .appbar__avatar {
+    border-radius: 4px;
+    background: var(--acento);
+    color: var(--sobre-color);
+    font: 700 13px/1 var(--font-titulo);
+  }
+}
+
+/* Con menos ancho, el nombre del usuario cede antes que los módulos. */
+@media (min-width: 1121px) and (max-width: 1500px) {
+  html:root:not([data-nav='rail']) .appbar__who { display: none; }
+}
+@media (min-width: 1121px) and (max-width: 1320px) {
+  html:root:not([data-nav='rail']) .appbar__marca small { display: none; }
+}
+
+/* Laptops angostas: los ocho módulos caben apretando el espaciado antes de esconder nada. */
+@media (min-width: 1121px) and (max-width: 1400px) {
+  html:root:not([data-nav='rail']) .appbar__menu .appbar__item { padding-inline: 9px; font-size: 13.5px; }
+  html:root:not([data-nav='rail']) .appbar__brand { margin-right: 8px; }
+  html:root:not([data-nav='rail']) .appbar__shell { padding-inline: 16px 8px; }
+}
+@media (min-width: 1121px) and (max-width: 1240px) {
+  html:root:not([data-nav='rail']) .appbar__menu .appbar__item { padding-inline: 7px; font-size: 13px; }
+  html:root:not([data-nav='rail']) .appbar__right { gap: 0; }
+}
+
+/* Menú al costado (aprobado 2026-12-10, «MES · menú lateral plegado»): la barra de arriba ocupa todo el ancho con
+   la marca completa, y debajo va un riel blanco de íconos; el nombre aparece al pasar el mouse. */
+@media (min-width: 1121px) {
+  html:root[data-nav='rail'] { --tsm-rail-width: 60px; --tsm-navbar-height: 56px; --tsm-header-height: 56px; }
+  html:root[data-nav='rail'] .appbar { margin-left: calc(-1 * var(--tsm-rail-width)); background: var(--superficie); border-bottom: 1px solid var(--borde); box-shadow: none; }
+  html:root[data-nav='rail'] .appbar__shell { padding-inline: 24px 16px; }
+  html:root[data-nav='rail'] .appbar__brand {
+    position: static; width: auto; height: auto; justify-content: flex-start;
+    margin: 0 8px 0 0; padding: 0; border: 0; background: none;
+  }
+  html:root[data-nav='rail'] .appbar__trail { padding-left: 16px; margin-left: 8px; border-left: 1px solid var(--borde); }
+  html:root[data-nav='rail'] .appbar__menu {
+    top: var(--tsm-navbar-height); padding: 10px 0 12px;
+    background: var(--superficie); border-right: 1px solid var(--borde);
+  }
+  html:root[data-nav='rail'] .appbar__menu .nav-groups { flex: 1; gap: 2px; }
+  html:root[data-nav='rail'] .appbar__menu .appbar__item[href='/settings'] { margin-top: auto; }
+  html:root[data-nav='rail'] .appbar__menu .appbar__item {
+    width: 44px; height: 40px; border: 0; border-radius: 4px; background: transparent;
+    color: var(--tinta-suave); box-shadow: none;
+  }
+  html:root[data-nav='rail'] .appbar__menu .appbar__item:hover { background: var(--superficie-2); color: var(--tinta); }
+  html:root[data-nav='rail'] .appbar__menu .appbar__item.is-active {
+    background: var(--superficie-2); box-shadow: inset 0 0 0 1px var(--borde); color: var(--acento);
+  }
+  html:root[data-nav='rail'] .appbar__menu .appbar__item.is-active::after { display: none; }
+  html:root[data-nav='rail'] .appbar__menu .appbar__item > span {
+    left: calc(100% + 10px); border-radius: 4px; background: var(--tinta); color: var(--superficie);
+    font: 600 13px/1 var(--font-texto);
+  }
+}

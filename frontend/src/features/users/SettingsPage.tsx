@@ -31,12 +31,13 @@ import './settings.css'
 interface UserForm {
   nombre: string
   username: string
+  email: string
   password: string
   activo: boolean
   roles: string[]
 }
 
-const emptyForm: UserForm = { nombre: '', username: '', password: '', activo: true, roles: [] }
+const emptyForm: UserForm = { nombre: '', username: '', email: '', password: '', activo: true, roles: [] }
 
 const INSTALLATION_MODULES = [
   ['Órdenes de trabajo', 'Registro y seguimiento de OT', 'ACTIVO', true],
@@ -138,7 +139,7 @@ export function SettingsPage() {
     setFormError(null)
     if (user) {
       setEditingUser(user)
-      setFormData({ nombre: user.nombre, username: user.username, password: '', activo: user.activo, roles: [...user.roles] })
+      setFormData({ nombre: user.nombre, username: user.username, email: user.email ?? '', password: '', activo: user.activo, roles: [...user.roles] })
     } else {
       setEditingUser(null)
       setFormData(emptyForm)
@@ -203,6 +204,7 @@ export function SettingsPage() {
       const payload: Parameters<typeof updateUser>[1] = {
         nombre: formData.nombre,
         username: formData.username,
+        email: formData.email.trim(),
         activo: formData.activo,
         roles: formData.roles,
       }
@@ -212,6 +214,7 @@ export function SettingsPage() {
       createUser({
         nombre: formData.nombre,
         username: formData.username,
+        email: formData.email.trim(),
         password: formData.password,
         roles: formData.roles,
       }).then(onDone).catch(onFail)
@@ -509,6 +512,17 @@ export function SettingsPage() {
                     required
                     value={formData.username}
                     onChange={(event) => setFormData({ ...formData, username: event.target.value })}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="user-email">Correo (para recuperar la contraseña)</label>
+                  <input
+                    id="user-email"
+                    type="email"
+                    autoComplete="off"
+                    placeholder="Opcional"
+                    value={formData.email}
+                    onChange={(event) => setFormData({ ...formData, email: event.target.value })}
                   />
                 </div>
                 <div className="field">

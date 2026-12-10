@@ -705,12 +705,12 @@
 .appbar__trail { display: none; }
 
 :root:not([data-nav='rail']) .appbar {
-  --appbar-background: #0a0a0a;
-  --appbar-control: #242424;
-  --appbar-text: #e5e5e5;
-  --appbar-muted: #b5b5b5;
-  --appbar-divider: #4a4a4a;
-  --appbar-accent: #f5f5f5;
+  --appbar-background: var(--barra);
+  --appbar-control: color-mix(in srgb, var(--barra-texto) 12%, var(--barra));
+  --appbar-text: var(--barra-texto);
+  --appbar-muted: color-mix(in srgb, var(--barra-texto) 72%, var(--barra));
+  --appbar-divider: color-mix(in srgb, var(--barra-texto) 26%, var(--barra));
+  --appbar-accent: var(--barra-texto);
   border-bottom-color: var(--appbar-divider);
   background: var(--appbar-background);
 }
