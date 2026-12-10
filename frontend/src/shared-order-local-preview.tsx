@@ -1,6 +1,6 @@
 // Vista local del enlace de consulta de OT (personal invitado), con datos de ejemplo.
 // Abre /shared-order-local-preview.html — no toca el servidor ni datos reales.
-import '@fontsource/archivo-narrow/latin-700.css'
+import '@fontsource/archivo/latin-700.css'
 import '@fontsource/inter/latin-400.css'
 import '@fontsource/inter/latin-500.css'
 import '@fontsource/inter/latin-600.css'

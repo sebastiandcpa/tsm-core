@@ -1,5 +1,5 @@
 // Vista local de la lista de Producción en celular (datos de ejemplo, sin servidor).
-import '@fontsource/archivo-narrow/latin-700.css'
+import '@fontsource/archivo/latin-700.css'
 import '@fontsource/inter/latin-400.css'
 import '@fontsource/inter/latin-500.css'
 import '@fontsource/inter/latin-600.css'

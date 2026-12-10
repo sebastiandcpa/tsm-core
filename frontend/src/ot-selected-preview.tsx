@@ -3,7 +3,7 @@ import { HeaderConcept, HeaderProposalSelector, readHeaderProposal } from './pre
 import { useHeaderCover } from './preview/ot-header/EditorialHeader'
 import { createRoot } from 'react-dom/client'
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
-import '@fontsource/archivo-narrow/latin-700.css'
+import '@fontsource/archivo/latin-700.css'
 import '@fontsource/inter/latin-400.css'
 import '@fontsource/inter/latin-500.css'
 import '@fontsource/inter/latin-600.css'

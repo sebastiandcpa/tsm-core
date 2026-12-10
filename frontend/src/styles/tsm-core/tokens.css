@@ -1,7 +1,7 @@
 /* TSM Core — generated from tokens.json */
 /* Sistema de diseño TSM Core, común al MES y al ERP.
    No editar a mano: se cambia en el sistema y se copia igual al MES y al ERP.
-   Letras: Archivo Narrow (700) e Inter (400–600) desde Google Fonts. */
+   Letras: Archivo (700, ancho normal; antes Archivo Narrow, cambiado el 2026-12-10 por verse alargada) e Inter (400–600) desde Google Fonts. */
 
 :root, [data-theme="claro"] {
   --fondo: #eef0f3;
@@ -86,7 +86,7 @@
   --control-chico: 36px;
   --control: 44px;
   --control-grande: 52px;
-  --font-titulo: "Archivo Narrow", "Arial Narrow", system-ui, sans-serif;
+  --font-titulo: "Archivo", "Segoe UI", system-ui, sans-serif;
   --font-texto: Inter, "Segoe UI", system-ui, sans-serif;
 }
 

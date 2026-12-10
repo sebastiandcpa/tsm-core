@@ -134,7 +134,7 @@ components:
 >   barra de módulos, cifra). Todavía no se cargan en la app: se conectan al rehacer cada pantalla,
 >   empezando por el ingreso.
 > - El MES: color del sistema azul rey (es el valor por defecto); las animaciones no se condicionan a `prefers-reduced-motion`. Emblema de Top Solution Metal en `frontend/public/assets/tsm-emblema.webp`.
-> - Bloques rectos sin redondeos ni sombras; títulos en Archivo Narrow mayúsculas; texto en Inter.
+> - Bloques rectos sin redondeos ni sombras; títulos en Archivo (ancho normal) mayúsculas; texto en Inter.
 > - Las dos copias (MES y ERP) se mantienen iguales: si cambia el sistema, se actualizan juntas.
 >
 > Lo que sigue describe el diseño que hoy tiene el código, hasta que cada pantalla pase al sistema nuevo.
