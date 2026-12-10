@@ -84,9 +84,12 @@
 .appbar__brand { view-transition-name: tsm-brand; }
 /* Las herramientas de la derecha y la búsqueda no llevan nombre propio: no se mueven al cambiar de barra, y con
    nombre la animación las recortaba por arriba (la imagen se ajustaba desde la izquierda con otra medida). */
-.app-main { view-transition-name: tsm-main; }
+/* El contenido no lleva nombre: antes se tomaba una foto de toda la página y se estiraba al nuevo ancho, y eso
+   era lo que se veía trabado. Ahora solo viajan los módulos y el logo; el resto cambia con un fundido corto. */
 .prefs-menu__panel { view-transition-name: tsm-prefs-panel; }
-::view-transition-group(*) { animation-duration: 420ms; animation-timing-function: cubic-bezier(.22, .8, .24, 1); }
+::view-transition-group(*) { animation-duration: 280ms; animation-timing-function: cubic-bezier(.22, .8, .24, 1); }
+::view-transition-old(root),
+::view-transition-new(root) { animation-duration: 160ms; }
 ::view-transition-image-pair(*) { overflow: hidden; }
 ::view-transition-old(*),
 ::view-transition-new(*) { height: 100%; object-fit: none; object-position: left center; }
