@@ -114,7 +114,7 @@ jobs:
         working-directory: frontend
       # Flask sirve este mismo build. Cada runner tiene su propio disco: el
       # job de backend necesita recibirlo antes de importar la aplicación.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: verified-frontend-${{ github.sha }}
           path: frontend/dist
@@ -255,7 +255,7 @@ jobs:
           print(f'Backend group {index + 1}/{count}: {len(groups[index])}/{len(files)} files', flush=True)
           sys.exit(subprocess.call([sys.executable, '-m', 'pytest', '-q', '--cov', '--cov-report=', *groups[index]]))
           EOF
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: coverage-shard-${{ matrix.shard }}
@@ -414,7 +414,7 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
           npx playwright test
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-report
